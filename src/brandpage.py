@@ -2,7 +2,7 @@
 """«Бренд» — a page of the editor service (30.11.2026, the client: «сделать страничку на marketing.obiimy.world, где будет возможность
 скачать логотипы, шрифты, указаны фирменные цвета»). Nothing here is invented: the logo files are the repo's brand/ folder (the yellow
 wordmark is the shop's own logo file, the ink and white ones are its recolourings, the «O» mark is cut from it), the fonts are the
-files in brand/fonts (Montserrat is the only typeface of obiimy.world — see the shop's stylesheet — and of the business cards), and
+files in brand/fonts (Montserrat is the only typeface of obiimy.world — see the shop's stylesheet, weights 400 and 700 — and the main one of the business cards), and
 the colours come from three sources named on the page: the logo file, the shop's stylesheet (styles.*.css, read 30.11.2026) and
 the approved print/campaign layouts (business cards, the Black Friday banners). OBIIMY has no brand book — the page says so.
 Mounted by src/deck-editor.py: GET /brand (behind the advertisers' guest password, like /partners), GET /brand/obiimy-brand.zip
@@ -22,7 +22,7 @@ LOGOS = [  # (file, what it is) — the files that go into the archive and onto 
     ("logo-o.svg", "Знак «O», чорнильний — вектор"),
     ("logo-o-white.svg", "Знак «O», білий — вектор"),
     ("logo-o-yellow.svg", "Знак «O», жовтий — вектор"),
-    ("favicon.ico", "Фавікон сайту 48 × 48"),
+    ("favicon.ico", "Фавікон сайту (ICO: 16 / 32 / 48 px)"),
 ]
 FONTS = [
     ("fonts/Montserrat-Light.ttf", "Montserrat Light 300"),
@@ -40,7 +40,7 @@ FONTS = [
 COLORS = [
     ("Кольори логотипа", "Жовтий — колір файлу логотипа на obiimy.world; чорнильний і білий — його версії для темного і світлого тла в матеріалах.", [
         ("Жовтий логотипа", "#EDD641", "логотип на сайті, фавікон"),
-        ("Чорнильний", "#141110", "темна версія логотипа; текст у макетах і банерах"),
+        ("Чорнильний", "#141110", "темна версія логотипа; текст на світлому в макетах, тло банерів Чорної п’ятниці"),
         ("Білий", "#FFFFFF", "біла версія логотипа на темному й на фото"),
     ]),
     ("Сайт obiimy.world", "Тема магазину — зі стилів сайту (styles.css, знято 30.11.2026).", [
@@ -55,7 +55,7 @@ COLORS = [
         ("Золотий", "#F2B705", "акцент: «Чорна п’ятниця», кружки зі знижкою, жовта візитка"),
         ("Чорнильний", "#141110", "той самий, що в логотипі: тло темних макетів, текст на світлих"),
         ("Кремовий", "#F3EADB", "текст і логотип на темному"),
-        ("Папір", "#F1E8D8", "світле тло візиток і сторінок"),
+        ("Папір", "#F1E8D8", "світле тло візиток і креативів серії SOLO"),
     ]),
 ]
 
@@ -88,7 +88,7 @@ def _logo_cards():
         f'<div class="lg"><div class="pv white"><img src="/brand/logo-yellow.svg" alt="OBIIMY жовтий"></div><div class="lm"><b>Логотип, жовтий</b><span>колір файлу з сайту, #EDD641</span><div class="dls">{dl(["logo-yellow.svg", "logo-original.png"])}</div></div></div>'
         f'<div class="lg"><div class="pv light"><img src="/brand/logo-ink.svg" alt="OBIIMY чорнильний"></div><div class="lm"><b>Логотип, чорнильний</b><span>на світлому тлі, #141110</span><div class="dls">{dl(["logo-ink.svg", "logo-ink.png"])}</div></div></div>'
         f'<div class="lg"><div class="pv dark"><img src="/brand/logo-white.svg" alt="OBIIMY білий"></div><div class="lm"><b>Логотип, білий</b><span>на темному тлі й на фото</span><div class="dls">{dl(["logo-white.svg", "logo-white.png"])}</div></div></div>'
-        f'<div class="lg"><div class="pv light marks"><img src="/brand/logo-o.svg" alt="O"><img src="/brand/logo-o-yellow.svg" alt="O"><span class="dk"><img src="/brand/logo-o-white.svg" alt="O"></span></div><div class="lm"><b>Знак «O»</b><span>для аватарів, фавіконів, печаток — коли повний напис не читається</span><div class="dls"><a href="/brand/logo-o.svg" download>SVG чорнильний</a><a href="/brand/logo-o-yellow.svg" download>SVG жовтий</a><a href="/brand/logo-o-white.svg" download>SVG білий</a><a href="/brand/favicon.ico" download>Фавікон ICO</a></div></div></div>'
+        f'<div class="lg"><div class="pv light marks"><img src="/brand/logo-o.svg" alt="O"><img src="/brand/logo-o-yellow.svg" alt="O"><span class="dk"><img src="/brand/logo-o-white.svg" alt="O"></span></div><div class="lm"><b>Знак «O»</b><span>для аватарів, фавіконів, печаток — коли повний напис не читається</span><div class="dls"><a href="/brand/logo-o.svg" download>SVG чорнильний</a><a href="/brand/logo-o-yellow.svg" download>SVG жовтий</a><a href="/brand/logo-o-white.svg" download>SVG білий</a><a href="/brand/favicon.ico" download>Фавікон ICO 16/32/48</a></div></div></div>'
     )
 
 PAGE = r"""<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -127,11 +127,11 @@ h2{font-weight:500;font-size:20px;margin:34px 0 12px;padding-top:22px;border-top
 
 <h2>Шрифти</h2>
 <div class="fonts">
- <div class="ft"><p class="d">Основний шрифт — сайт obiimy.world і візитки</p><p class="big">Montserrat</p>
+ <div class="ft"><p class="d">Основний шрифт — сайт obiimy.world (накреслення 400 і 700) і візитки (300–600)</p><p class="big">Montserrat</p>
   <p class="abc"><span>АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ</span><span>абвгґдеєжзиіїйклмнопрстуфхцчшщьюя</span><span>ABCDEFGHIJKLMNOPQRSTUVWXYZ</span><span>abcdefghijklmnopqrstuvwxyz</span><span>0123456789 «»—₴%</span></p>
   <div class="w"><span style="font-weight:300">Light<small>300</small></span><span style="font-weight:400">Regular<small>400</small></span><span style="font-weight:500">Medium<small>500</small></span><span style="font-weight:600">SemiBold<small>600</small></span></div>
-  <div class="dls"><a href="/brand/fonts/Montserrat-Light.ttf" download>Light TTF</a><a href="/brand/fonts/Montserrat-Regular.ttf" download>Regular TTF</a><a href="/brand/fonts/Montserrat-Medium.ttf" download>Medium TTF</a><a href="/brand/fonts/Montserrat-SemiBold.ttf" download>SemiBold TTF</a><a class="ext" href="https://fonts.google.com/specimen/Montserrat" target="_blank" rel="noopener">Усі накреслення — Google Fonts ↗</a></div></div>
- <div class="ft"><p class="d">Допоміжний — заголовки й підпис у презентаціях і лукбуках · тут лише WOFF2 для вебу</p><p class="big pf">Playfair Display</p>
+  <div class="dls"><a href="/brand/fonts/Montserrat-Light.ttf" download>Light TTF</a><a href="/brand/fonts/Montserrat-Regular.ttf" download>Regular TTF</a><a href="/brand/fonts/Montserrat-Medium.ttf" download>Medium TTF</a><a href="/brand/fonts/Montserrat-SemiBold.ttf" download>SemiBold TTF</a><a class="ext" href="https://fonts.google.com/specimen/Montserrat" target="_blank" rel="noopener">Bold 700 і решта накреслень — Google Fonts ↗</a></div></div>
+ <div class="ft"><p class="d">Допоміжний — заголовки й курсивні підписи в презентаціях і КП, курсив — підпис на одній із візиток · тут лише WOFF2 для вебу</p><p class="big pf">Playfair Display</p>
   <p class="abc" style="font-family:'Playfair Display',serif"><span>АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ</span><span>абвгґдеєжзиіїйклмнопрстуфхцчшщьюя</span><span>ABCDEFGHIJKLMNOPQRSTUVWXYZ</span><span>abcdefghijklmnopqrstuvwxyz</span><span>0123456789</span><span style="font-style:italic">Курсив — Playfair Display Italic: авторські шовкові вироби</span></p>
   <div class="dls"><a href="/brand/fonts/playfair-latin-400-normal.woff2" download>400 латиниця</a><a href="/brand/fonts/playfair-cyrillic-400-normal.woff2" download>400 кирилиця</a><a href="/brand/fonts/playfair-latin-400-italic.woff2" download>Italic латиниця</a><a href="/brand/fonts/playfair-cyrillic-400-italic.woff2" download>Italic кирилиця</a><a class="ext" href="https://fonts.google.com/specimen/Playfair+Display" target="_blank" rel="noopener">TTF для Figma й друку — Google Fonts ↗</a></div></div>
  <div class="ft"><p class="d">Допоміжний — текст у презентаціях і обкладинках · тут лише WOFF2 для вебу</p><p class="big tn">Tenor Sans</p>

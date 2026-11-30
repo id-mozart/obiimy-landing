@@ -16,6 +16,7 @@ from PIL import Image, ImageChops, ImageOps, ImageStat
 import portraitpage                                                      # src/portraitpage.py: the «Портрет клієнта» page (GET /portrait)
 import partnerspage                                                      # src/partnerspage.py: the «Партнери» directory (GET /partners, GET /api/partners)
 import setsfeed                                                          # src/setsfeed.py: the «Набори» page and the hourly XML feed of the gift sets (GET /sets, GET /api/sets, GET /sets.xml)
+import brandpage                                                         # src/brandpage.py: the «Бренд» kit (GET /brand, GET /brand/obiimy-brand.zip)
 import discountpanel                                                     # src/discountpanel.py: the «Знижки» page (GET /discounts, GET|POST /api/discounts)
 import marketingnav                                                      # src/marketingnav.py: the sticky «Маркетинг» header with the menu of the manager pages
 import customerspanel                                                    # src/customerspanel.py: the «Клієнти» page (GET /customers, GET /api/customers, POST /api/customers/refresh)
@@ -1018,7 +1019,7 @@ class Handler(SimpleHTTPRequestHandler):
             except Problem as e: data = json.dumps(dict(ok=False, error=str(e)), ensure_ascii=False).encode("utf-8"); status = e.status
             self.send_response(status); self.send_header("Content-Type", "application/json; charset=utf-8"); self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store"); self.corp_cors(); self.end_headers(); return self.wfile.write(data)
-        if u.path in ("/portrait", "/contacts", "/api/contacts", "/partners", "/api/partners") and not (self.keyed(q) or self.guest(q)): return self.need_key(guest=True)
+        if u.path in ("/portrait", "/contacts", "/api/contacts", "/partners", "/api/partners", "/brand", "/brand/obiimy-brand.zip") and not (self.keyed(q) or self.guest(q)): return self.need_key(guest=True)
         if u.path in ("/sets", "/api/sets", "/sets.xml") and not (self.keyed(q) or self.sets_user()):
             return self.sets_login_page() if u.path == "/sets" else self.need_key(sets=True)   # the page → its own form; the feed → 401 Basic, for systems
         if u.path == "/portrait": return self.send_bytes(marketingnav.wrap(portraitpage.PAGE, "portrait", guest=not self.keyed(q)).encode("utf-8"), "text/html; charset=utf-8")
@@ -1027,6 +1028,10 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/sets": return self.send_bytes(marketingnav.wrap(setsfeed.PAGE, "sets", guest=False if self.keyed(q) else ("sets",)).encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/api/sets": return self.api(lambda: setsfeed.state(force=q.get("refresh") == "1"))
         if u.path == "/sets.xml": return self.send_sets_xml(q)
+        if u.path == "/brand": return self.send_bytes(marketingnav.wrap(brandpage.PAGE, "brand", guest=not self.keyed(q)).encode("utf-8"), "text/html; charset=utf-8")
+        if u.path == "/brand/obiimy-brand.zip":
+            data = brandpage.zip_bytes()
+            self.send_response(200); self.send_header("Content-Type", "application/zip"); self.send_header("Content-Length", str(len(data))); self.send_header("Content-Disposition", 'attachment; filename="obiimy-brand.zip"'); self.send_header("Cache-Control", "no-store"); self.end_headers(); return self.wfile.write(data)
         if u.path == "/contacts": return self.send_bytes(marketingnav.wrap(customerspanel.CONTACTS_PAGE, "contacts", guest=not self.keyed(q)).encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/api/contacts": return self.api(customerspanel.contacts)   # open for now (the client, 14.11): the advertisers read it without a login
         if u.path in ("/sync", "/discounts", "/customers", "/api/sync", "/api/discounts", "/api/discounts/log", "/api/discounts/drafts", "/api/customers") and not self.keyed(q): return self.need_key()

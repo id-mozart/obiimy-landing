@@ -5,7 +5,7 @@ wordmark is the shop's own logo file, the ink and white ones are its recolouring
 files in brand/fonts (Montserrat is the only typeface of obiimy.world — see the shop's stylesheet, weights 400 and 700 — and the main one of the business cards), and
 the colours come from three sources named on the page: the logo file, the shop's stylesheet (styles.*.css, read 30.11.2026) and
 the approved print/campaign layouts (business cards, the Black Friday banners). OBIIMY has no brand book — the page says so.
-Mounted by src/deck-editor.py: GET /brand (behind the advertisers' guest password, like /partners), GET /brand/obiimy-brand.zip
+Mounted by src/deck-editor.py: GET /brand (behind a login and password of its own, BRAND_LOGIN and BRAND_PASSWORD, like /sets — the client, 30.11), GET /brand/obiimy-brand.zip
 (everything in one archive, built by zip_bytes()); the single files download straight from /brand/… as the service serves the repo."""
 import io, pathlib, zipfile
 HERE = pathlib.Path(__file__).parent
@@ -150,3 +150,10 @@ const msg=document.getElementById('msg');let t;
 document.querySelectorAll('.sw').forEach(b=>b.addEventListener('click',async()=>{const h=b.dataset.hex;try{await navigator.clipboard.writeText(h);msg.textContent='Скопійовано '+h;}catch(e){msg.textContent=h;}msg.classList.add('on');clearTimeout(t);t=setTimeout(()=>msg.classList.remove('on'),1400);}));
 const KEY=new URLSearchParams(location.search).get('key');if(KEY)document.querySelectorAll('a[href^="/brand/"]').forEach(a=>{a.href+=(a.href.includes('?')?'&':'?')+'key='+encodeURIComponent(KEY);});
 </script></body></html>""".replace("__LOGOS__", _logo_cards()).replace("__SWATCHES__", _swatches())
+
+
+def login_page(wrong=False):
+    """The login form of the page (POST /brand/login) — the form of «Набори» with this page's name and address."""
+    import setsfeed
+    page = setsfeed.LOGIN.replace('action="/sets/login"', 'action="/brand/login"').replace("<title>Набори — вхід", "<title>Бренд — вхід").replace("<h1>Набори</h1>", "<h1>Бренд</h1>").replace("Файл із подарунковими наборами.", "Логотипи, шрифти й кольори OBIIMY.")
+    return page.replace("<!--ERR-->", '<div class="err" role="alert">Логін або пароль не підходять.</div>' if wrong else "")

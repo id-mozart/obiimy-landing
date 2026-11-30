@@ -32,6 +32,8 @@ PUBLISHED = ROOT / "data" / "published"
 CORP_DIR = ROOT / "data" / "corp"                                          # content edits of the corporate landing (cms.js on the site): corp.json + uploads + history
 GUEST_PASSWORD = os.environ.get("GUEST_PASSWORD") or ""                    # the simple password of the advertisers (the client, 16.11.2026): opens /portrait and /contacts only
 SETS_LOGIN = os.environ.get("SETS_LOGIN") or ""                            # the separate login and password of the «Набори» page and its XML feed (the client, 24.11.2026:
+BRAND_LOGIN = os.environ.get("BRAND_LOGIN") or ""                          # the «Бренд» page has a login and password of its own too (the client, 30.11.2026: «нужен отдельный
+BRAND_PASSWORD = os.environ.get("BRAND_PASSWORD") or ""                    # доступ именно к этой странице, логин-пароль»): opens /brand and its ZIP only; unset → the manager's key only
 SETS_PASSWORD = os.environ.get("SETS_PASSWORD") or ""                      # «нужен отдельный логин-пасс»): opens /sets, /api/sets and /sets.xml only; unset → the manager's key only
 CORP_PASSWORD = os.environ.get("CORP_EDIT_PASSWORD") or ""                 # set → «Опублікувати» on the landing needs this key (X-Corp-Key); empty → open, as the deck editor
 CORP_ORIGINS = ("https://corporate.obiimy.world", "https://edem.obiimy.world", "https://obiimy-landing-production.up.railway.app", "http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:8765", "http://127.0.0.1:8765")                                 # the PDF «Опубликовать» copies here on Railway (src/deck-publish-prod.py)
@@ -911,6 +913,43 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Set-Cookie", "obiimy_sets=%s; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax%s" % (self.sets_token(), "; Secure" if PUBLIC else ""))
         self.send_header("Content-Length", "0"); self.end_headers()
 
+    def brand_user(self):
+        """The «Бренд» page: its own login and password (BRAND_LOGIN, BRAND_PASSWORD) — the cookie of its login form or HTTP Basic.
+        The advertisers' guest password does not open it."""
+        import hmac, base64
+        if not (BRAND_LOGIN and BRAND_PASSWORD): return False
+        a = self.headers.get("Authorization") or ""
+        if a.startswith("Basic "):
+            try: user, _, pw = base64.b64decode(a[6:].strip()).decode("utf-8").partition(":")
+            except Exception: return False
+            return hmac.compare_digest(user.encode("utf-8"), BRAND_LOGIN.encode("utf-8")) & hmac.compare_digest(pw.encode("utf-8"), BRAND_PASSWORD.encode("utf-8"))
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == "obiimy_brand" and hmac.compare_digest(v.encode("utf-8"), self.brand_token().encode("utf-8")): return True
+        return False
+
+    @staticmethod
+    def brand_token():
+        import hmac, hashlib
+        return hmac.new(BRAND_PASSWORD.encode("utf-8"), ("brand:" + BRAND_LOGIN).encode("utf-8"), hashlib.sha256).hexdigest()
+
+    def brand_login_page(self, wrong=False):
+        self.send_bytes(brandpage.login_page(wrong).encode("utf-8"), "text/html; charset=utf-8", 401)
+
+    def brand_login_post(self):
+        import hmac
+        try: n = int(self.headers.get("Content-Length") or 0)
+        except ValueError: n = -1
+        if n < 0 or n > 4096: return self.send_error(413)
+        f = {k: v[0] for k, v in urllib.parse.parse_qs(self.rfile.read(n).decode("utf-8", "replace")).items()}
+        ok = bool(BRAND_LOGIN and BRAND_PASSWORD) and (hmac.compare_digest((f.get("login") or "").strip().encode("utf-8"), BRAND_LOGIN.encode("utf-8"))
+                                                       & hmac.compare_digest((f.get("password") or "").encode("utf-8"), BRAND_PASSWORD.encode("utf-8")))
+        if not ok:
+            time.sleep(1); return self.brand_login_page(wrong=True)
+        self.send_response(303); self.send_header("Location", "/brand")
+        self.send_header("Set-Cookie", "obiimy_brand=%s; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax%s" % (self.brand_token(), "; Secure" if PUBLIC else ""))
+        self.send_header("Content-Length", "0"); self.end_headers()
+
     def need_key(self, guest=False, sets=False):
         self.send_response(401); self.send_header("WWW-Authenticate", 'Basic realm="%s", charset="UTF-8"' % ("OBIIMY sets" if sets else "OBIIMY"))   # a realm of its own, so the browser does not offer the guest password here
         body = ("Потрібен вхід: логін і пароль сторінки «Набори»." if sets else "Потрібен вхід: логін obiimy, пароль — ключ." if not guest else "Потрібен вхід: логін будь-який, пароль — від OBIIMY.").encode("utf-8")
@@ -1019,7 +1058,8 @@ class Handler(SimpleHTTPRequestHandler):
             except Problem as e: data = json.dumps(dict(ok=False, error=str(e)), ensure_ascii=False).encode("utf-8"); status = e.status
             self.send_response(status); self.send_header("Content-Type", "application/json; charset=utf-8"); self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store"); self.corp_cors(); self.end_headers(); return self.wfile.write(data)
-        if u.path in ("/portrait", "/contacts", "/api/contacts", "/partners", "/api/partners", "/brand", "/brand/obiimy-brand.zip") and not (self.keyed(q) or self.guest(q)): return self.need_key(guest=True)
+        if u.path in ("/portrait", "/contacts", "/api/contacts", "/partners", "/api/partners") and not (self.keyed(q) or self.guest(q)): return self.need_key(guest=True)
+        if u.path in ("/brand", "/brand/obiimy-brand.zip") and not (self.keyed(q) or self.brand_user()): return self.brand_login_page()   # its own login form; the guest password does not open it
         if u.path in ("/sets", "/api/sets", "/sets.xml") and not (self.keyed(q) or self.sets_user()):
             return self.sets_login_page() if u.path == "/sets" else self.need_key(sets=True)   # the page → its own form; the feed → 401 Basic, for systems
         if u.path == "/portrait": return self.send_bytes(marketingnav.wrap(portraitpage.PAGE, "portrait", guest=not self.keyed(q)).encode("utf-8"), "text/html; charset=utf-8")
@@ -1028,7 +1068,7 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/sets": return self.send_bytes(marketingnav.wrap(setsfeed.PAGE, "sets", guest=False if self.keyed(q) else ("sets",)).encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/api/sets": return self.api(lambda: setsfeed.state(force=q.get("refresh") == "1"))
         if u.path == "/sets.xml": return self.send_sets_xml(q)
-        if u.path == "/brand": return self.send_bytes(marketingnav.wrap(brandpage.PAGE, "brand", guest=not self.keyed(q)).encode("utf-8"), "text/html; charset=utf-8")
+        if u.path == "/brand": return self.send_bytes(marketingnav.wrap(brandpage.PAGE, "brand", guest=False if self.keyed(q) else ("brand",)).encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/brand/obiimy-brand.zip":
             data = brandpage.zip_bytes()
             self.send_response(200); self.send_header("Content-Type", "application/zip"); self.send_header("Content-Length", str(len(data))); self.send_header("Content-Disposition", 'attachment; filename="obiimy-brand.zip"'); self.send_header("Cache-Control", "no-store"); self.end_headers(); return self.wfile.write(data)
@@ -1119,6 +1159,7 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/api/edem": return self.edem_post()
         if u.path == "/api/wfp": return self.wfp_post()
         if u.path == "/sets/login": return self.sets_login_post()
+        if u.path == "/brand/login": return self.brand_login_post()
         if not self.authed(): return
         if not self.local(post=True): return self.send_error(403, "Local use only")
         try: n = int(self.headers.get("Content-Length") or 0)

@@ -12,7 +12,7 @@ CSS = (".mk{position:sticky;top:0;z-index:50;background:linear-gradient(rgba(255
        "@media(max-width:700px){.mk .in{height:46px;gap:10px;padding:0 12px}.mk .t{display:none}.mk nav{gap:0}.mk nav a{padding:6px 8px;font-size:13px}.mk .in a[title]{flex:none}}")
 JS = "(()=>{const k=new URLSearchParams(location.search).get('key');if(k)document.querySelectorAll('.mk nav a[href^=\"/\"]').forEach(a=>{a.href+=(a.href.includes('?')?'&':'?')+'key='+encodeURIComponent(k);});})();"
 
-GUEST = ("portrait", "contacts", "partners", "brand")   # what the advertisers' password opens; a tuple passed as `guest` narrows the menu to those pages («Набори» has its own login)
+GUEST = ("portrait", "contacts", "partners")   # what the advertisers' password opens; a tuple passed as `guest` narrows the menu to those pages («Набори» and «Бренд» have logins of their own)
 
 def header(active, guest=False):
     home = next(href for key, _, href in NAV if key == guest[0]) if isinstance(guest, tuple) else "/portrait"

@@ -58,7 +58,7 @@ main{max-width:1180px}@media(min-width:1280px){main{max-width:1400px;padding-lef
  #out.rep>.toc{grid-column:1;grid-row:1/span 2;position:sticky;top:72px;flex-direction:column;flex-wrap:nowrap;gap:2px;margin:18px 0 0;padding:0;background:none;overflow:visible}
  #out.rep>.toc a{border:0;background:none;border-radius:8px;min-height:36px;padding:0 10px;font-size:14px;color:var(--muted);border-left:2px solid transparent;border-radius:0 8px 8px 0}
  #out.rep>.toc a:hover{color:var(--ink);background:rgba(20,17,16,.04)}#out.rep>.toc a[aria-current=true]{background:none;color:var(--ink);font-weight:500;border-left-color:var(--ink)}
- #out.rep>.toc .tl{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:0 12px 6px}h2{scroll-margin-top:76px}.tw{scroll-margin-top:76px}}
+ #out.rep>.toc .tl{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:0 12px 6px}h2{scroll-margin-top:76px}.tw{scroll-margin-top:76px}}
 .toc .tl{display:none}@media(min-width:1280px){.toc .tl{display:block}}
 h2{font-size:22px;margin:52px 0 8px;letter-spacing:-.01em}h2 .hn{display:block;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:400;margin-bottom:2px}
 .cover{background:var(--ink);color:#fff;border-radius:20px;padding:28px 30px 26px;margin:16px 0 0;display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
@@ -168,11 +168,28 @@ table.sum td:last-child>span:first-child{display:inline-block;min-width:96px;tex
 @media(max-width:1100px){.minis.og{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:900px){.sl.fl2 .r{grid-template-columns:26px minmax(0,1fr)}.sl.fl2 .r p,.sl.fl2 .r a{grid-column:2}}
 @media(max-width:700px){.minis.og{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* round 4: the organic month table — two sources, two groups of columns */
+table.om th.gh2{text-align:center;border-bottom:1px solid var(--line);color:var(--ink)}table.om .gb{border-left:1px solid #cfc7b8}table.om th:first-child,table.om td:first-child{min-width:150px}.ms{display:none}
+@media(max-width:700px){table.om th:first-child,table.om td:first-child{min-width:58px;max-width:70px}table.om th,table.om td{padding:7px 6px}.ml{display:none}.ms{display:inline}
+ .sl.fl2 .r{grid-template-columns:26px minmax(0,1fr) auto}.sl.fl2 .r h3{grid-column:2}.sl.fl2 .r a{grid-column:3;grid-row:1}.sl.fl2 .r p{grid-column:2/4}}
+/* round 4, the art director */
+.minis.og .mini{display:flex;flex-direction:column}.minis.og .mini .l{min-height:38px}.minis.og .mini .d .abs{display:block}.sl.fl2 .ic.k-flat{background:#f0ebe1;color:var(--muted)}
+td small{overflow-wrap:normal;word-break:normal}td:first-child small{overflow-wrap:anywhere}
+@media(min-width:901px){.sl.fl2 .ic{margin-top:8px}}
+@media(max-width:700px){.sl.fl2 .r a{min-height:32px}}
+/* the second header row of the organic month table is not a «first column» */
+table.om thead tr+tr th:first-child{text-align:right;position:static;min-width:0;max-width:none;box-shadow:none;background:#fbf9f5;z-index:2}table.om th{overflow-wrap:normal;word-break:normal;hyphens:manual}
+@media(max-width:700px){table.om th{font-size:12px;padding:6px 5px}table.om td{padding:7px 5px}table.om thead tr+tr th:first-child{min-width:0;max-width:none}}
+/* round 5, the art director */
+@media(max-width:900px){.sl.fl2 .r{grid-template-columns:26px minmax(0,1fr) auto}.sl.fl2 .r h3{grid-column:2}.sl.fl2 .r a{grid-column:3;grid-row:1;min-height:32px}.sl.fl2 .r p{grid-column:2/4}}
+@media(max-width:700px){.sl.fl2 .ic{margin-top:5px}}
 /* print — last, so nothing above overrides it */
 @media print{body{font-size:11px}table,.fd p,.sl p,.cover .chk,.cover ul.cv li,.obs p,ul.pl li,.msg{font-size:10px}th{font-size:8px}th small,td small{font-size:8px}.fd h3,.card h3,.sl h3,.obs .oseg{font-size:12px}.cover h2,.cover h2.long{font-size:22px;max-width:none}.cover p{font-size:11px}.tile .v{font-size:20px}.mini .v{font-size:14px}
  .dvb .dr,.sb .n,.sb .b span,.fs .n,.fs .fl,.note,.cs,.lgd,.skey,.tile .l,.tile .d,.mini .l,.mini .d{font-size:10px}h2{font-size:15px}h2 .hn,h3.gh{font-size:8px}.cover .ctl,.fd .lk,.sl a{display:none}
  #out.rep{display:block}.minis.og{grid-template-columns:repeat(6,minmax(0,1fr))}.fd,.obs,.msg,.fs,.card{padding:8px 10px}.cover{padding:14px 16px}
  #out>h3,#out.rep>h3{font-size:12px}h3.gh{font-size:8px}.obs summary,.obs p.k,.obs p.k a,details p .k,.obs .k,.ct,.dvb span,.cover .per,.lim,.lim summary,.fold summary,details.fold>summary{font-size:10px}.cs{font-size:9px}table.kv th{font-size:8px}.toc .tl{font-size:8px}
+ .card .cs{font-size:9px}#out .obs details>summary,.lead details>summary{font-size:10px;min-height:0}.mini .l small{font-size:8px}h1{font-size:15px}.sub{display:none}
+ h2,h3,.sl .r,.minis,.mini{break-inside:avoid}h3{break-after:avoid}.obs{break-inside:avoid!important}.cover details.lim,.cover details.lim a,.cover .lim summary{font-size:10px}.seg{display:none}.card:has(.sb),.card:has(.dvb){break-inside:auto}
  table.sum,.tw:has(>table.sum){max-width:none}}
 </style></head><body>
 <main>
@@ -196,6 +213,7 @@ table.sum td:last-child>span:first-child{display:inline-block;min-width:96px;tex
 const KEY=new URLSearchParams(location.search).get('key')||'';
 const withKey=u=>KEY?u+(u.includes('?')?'&':'?')+'key='+encodeURIComponent(KEY):u;
 const $=s=>document.querySelector(s), out=$('#out'), err=$('#err');
+const wb=s=>esc(s).replace(/_/g,'_<wbr>');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const NB=' ', NA='<span class="zero" title="не рассчитывается: знаменатель равен 0">н/р</span>', ND='<span class="zero" title="нет данных">—</span>';
 const sp=s=>s.replace(/\B(?=(\d{3})+(?!\d))/g,NB);
@@ -216,7 +234,7 @@ function delta(v,p,isRate,fmt){
   if(v==null||p==null)return'<span class="zero">нет сравнения</span>';
   const d=v-p,cls=d>0?'up':'dn',ar=d>0?'▲'+NB:'▼'+NB,sg=d>0?'+':'−';
   if(isRate){const x=d*100;if(Math.abs(x)<.005)return'<span class="zero">без изменений</span>';return'<span class="'+cls+'">'+ar+sg+dec(Math.abs(x))+NB+'п.п.</span>'}
-  if(Math.abs(d)<1e-9)return'<span class="zero">без изменений</span>';
+  if(Math.abs(d)<1e-9)return v===0?ND:'<span class="zero">без изменений</span>';
   const abs=sg+(fmt?fmt(Math.abs(d)):(Math.abs(d)<10&&d%1?dec(Math.abs(d),1):int(Math.abs(d))));
   if(!p)return'<span class="'+cls+'">'+ar+abs+'</span><small>было 0</small>';
   if(SMALL)return'<span class="'+cls+'">'+ar+abs+'</span><small>было '+(fmt?fmt(p):int(p))+'</small>';
@@ -261,7 +279,9 @@ function spark(cur,prev,f){const a=buckets(cur).filter(b=>!b.partial).map(f),b=b
 const axis=(m,whole)=>{if(m<=0)m=1;let best=null;for(let e=-3;e<8;e++)for(const k of[1,2,5]){const st=k*Math.pow(10,e);if(whole&&st<1)continue;const n=Math.ceil(m/st-1e-9);if(n>=3&&n<=5&&!best)best={step:st,n}}if(!best){const st=whole?1:m/4;best={step:st,n:Math.max(1,Math.ceil(m/st))}}return best};
 const short=v=>v>=1e6?dec(v/1e6,1)+NB+'млн':v>=1e4?(v%1e3?dec(v/1e3,1):int(v/1e3))+NB+'тыс.':int(v);
 /* a change in words for tooltips: the same rules as delta() */
-const cmpTxt=(v,p,isRate)=>{if(p==null)return'';const d=v-p;if(Math.abs(d)<1e-9)return'без изменений';const sg=d>0?'+':'−';if(isRate){const a=Math.round(v*100)/100,b=Math.round(p*100)/100,dd=a-b;if(Math.abs(dd)<.005)return'без изменений';const s2=dd>0?'+':'−';return s2+dec(Math.abs(dd))+(b?(a/b>=5?' (×'+dec(a/b,a/b<10?1:0)+')':' ('+s2+dec(Math.abs(dd/b*100),0)+'%)'):', было 0')}if(!p)return sg+plain(int(Math.abs(d)))+', было 0';if(p<10)return sg+plain(int(Math.abs(d)))+', было '+plain(int(p));if(v/p>=5)return'×'+dec(v/p,v/p<10?1:0);return sg+dec(Math.abs(d/p*100),1)+'%'};
+const cmpTxt=(v,p,isRate,few,fmt)=>{if(p==null)return'';const F=fmt||(x=>plain(int(x)));const d=v-p;if(Math.abs(d)<1e-9)return'без изменений';const sg=d>0?'+':'−';if(isRate){const a=Math.round(v*100)/100,b=Math.round(p*100)/100,dd=a-b;if(Math.abs(dd)<.005)return'без изменений';const s2=dd>0?'+':'−';if(SMALL||few)return s2+dec(Math.abs(dd));return s2+dec(Math.abs(dd))+(b?(a/b>=5?' (×'+dec(a/b,a/b<10?1:0)+')':' ('+s2+dec(Math.abs(dd/b*100),0)+'%)'):', было 0')}if(!p||SMALL||few||p<10)return sg+F(Math.abs(d));if(v/p>=5)return'×'+dec(v/p,v/p<10?1:0);return sg+dec(Math.abs(d/p*100),1)+'%'};
+const rdelta=(a,b,nopct)=>{if(a==null||b==null)return'';a=Math.round(a*100)/100;b=Math.round(b*100)/100;const d=a-b;if(Math.abs(d)<.005)return'<span class="zero">без изменений</span>';return'<span class="'+(d>0?'up':'dn')+'">'+(d>0?'▲':'▼')+NB+(d>0?'+':'−')+dec(Math.abs(d))+'</span> <span class="zero nw">('+(b&&!SMALL&&!nopct?(d>0?'+':'−')+dec(Math.abs(d/b*100),0)+'%, ':'')+'было '+dec(b)+')</span>'};
+const p100=(pu,se)=>!se?NA:se<30?'<span class="zero nw">'+plain(int(pu))+' из '+plain(int(se))+'</span>':dec(pu/se*100);
 const TM={revenue:['Доход от покупок',v=>money(v,'UAH'),b=>b.revenue],purchases:['Ecommerce-покупки',int,b=>b.purchases],sessions:['Сеансы',int,b=>b.sessions],rate:['Покупок на 100 сеансов',v=>dec(v),rate]};
 let trendKey='revenue';
 function drawTrend(){const el=document.getElementById('trend'),R=window.REPORT;if(!el||!R||!R.daily)return;const[title,fmt,f]=TM[trendKey],A=buckets(R.daily.cur),B=buckets(R.daily.prev),weekly=R.daily.cur.length>45;
@@ -273,7 +293,7 @@ function drawTrend(){const el=document.getElementById('trend'),R=window.REPORT;i
     if(pv!=null)bars+='<line x1="'+(cx-Math.max(bw/2+2,sl*.36)).toFixed(1)+'" x2="'+(cx+Math.max(bw/2+2,sl*.36)).toFixed(1)+'" y1="'+y(pv).toFixed(1)+'" y2="'+y(pv).toFixed(1)+'" stroke="#fff" stroke-width="5"/><line x1="'+(cx-Math.max(bw/2+2,sl*.36)).toFixed(1)+'" x2="'+(cx+Math.max(bw/2+2,sl*.36)).toFixed(1)+'" y1="'+y(pv).toFixed(1)+'" y2="'+y(pv).toFixed(1)+'" stroke="#8a7c66" stroke-width="2.5" stroke-linecap="round"/>';
     if(i%every===0)bars+='<text x="'+cx.toFixed(1)+'" y="'+(H-8)+'" text-anchor="middle">'+dm(b.from)+'</text>';
     const span=b.from===b.to?ru(b.from):dm(b.from)+' – '+ru(b.to),pspan=pb?(pb.from===pb.to?ru(pb.from):dm(pb.from)+' – '+ru(pb.to)):'';
-    const t='<b>'+span+'</b>'+(b.partial?' <span>· неполная неделя, '+b.n+' дн.</span>':'')+'<br>'+title+': <b>'+plain(fmt(v))+'</b>'+(pb?'<br><span>'+pspan+': '+plain(fmt(pv))+' · '+cmpTxt(v,pv,trendKey==='rate')+'</span>':'');
+    const t='<b>'+span+'</b>'+(b.partial?' <span>· неполная неделя, '+b.n+' дн.</span>':'')+'<br>'+title+': <b>'+plain(fmt(v))+'</b>'+(pb?'<br><span>'+pspan+': '+plain(fmt(pv))+' · '+cmpTxt(v,pv,trendKey==='rate',pb.purchases<10,x=>plain(fmt(x)))+'</span>':'');
     hits+='<rect class="hit" tabindex="0" role="img" aria-label="'+esc(plain(t.replace(/<br>/g,'. ')))+'" x="'+x.toFixed(1)+'" y="'+T+'" width="'+sl.toFixed(1)+'" height="'+(H-T-Bm)+'" data-tip="'+esc(t)+'"/>'});
   el.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" role="group" aria-label="'+esc(title)+(weekly?' по неделям':' по дням')+'">'+g+bars+hits+'</svg>';
   const ttl=document.getElementById('trendttl');if(ttl)ttl.textContent=title+({revenue:', грн',purchases:'',sessions:'',rate:''})[trendKey]+(weekly?', по неделям':', по дням');
@@ -299,7 +319,7 @@ function divBars(rows,c){const tot=rows.reduce((a,r)=>a+r.a,0)||1;let main=rows.
 function hbars(rows,nameOf,valOf,fmt,tipOf){const mx=Math.max(1e-9,...rows.map(valOf));return rows.map(r=>'<div class="hb" tabindex="0" data-tip="'+esc(tipOf(r))+'"><div class="n" title="'+esc(nameOf(r))+'">'+esc(nameOf(r))+'</div><div class="b"><i style="--w:'+(valOf(r)/mx).toFixed(4)+'"></i><span>'+fmt(valOf(r))+'</span></div></div>').join('')}
 const DEVN={mobile:'Телефон',desktop:'Компьютер',tablet:'Планшет','smart tv':'Телевизор'};
 function periodTitle(R){const a=R.period.start,b=R.period.end,y=b.slice(0,4),last=iso(new Date(+b.slice(0,4),+b.slice(5,7),0));if(a.slice(8)==='01'&&b===last){const m1=MONTHS[+a.slice(5,7)-1],m2=MONTHS[+b.slice(5,7)-1];return(a.slice(0,7)===b.slice(0,7)?m1:m1+' – '+m2)+' '+(a.slice(0,4)===y?'':a.slice(0,4)+' – ')+y}return ru(a)+' – '+ru(b)}
-const KIND={up:['▲','Рост'],down:['▼','Снижение'],flat:['●','Без оценки'],note:['!','Требует внимания']};
+const KIND={up:['▲','Рост'],down:['▼','Снижение'],flat:['–','Без оценки'],note:['!','Требует внимания']};
 const ANCH={'Сводка':'summary','События':'events','Страницы':'pages','Воронка':'funnel','Товары':'items','Каналы':'channels'};
 const CONTACTS=['Click_number','Click_Telegram','Quick_order_form_sent','Form_Call_you_back_sent'];
 const CNAME={Click_number:'Клики по телефону',Click_Telegram:'Переходы в Telegram',Quick_order_form_sent:'Отправки быстрого заказа',Form_Call_you_back_sent:'Отправки формы «перезвоните мне»'};
@@ -311,19 +331,21 @@ function render(R){
   P.push('<nav class="toc" aria-label="Разделы отчёта"><span class="tl">Разделы</span>'+[['top','Обзор'],['organic','Органика'],['insights','Главное'],['tasks','Что проверить'],['summary','Сводка'],['channels','Каналы'],['landing','Точки входа'],['devices','Устройства'],['funnel','Воронка'],['losses','Потери'],['items','Товары'],['winners','Лидеры'],['pages','Страницы'],['events','События'],['passport','Паспорт']].map(a=>'<a href="#'+a[0]+'">'+a[1]+'</a>').join('')+'</nav>');
   const K=[['Активные пользователи','activeUsers',int],['Сеансы','sessions',int],['Вовлечённые сеансы','engagedSessions',int],['Вовлечённость','engagement_rate',pct,1],['Среднее взаимодействие на активного пользователя','avg_engagement',sec],
     ['Просмотры страниц','screenPageViews',int],['Все события','eventCount',int],['Ключевые события (диагностический показатель)','keyEvents',int],['Просмотры товара<small>view_item</small>','ev_view_item',int],['Добавления в корзину<small>add_to_cart</small>','ev_add_to_cart',int],['Начала оформления<small>begin_checkout</small>','ev_begin_checkout',int],['Покупки, события<small>purchase</small>','ev_purchase',int],
-    ['Покупки (GA4)<small>ecommerce-покупки</small>','ecommercePurchases',int],['Покупатели','totalPurchasers',int],['Доход от покупок','purchaseRevenue',v=>money(v,c)]].concat(CONTACTS.map(x=>[CNAME[x]+'<small>'+x+'</small>','ev_'+x,int]));
+    ['Покупки (GA4)<small>ecommerce-покупки</small>','ecommercePurchases',int],['Покупатели','totalPurchasers',int],['Доход от покупок','purchaseRevenue',v=>money(v,c)]].concat(CONTACTS.map(x=>[CNAME[x]+'<small>'+wb(x)+'</small>','ev_'+x,int]));
   const NOCMP=!!(R.events&&R.events.key_changed);SMALL=!!R.small_base;
   const IN=R.insights||[],head=IN.find(i=>i.group==='head'),D=R.daily,hasD=D&&D.cur&&D.cur.length>1;
   const r100=(o)=>o.sessions?o.ecommercePurchases/o.sessions*100:null,aov=o=>o.ecommercePurchases?o.purchaseRevenue/o.ecommercePurchases:null;
   const uneven=Math.abs(R.period.days-R.compare.days)/Math.max(R.period.days,R.compare.days)>.03;   /* periods of different length: the percentage compares the daily averages, the absolute change stays raw */
-  const dl=(v,p,f,isRate)=>delta(v,p,isRate,f).replace('<small>',' <span class="zero">(').replace('</small>',')</span>');
+  const dl=(v,p,f,isRate)=>delta(v,p,isRate,f).replace('<small>',' <span class="zero nw">(').replace('</small>',')</span>');
   const dday=(v,p)=>{if(SMALL||p<10)return dl(v,p);const r=(v/R.period.days)/(p/R.compare.days)-1,up=r>0;return Math.abs(r)<.0005?'<span class="zero">без изменений</span>':'<span class="'+(up?'up':'dn')+'">'+(up?'▲':'▼')+NB+(up?'+':'−')+dec(Math.abs(r*100),1)+'% в день</span>'};
   const dla=(v,p,f)=>(!uneven||v==null||p==null||!p)?dl(v,p,f):dday(v,p);   /* an additive figure */
+  const dab=(v,p,f)=>{if(v==null||p==null)return'';const d=v-p;if(Math.abs(d)<1e-9)return v===0?ND:'<span class="zero">без изменений</span>';return'<span class="'+(d>0?'up':'dn')+'">'+(d>0?'▲':'▼')+NB+(d>0?'+':'−')+plain(f?f(Math.abs(d)):int(Math.abs(d)))+'</span> <span class="zero nw">(было '+plain(f?f(p):int(p))+')</span>'};   /* for a base under 30 purchases or orders */
+  const dsm=(v,p,f,base)=>base<30?dab(v,p,f):dla(v,p,f);
   const dta=(v,p,f)=>(!uneven||v==null||p==null||!p)?delta(v,p,0,f):dday(v,p);   /* the same for table cells */
   const TL=[['Доход от покупок',money(cur.purchaseRevenue,c).replace(NB+'грн','<small>грн</small>'),dla(cur.purchaseRevenue,prev.purchaseRevenue,v=>money(v,c)),b=>b.revenue],
             ['Покупки (GA4)',int(cur.ecommercePurchases),dla(cur.ecommercePurchases,prev.ecommercePurchases),b=>b.purchases],
             ['Сеансы',int(cur.sessions),dla(cur.sessions,prev.sessions),b=>b.sessions],
-            ['Покупок на 100 сеансов',r100(cur)==null?NA:dec(r100(cur)),r100(cur)==null||r100(prev)==null?'':(()=>{const a=r100(cur),b=r100(prev),d=a-b;return Math.abs(d)<.005?'<span class="zero">без изменений</span>':'<span class="'+(d>0?'up':'dn')+'">'+(d>0?'▲':'▼')+NB+(d>0?'+':'−')+dec(Math.abs(d))+'</span> <span class="zero">('+(b&&!SMALL?(d>0?'+':'−')+dec(Math.abs(d/b*100),0)+'%, ':'')+'было '+dec(b)+')</span>'})(),rate]];
+            ['Покупок на 100 сеансов',r100(cur)==null?NA:dec(r100(cur)),rdelta(r100(cur),r100(prev)),rate]];
   P.push('<section class="cover" id="top"><div><div class="per"><b>'+periodTitle(R)+'</b>в сравнении с '+ru(R.compare.start)+' – '+ru(R.compare.end)+(sameLen?'':' · '+R.period.days+' и '+R.compare.days+' дн.')+'</div>'
     +(head?'<h2'+(head.title.length>60?' class="long"':'')+'>'+esc(head.title)+'</h2><p>'+esc(head.text)+'</p>'+(head.check?'<p class="chk">'+esc(head.check)+'</p>':'')+(head.caveat&&head.caveat.length?'<ul class="cv">'+head.caveat.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')+(head.task?'<p class="ctl"><a href="#t-'+esc(head.task)+'">Что проверить →</a></p>':''):'<h2>Отчёт за '+ru(R.period.start)+' – '+ru(R.period.end)+'</h2>')
     +(lim.length?'<details class="lim"><summary>Ограничения данных: '+lim.length+'</summary>'+lim.map(esc).join('; ')+'. <a href="#passport">Паспорт данных</a></details>':'')+'</div>'
@@ -339,20 +361,23 @@ function render(R){
   {const g=R.channels&&R.channels.rows.find(r=>r.channel==='Organic Search'),O=R.organic,OG=R.organic_ga,OP=O&&O.prev||null,X=[];
     X.push('<h2 id="organic"><span class="hn">Без рекламы</span>Органический поиск</h2>'+blockErr(R,'organic','Заказы из органики (KeyCRM)')+blockErr(R,'organic_ga','Органика по GA4'));
     const T=[];
-    if(g){const ts=R.channels.rows.reduce((a,r)=>a+(r.sessions||0),0);
-      T.push(['Сеансы<small>GA4 · '+(ts?plain(pct(g.sessions/ts)):'')+' сеансов сайта</small>',int(g.sessions),dla(g.sessions,g.prev_sessions)]);
-      T.push(['Покупки<small>GA4</small>',int(g.ecommercePurchases),dla(g.ecommercePurchases,g.prev_purchases)]);
-      T.push(['Доход<small>GA4</small>',money(g.purchaseRevenue,c),dla(g.purchaseRevenue,g.prev_revenue,v=>money(v,c))]);
-      T.push(['Покупок на 100 сеансов<small>GA4</small>',per100(g.purchase_session_rate),g.prev_sessions?'<span class="zero">было '+dec((g.prev_purchases||0)/g.prev_sessions*100)+'</span>':''])}
-    if(O){T.push(['Заказы<small>KeyCRM</small>',int(O.total.count),OP?dla(O.total.count,OP.count):'']);T.push(['Сумма заказов<small>KeyCRM</small>',money(O.total.amount,'UAH'),OP?dla(O.total.amount,OP.amount,v=>money(v,'UAH')):''])}
+    if(g){const ts=cur.sessions||0;
+      T.push(['Сеансы<small>GA4</small>',int(g.sessions),dla(g.sessions,g.prev_sessions)+(ts?'<span class="abs zero">'+plain(pct(g.sessions/ts))+' сеансов сайта</span>':'')]);
+      T.push(['Покупки<small>GA4</small>',int(g.ecommercePurchases),dsm(g.ecommercePurchases,g.prev_purchases,null,g.prev_purchases||0)]);
+      T.push(['Доход<small>GA4</small>',money(g.purchaseRevenue,c),dsm(g.purchaseRevenue,g.prev_revenue,v=>money(v,c),g.prev_purchases||0)]);
+      T.push(['На 100 сеансов<small>покупок, GA4</small>',p100(g.ecommercePurchases,g.sessions),g.prev_sessions>=10&&g.sessions>=10?rdelta(g.ecommercePurchases/g.sessions*100,(g.prev_purchases||0)/g.prev_sessions*100,(g.prev_purchases||0)<30):''])}
+    if(O){T.push(['Заказы<small>KeyCRM</small>',int(O.total.count),OP?dsm(O.total.count,OP.count,null,OP.count||0):'']);T.push(['Сумма заказов<small>KeyCRM</small>',money(O.total.amount,'UAH'),OP?dsm(O.total.amount,OP.amount,v=>money(v,'UAH'),OP.count||0):''])}
     if(T.length)X.push('<div class="minis og">'+T.map(m=>'<div class="mini"><div class="l">'+m[0]+'</div><div class="v">'+m[1]+'</div><div class="d">'+m[2]+'</div></div>').join('')+'</div>');
     const km={};if(O)O.rows.forEach(r=>km[r.month]=r);const gm={};if(OG)OG.months.forEach(r=>gm[r.month]=r);
     const mons=[...new Set(Object.keys(gm).concat(Object.keys(km)))].sort();
-    if(mons.length>1)X.push('<h3>По месяцам</h3>'+table(mons.map(m=>({month:m,g:gm[m],k:km[m]})),[{h:'Месяц',f:r=>r.month?mon(r.month):'Итого за период'},{h:'Сеансы, GA4',f:r=>r.g?int(r.g.sessions):ND},{h:'Покупки, GA4',f:r=>r.g?int(r.g.purchases):ND},{h:'Доход, GA4',f:r=>r.g?money(r.g.revenue,c):ND},{h:'Заказы, KeyCRM',f:r=>r.k?int(r.k.count):ND},{h:'Сумма заказов, KeyCRM',f:r=>r.k?money(r.k.amount,'UAH'):ND}],
-      {label:'Органический поиск по месяцам',total:{month:null,g:g?{sessions:g.sessions,purchases:g.ecommercePurchases,revenue:g.purchaseRevenue}:null,k:O?{count:O.total.count,amount:O.total.amount}:null}}));
-    if(OG&&OG.pages.length)X.push('<h3>На какие страницы приходят из поиска</h3>'+table(OG.pages,[{h:'Страница входа',f:r=>esc(r.landing)},{h:'Сеансы',f:r=>int(r.sessions)},{h:'Сеансы к сравнению',f:r=>dta(r.sessions,r.prev_sessions)},{h:'Покупки (GA4)',f:r=>int(r.purchases)},{h:'Доход',f:r=>money(r.revenue,c)},{h:'Доход к сравнению',f:r=>dta(r.revenue,r.prev_revenue,v=>money(v,c))},{h:'Покупок на 100 сеансов',f:r=>r.sessions?dec(r.purchases/r.sessions*100):NA}],{limit:8,label:'Страницы входа из органического поиска'}));
+    if(mons.length>1){const MS=['янв.','февр.','март','апр.','май','июнь','июль','авг.','сент.','окт.','нояб.','дек.'];
+      const row=(lab,short,gg,kk,tot)=>'<tr'+(tot?' class="tot"':'')+'><td><span class="ml">'+lab+'</span><span class="ms">'+short+'</span></td><td>'+(gg?int(gg.sessions):ND)+'</td><td>'+(gg?int(gg.purchases):ND)+'</td><td>'+(gg?int(gg.revenue):ND)+'</td><td class="gb">'+(kk?int(kk.count):ND)+'</td><td>'+(kk?int(kk.amount):ND)+'</td></tr>';
+      X.push('<h3>По месяцам</h3><div class="tw" tabindex="0" role="region" aria-label="Органический поиск по месяцам: GA4 и KeyCRM"><table class="om"><thead><tr><th rowspan="2" scope="col">Месяц</th><th colspan="3" scope="colgroup" class="gh2">GA4 · канал Organic Search</th><th colspan="2" scope="colgroup" class="gh2 gb">KeyCRM · заказы сайта</th></tr>'
+        +'<tr><th scope="col">Сеансы</th><th scope="col">Покупки</th><th scope="col">Доход, грн</th><th scope="col" class="gb">Заказы</th><th scope="col">Сумма, грн</th></tr></thead><tbody>'
+        +mons.map(m=>row(mon(m),MS[+m.slice(5)-1],gm[m],km[m])).join('')+row('Итого за период','Итого',g?{sessions:g.sessions,purchases:g.ecommercePurchases,revenue:g.purchaseRevenue}:null,O?{count:O.total.count,amount:O.total.amount}:null,1)+'</tbody></table></div>')}
+    if(OG&&OG.pages.length)X.push('<h3>На какие страницы приходят из поиска</h3>'+table(OG.pages,[{h:'Страница входа',f:r=>esc(r.landing)},{h:'Сеансы',f:r=>int(r.sessions)},{h:'Сеансы к сравнению',f:r=>(r.prev_sessions||0)<30?dab(r.sessions,r.prev_sessions).replace(' <span class="zero nw">(','<small>').replace(')</span>','</small>'):dta(r.sessions,r.prev_sessions)},{h:'Покупки (GA4)',f:r=>int(r.purchases)},{h:'Доход',f:r=>money(r.revenue,c)},{h:'Доход к сравнению',f:r=>(r.prev_purchases||0)<30?dab(r.revenue,r.prev_revenue,v=>money(v,c)).replace(' <span class="zero nw">(','<small>').replace(')</span>','</small>'):dta(r.revenue,r.prev_revenue,v=>money(v,c))},{h:'Покупок на 100 сеансов',f:r=>p100(r.purchases,r.sessions)}],{limit:8,label:'Страницы входа из органического поиска'})+'<p class="note">Где в периоде сравнения меньше 30 сеансов или покупок, изменение дано числом, без процента: на такой базе проценты неустойчивы.</p>');
     if(O){const oo=O.other_organic||{count:0,amount:0,sources:{}};
-      X.push('<details class="fold"><summary>Как считаются заказы KeyCRM</summary><p class="note">Источник — '+esc(O.source)+', не GA4. Правило: '+esc(O.rule)+'. Это сумма заказов, а не оплаченный доход. Всего заказов сайта в периоде (без отменённых и дублей): <b>'+int(O.site_orders)+'</b>; без сохранённого источника: <b>'+int(O.unknown_source)+'</b> — в органику не записаны; с пометкой organic, но не из поисковой системы: <b>'+int(oo.count)+'</b>. GA4 и KeyCRM считают по-разному и не складываются. Выгружено '+esc(O.updated)+'.</p></details>')}
+      X.push('<details class="fold"><summary>Как считаются заказы KeyCRM и что такое «(not set)»</summary><p class="note">Строка «(not set)» в страницах входа — сеансы, для которых GA4 не определил первую страницу. Источник — '+esc(O.source)+', не GA4. Правило: '+esc(O.rule)+'. Это сумма заказов, а не оплаченный доход. Всего заказов сайта в периоде (без отменённых и дублей): <b>'+int(O.site_orders)+'</b>; без сохранённого источника: <b>'+int(O.unknown_source)+'</b> — в органику не записаны; с пометкой organic, но не из поисковой системы: <b>'+int(oo.count)+'</b>. GA4 и KeyCRM считают по-разному и не складываются. Выгружено '+esc(O.updated)+'.</p></details>')}
     P.push(X.join(''))}
   P.push(FIND);
   if(hasD)P.push('<div class="card"><div class="ch"><h3>Динамика</h3><span class="sp"></span><div class="seg" role="group" aria-label="Показатель графика">'+Object.keys(TM).map(k=>'<button data-trend="'+k+'" aria-pressed="'+(k===trendKey)+'">'+({revenue:'Доход',purchases:'Покупки',sessions:'Сеансы',rate:'На 100 сеансов'})[k]+'</button>').join('')+'</div></div>'
@@ -438,7 +463,7 @@ function render(R){
   }
   /* landing */
   P.push('<h2 id="landing"><span class="hn">Точки входа</span>Связь канала, посадочной страницы и результата</h2>'+blockErr(R,'landing','Посадочные'));
-  if(R.landing){const L=R.landing,LC=[{h:'Посадочная страница',f:r=>esc(r.landing)},{h:'Канал',f:r=>esc(r.channel),t:1},{h:'Устройство',f:r=>esc(r.device),t:1},{h:'Сеансы',f:r=>int(r.sessions)},{h:'Корзины (события)',f:r=>int(r.carts)},{h:'Покупки (GA4)',f:r=>int(r.purchases)},{h:'Доход',f:r=>money(r.revenue,c)},{h:'Покупок на 100 сеансов',f:r=>per100(r.purchase_per_session)}];
+  if(R.landing){const L=R.landing,LC=[{h:'Посадочная страница',f:r=>esc(r.landing)},{h:'Канал',f:r=>esc(r.channel),t:1},{h:'Устройство',f:r=>esc(r.device),t:1},{h:'Сеансы',f:r=>int(r.sessions)},{h:'Корзины (события)',f:r=>int(r.carts)},{h:'Покупки (GA4)',f:r=>int(r.purchases)},{h:'Доход',f:r=>money(r.revenue,c)},{h:'Покупок на 100 сеансов',f:r=>p100(r.purchases,r.sessions)}];
     P.push('<p class="note">Сеансовый разрез: канал сеанса, посадочная страница (без параметров запроса) и устройство. Это не доказательство полного многоканального пути человека. Всего сочетаний: '+int(L.total_rows)+', из них с покупками: '+int(L.with_purchases)+'. В таблицах — первые '+L.rows.length+' по сеансам и первые '+L.by_revenue.length+' по доходу.</p>');
     P.push('<h3>По сеансам</h3>'+table(L.rows,LC,{limit:15,label:'Посадочные по сеансам'}));
     const LR=[LC[0],LC[6],LC[5],LC[3],LC[7],LC[4],LC[1],LC[2]];if(L.by_revenue.length)P.push('<h3>По доходу</h3><p class="note">Отобрано из всех '+int(L.with_purchases)+' сочетаний с покупками, а не из верхних по сеансам; показаны первые '+L.by_revenue.length+'.</p>'+table(L.by_revenue,LR,{limit:5,label:'Посадочные по доходу'}));

@@ -25,7 +25,7 @@ PROP = (os.environ.get("GA4_PROPERTY_ID") or "").strip()
 CID = (os.environ.get("GA4_CLIENT_ID") or "").strip()
 CSEC = (os.environ.get("GA4_CLIENT_SECRET") or "").strip()
 SCOPE = "https://www.googleapis.com/auth/analytics.readonly"
-SCHEMA = "1.2"                                   # the version of the JSON below; bump when a field changes its meaning
+SCHEMA = "1.3"                                   # the version of the JSON below; bump when a field changes its meaning
 SITE_SOURCE = 6                                  # KeyCRM source «САЙТ»: the only one whose orders carry the visit's UTM
 SKIP_STATUSES = {19, 20}                         # KeyCRM: canceled, «Задвоєні дані» — the same rule as src/customerspanel.py
 COMMERCE = ["view_item", "add_to_cart", "begin_checkout", "purchase"]
@@ -276,8 +276,13 @@ def b_events(R, key_cfg):
                         prev_count=p.get("eventCount", 0), prev_key=p.get("keyEvents", 0)))
     out.sort(key=lambda o: (-o["key"], -o["count"], -o["prev_count"]))
     ptk = sum(r["keyEvents"] for r in prev.values())
-    off = sum(o["key"] for o in out if o["is_key"] is False); poff = sum(o["prev_key"] for o in out if o["is_key"] is False)
-    changed = bool((total_key and off / total_key >= .05) or (ptk and poff / ptk >= .05))      # a stray key hit or two is a tail, not a change of the setup
+    # the periods count key events differently when (a) an event carries a noticeable share of the key events and the part of its hits
+    # counted as key differs between the periods, or (b) events that were key in the comparison period and gave ≥ 5% of its key events are gone
+    def part(k, n): return (k / n) if n else None
+    drift = any((o["key"] >= .05 * (total_key or 1) or o["prev_key"] >= .05 * (ptk or 1)) and part(o["key"], o["count"]) is not None and part(o["prev_key"], o["prev_count"]) is not None
+                and abs(part(o["key"], o["count"]) - part(o["prev_key"], o["prev_count"])) > .05 for o in out)
+    lost = sum(o["prev_key"] for o in out if o["count"] == 0)
+    changed = bool(drift or (ptk and lost / ptk >= .05))
     return dict(rows=out, total_key=total_key, prev_total_key=ptk, key_changed=changed, meta=meta)
 
 def b_key_config():
@@ -475,14 +480,17 @@ def observations(rep):
     E = rep.get("events") or {}; ev = E.get("rows") or []; tk = E.get("total_key") or 0
     vi = next((e for e in ev if e["event"] == "view_item"), None)
     changed = [e for e in ev if e.get("is_key") is False and e["key"] > 0]
-    dominated = bool(vi and tk >= 100 and vi["key"] / tk > .8); moved = any(e["key"] >= max(20, .01 * tk) for e in changed)
-    if dominated or moved:
-        add(2 if (dominated or moved) else 3, "Показатель «ключевые события» в этом периоде не годится для сравнения",
-            " ".join(x for x in ("view_item (просмотр товара) даёт %s из %s ключевых событий (%s)." % (_nn(vi["key"]), _nn(tk), _p(vi["key"] / tk)) if dominated else "",
-                                 "Сейчас в настройках GA4 не отмечены ключевыми, но за период по ним засчитаны ключевые события: %s." % ", ".join("%s — %s из %s срабатываний" % (e["event"], _nn(e["key"]), _nn(e["count"])) for e in changed) if changed else "") if x),
-            "События", "Общая сумма ключевых событий в основном отражает просмотры товаров, а не корзины и покупки" + ("; настройка ключевых событий, вероятно, менялась внутри периода или после него, поэтому сумма ключевых, вовлечённые сеансы и вовлечённость (сеанс с ключевым событием GA4 считает вовлечённым) несопоставимы с периодом сравнения." if changed else "."),
-            "Оценивать каналы и страницы по корзинам, оформлениям и покупкам; дату изменения — в истории изменений ресурса GA4; вовлечённость через дату изменения не сравнивать.", "гипотеза" if changed else "наблюдение по данным", "аналитик", key="key-events")
-    elif changed:
+    dominated = bool(vi and tk >= 100 and vi["key"] / tk > .8); kc = bool(E.get("key_changed"))
+    if kc:
+        add(2, "Показатель «ключевые события» в этом периоде не годится для сравнения",
+            " ".join(x for x in ("view_item (просмотр товара) даёт %s из %s ключевых событий (%s)." % (_nn(vi["key"]), _nn(tk), _pr(vi["key"] / tk)) if dominated else "",
+                                 "Ключевых событий %s против %s в периоде сравнения; периоды считают их по-разному." % (_nn(tk), _nn(E.get("prev_total_key") or 0))) if x),
+            "События", "Набор ключевых событий в настройках GA4, вероятно, менялся внутри периода или между периодами, поэтому сумма ключевых, вовлечённые сеансы и вовлечённость (сеанс с ключевым событием GA4 считает вовлечённым) несопоставимы с периодом сравнения.",
+            "Оценивать каналы и страницы по корзинам, оформлениям и покупкам; дату изменения — в истории изменений ресурса GA4; вовлечённость через дату изменения не сравнивать.", "гипотеза", "аналитик", key="key-events")
+    elif dominated:
+        add(3, "Ключевые события на %s — просмотры товара" % _pr(vi["key"] / tk), "view_item (просмотр товара) даёт %s из %s ключевых событий." % (_nn(vi["key"]), _nn(tk)), "События",
+            "Общая сумма ключевых событий в основном отражает интерес к товарам, а не корзины и покупки.", "Оценивать каналы и страницы по корзинам, оформлениям и покупкам, а не по сумме ключевых событий.", who="аналитик", key="key-events")
+    elif changed and not dominated:
         add(3, "Остаток ключевых событий у событий, не отмеченных ключевыми", "; ".join("%s — ключевых событий за период: %s из %s срабатываний" % (e["event"], _nn(e["key"]), _nn(e["count"])) for e in changed) + ".", "События",
             "Единичные ключевые события у события, не отмеченного ключевым, — остаток после изменения настройки или поздняя обработка.", "Дату изменения в истории изменений ресурса GA4.", "гипотеза", "аналитик", key="key-events")
     # a channel that lost a noticeable part of the revenue
@@ -509,7 +517,7 @@ def observations(rep):
         if (r.get("prev_purchases") or 0) >= 20 and pv and (v - pv) / pv <= -.2 and total_rev and (pv - v) / total_rev >= .02:
             more = (r.get("sessions") or 0) > (r.get("prev_sessions") or 0)
             b1, b0 = r.get("ecommercePurchases") or 0, r.get("prev_purchases") or 0
-            add(1, "%s: доход %s против %s (−%d%%)" % (r["channel"], _nn(v) + " грн", _nn(pv) + " грн", round((pv - v) / pv * 100)),
+            add(1, "%s: доход %s против %s (−%d%%)" % ("Органический поиск" if r["channel"] == "Organic Search" else r["channel"], _nn(v) + " грн", _nn(pv) + " грн", round((pv - v) / pv * 100)),
                 "Покупок %s против %s" % (_nn(b1), _nn(b0)) + (", средний доход на покупку %s против %s" % (_nn(v / b1) + " грн", _nn(pv / b0) + " грн") if b1 and b0 else "")
                 + ", сеансов %s против %s%s." % (_nn(r.get("sessions") or 0), _nn(r.get("prev_sessions") or 0), " — трафика при этом больше" if more else ""), "Каналы",
                 "Причину по этим данным назвать нельзя: видно только, как изменились число покупок, средний доход на покупку и трафик канала.",
@@ -535,12 +543,12 @@ def observations(rep):
             "Таблицу «Товары» по тем же товарам; наличие и цену товаров, видимость кнопки покупки на мобильном, срабатывание add_to_cart в отладке GA4.", "гипотеза", "маркетолог",
             ["%s — просмотров товара %s, в корзину 0" % (p["path"], _nn(p["events"]["view_item"])) for p in nocart[:8]] , more=max(0, len(nocart) - 8))
     zero = [e for e in ev if e["count"] == 0 and (e.get("is_key") or e["event"] in CONTACT or e.get("prev_key"))]
-    never = [e for e in zero if not (e.get("prev_count") or 0)]
+    never = [e for e in zero if (e.get("prev_count") or 0) < 5]
     if never:
         add(3, "События без срабатываний в обоих периодах: %d" % len(never), "Эти события отмечены ключевыми или ожидаются по словарю, но не зарегистрированы ни в периоде, ни в периоде сравнения.", "События",
             "Элементом не пользуются, его нет на сайте, событие переименовано или отслеживание не срабатывает. Неисправность этим не подтверждается.",
             "Нужны ли эти события в списке ключевых; есть ли соответствующие элементы на сайте и срабатывает ли тег.", who="аналитик", items=[e["event"] for e in never])
-    gone = sorted((e for e in zero if e.get("prev_count")), key=lambda e: -e["prev_count"])
+    gone = sorted((e for e in zero if (e.get("prev_count") or 0) >= 5), key=lambda e: -e["prev_count"])      # one or two hits a period ago are noise
     if gone:
         keyed = sum(e.get("prev_key") or 0 for e in gone)
         quick = next((e for e in gone if e["event"] == "Quick_order_form_sent"), None)
@@ -679,13 +687,13 @@ def insights(rep):
         if q: caveat.append("Форма быстрого заказа: %s %s в периоде сравнения, ни одной сейчас." % (_nn(q["prev_count"]), _pl(q["prev_count"], "отправка", "отправки", "отправок")))
         if small: caveat.append("База сравнения мала (%s %s): смотрите абсолютные числа, не проценты." % (_nn(prev_buy), _pl(prev_buy, "покупка", "покупки", "покупок")))
         add("head", tone, t, ("Доход по GA4 %s против %s, сеансов %s против %s." % (grn(rev), grn(prev_rev), _nn(ses), _nn(prev_ses)) if small else
-                             "Доход по GA4 %s (%s), сеансов %s (%s)%s." % (grn(rev), sg(dr), _nn(ses), sg(ds), " — в среднем за день" if perday else "")), "summary", task=task, check=check, caveat=caveat[:3])
+                             "Доход по GA4 %s (%s%s), сеансов %s (%s%s)." % (grn(rev), sg(dr), " в день" if perday else "", _nn(ses), sg(ds), " в день" if perday else "")), "summary", task=task, check=check, caveat=caveat[:3])
     # ── organic search: first in the list ──
     g = next((r for r in ch if r["channel"] == "Organic Search"), None)
     n = (O.get("total") or {}).get("count")
     if g and (g.get("sessions") or g.get("prev_sessions")):
         gr, gp = g.get("purchaseRevenue") or 0, g.get("prev_revenue") or 0; gs, gps = g.get("sessions") or 0, g.get("prev_sessions") or 0
-        tone = "down" if gp and gr < gp * .98 else "up" if gp and gr > gp * 1.02 else "flat"
+        tone = "flat" if (small or (g.get("prev_purchases") or 0) < 30) else "down" if gp and gr < gp * .98 else "up" if gp and gr > gp * 1.02 else "flat"
         add("list", tone, "Органический поиск: доход %s против %s" % (grn(gr), grn(gp)),
             "Сеансов %s против %s, покупок %s против %s." % (_nn(gs), _nn(gps), _nn(g.get("ecommercePurchases") or 0), _nn(g.get("prev_purchases") or 0))
             + (" По KeyCRM — %s %s против %s." % (_nn(n), _pl(n, "заказ", "заказа", "заказов"), _nn(OP["count"])) if n is not None and OP.get("count") is not None else ""), "organic",
@@ -716,11 +724,14 @@ def insights(rep):
                     "Без этого канала доход периода — %s против %s." % (grn(tot_rev - top["purchaseRevenue"]), grn(prev_tot_rev - (top.get("prev_revenue") or 0))), "channels")
     # ── purchases per 100 sessions ──
     if buy and prev_buy and ses and prev_ses:
-        r1, r0 = buy / ses * 100, prev_buy / prev_ses * 100
-        add("list", "flat" if (abs(r1 - r0) < .02 * r0 or any(i["group"] == "head" and i["tone"] == "note" for i in out)) else "up" if r1 > r0 else "down", "Покупок на 100 сеансов по GA4: %s против %s" % (f2(r1), f2(r0)),
-            "Средний доход на покупку %s против %s." % (grn(rev / buy), grn(prev_rev / prev_buy)), "summary")
+        r1, r0 = buy / ses * 100, prev_buy / prev_ses * 100; aov, paov = rev / buy, prev_rev / prev_buy
+        div = any(i["group"] == "head" and i["tone"] == "note" for i in out)
+        if abs(r1 - r0) < .02 * r0 and paov and abs(aov - paov) >= .02 * paov:
+            add("list", "flat" if div else "up" if aov > paov else "down", "Средний доход на покупку по GA4: %s против %s" % (grn(aov), grn(paov)), "Покупок на 100 сеансов — %s, без изменений." % f2(r1), "summary")
+        elif abs(r1 - r0) >= .02 * r0:
+            add("list", "flat" if (div or small) else "up" if r1 > r0 else "down", "Покупок на 100 сеансов по GA4: %s против %s" % (f2(r1), f2(r0)), "Средний доход на покупку %s против %s." % (grn(aov), grn(paov)), "summary")
     # ── measurement ──
-    gone = [e for e in ev if e["count"] == 0 and (e.get("prev_count") or 0) >= 20]
+    gone = [e for e in ev if e["count"] == 0 and (e.get("prev_count") or 0) >= 20 and (e.get("prev_key") or e["event"] in CONTACT)]
     keych = bool(E.get("key_changed"))
     if keych or gone:
         add("list", "note", "Вовлечённость и ключевые события нельзя сравнивать с прошлым периодом" if keych else "Часть событий перестала регистрироваться",
@@ -749,8 +760,12 @@ def report(q):
     if (end - start).days > 400: raise StatsError("Период длиннее 400 дней — сузьте его.")
     f = CACHE / ("%s_%s.json" % (start, end))
     if not q.get("refresh") and f.exists() and time.time() - f.stat().st_mtime < 3600:
-        try: return dict(json.loads(f.read_text(encoding="utf-8")), cached=True)
-        except Exception: pass
+        try:
+            old = json.loads(f.read_text(encoding="utf-8"))
+            if old.get("schema") == SCHEMA:
+                old["observations"] = observations(old); old["insights"] = insights(old)
+                return dict(old, cached=True)
+        except Exception as e: sys.stderr.write("stats cache: %s: %s\n" % (type(e).__name__, e))
     ps, pe = previous(start, end)
     R = [dict(startDate=str(start), endDate=str(end), name="cur"), dict(startDate=str(ps), endDate=str(pe), name="prev")]
     rep = dict(ok=True, schema=SCHEMA, run_id=_stamp("%Y%m%d-%H%M%S"), property=PROP, period=dict(start=str(start), end=str(end), days=(end - start).days + 1),

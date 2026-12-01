@@ -695,7 +695,7 @@ def insights(rep):
     n = (O.get("total") or {}).get("count")
     if g and (g.get("sessions") or g.get("prev_sessions")):
         gr, gp = g.get("purchaseRevenue") or 0, g.get("prev_revenue") or 0; gs, gps = g.get("sessions") or 0, g.get("prev_sessions") or 0
-        tone = "flat" if (small or (g.get("prev_purchases") or 0) < 30) else "down" if gp and gr < gp * .98 else "up" if gp and gr > gp * 1.02 else "flat"
+        tone = "down" if gp and gr < gp * .98 else "up" if gp and gr > gp * 1.02 else "flat"
         add("list", tone, "Органический поиск: доход %s против %s" % (grn(gr), grn(gp)),
             "Сеансов %s против %s, покупок %s против %s" % (_nn(gs), _nn(gps), _nn(g.get("ecommercePurchases") or 0), _nn(g.get("prev_purchases") or 0))
             + ("; по KeyCRM — %s %s против %s." % (_nn(n), _pl(n, "заказ", "заказа", "заказов"), _nn(OP["count"])) if n is not None and OP.get("count") is not None else "."), "organic",
@@ -731,7 +731,7 @@ def insights(rep):
         if abs(r1 - r0) < .02 * r0 and paov and abs(aov - paov) >= .02 * paov:
             add("list", "flat" if div else "up" if aov > paov else "down", "Средний доход на покупку по GA4: %s против %s" % (grn(aov), grn(paov)), "Покупок на 100 сеансов — %s, без изменений." % f2(r1), "summary")
         elif abs(r1 - r0) >= .02 * r0:
-            add("list", "flat" if small else "up" if r1 > r0 else "down", "Покупок на 100 сеансов по GA4: %s против %s" % (f2(r1), f2(r0)), "Покупок %s против %s, средний доход на покупку %s против %s." % (_nn(buy), _nn(prev_buy), grn(aov), grn(paov)), "summary")
+            add("list", "up" if r1 > r0 else "down", "Покупок на 100 сеансов по GA4: %s против %s" % (f2(r1), f2(r0)), "Покупок %s против %s, средний доход на покупку %s против %s." % (_nn(buy), _nn(prev_buy), grn(aov), grn(paov)), "summary")
     # ── measurement ──
     gone = [e for e in ev if e["count"] == 0 and (e.get("prev_count") or 0) >= 20 and (e.get("prev_key") or e["event"] in CONTACT)]
     keych = bool(E.get("key_changed"))

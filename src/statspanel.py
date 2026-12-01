@@ -25,7 +25,7 @@ PROP = (os.environ.get("GA4_PROPERTY_ID") or "").strip()
 CID = (os.environ.get("GA4_CLIENT_ID") or "").strip()
 CSEC = (os.environ.get("GA4_CLIENT_SECRET") or "").strip()
 SCOPE = "https://www.googleapis.com/auth/analytics.readonly"
-SCHEMA = "1.0"                                   # the version of the JSON below; bump when a field changes its meaning
+SCHEMA = "1.2"                                   # the version of the JSON below; bump when a field changes its meaning
 SITE_SOURCE = 6                                  # KeyCRM source «САЙТ»: the only one whose orders carry the visit's UTM
 SKIP_STATUSES = {19, 20}                         # KeyCRM: canceled, «Задвоєні дані» — the same rule as src/customerspanel.py
 COMMERCE = ["view_item", "add_to_cart", "begin_checkout", "purchase"]
@@ -275,7 +275,10 @@ def b_events(R, key_cfg):
                         key_share=_ratio(r.get("keyEvents", 0), total_key), is_key=(name in cfg) if key_cfg is not None else None, counting=(cfg.get(name) or {}).get("countingMethod"),
                         prev_count=p.get("eventCount", 0), prev_key=p.get("keyEvents", 0)))
     out.sort(key=lambda o: (-o["key"], -o["count"], -o["prev_count"]))
-    return dict(rows=out, total_key=total_key, prev_total_key=sum(r["keyEvents"] for r in prev.values()), meta=meta)
+    ptk = sum(r["keyEvents"] for r in prev.values())
+    off = sum(o["key"] for o in out if o["is_key"] is False); poff = sum(o["prev_key"] for o in out if o["is_key"] is False)
+    changed = bool((total_key and off / total_key >= .05) or (ptk and poff / ptk >= .05))      # a stray key hit or two is a tail, not a change of the setup
+    return dict(rows=out, total_key=total_key, prev_total_key=ptk, key_changed=changed, meta=meta)
 
 def b_key_config():
     d = _call("https://analyticsadmin.googleapis.com/v1beta/properties/%s/keyEvents?pageSize=200" % PROP)
@@ -363,6 +366,23 @@ def b_funnel(start, end):
     return dict(steps=out, limited=limited, window=dict(start=str(a), end=str(end)), retention_months=months, view_item_users=vu, note=note,
                 unit="пользователь; шаги по порядку в пределах окна, между шагами возможны другие события, лимит времени между шагами не задан")
 
+def b_organic_ga(R):
+    """Organic search by GA4, for the block that stands right under the cover: the channel month by month and the pages its sessions start on
+    (the query string dropped), both periods."""
+    f = dict(filter=dict(fieldName="sessionDefaultChannelGroup", stringFilter=dict(matchType="EXACT", value="Organic Search")))
+    ms, _ = run(["yearMonth"], ["sessions", "ecommercePurchases", "purchaseRevenue"], [R[0]], f)
+    lp, meta = run(["landingPagePlusQueryString"], ["sessions", "ecommercePurchases", "purchaseRevenue", "addToCarts"], R, f)
+    agg = {}
+    for r in lp:
+        k = _norm(r["landingPagePlusQueryString"]) if r["landingPagePlusQueryString"] not in ("", "(not set)") else "(not set)"
+        a = agg.setdefault(k, dict(landing=k, sessions=0, purchases=0, revenue=0, carts=0, prev_sessions=0, prev_purchases=0, prev_revenue=0))
+        pre = "" if r["range"] == "cur" else "prev_"
+        a[pre + "sessions"] += r["sessions"]; a[pre + "purchases"] += r["ecommercePurchases"]; a[pre + "revenue"] += r["purchaseRevenue"]
+        if not pre: a["carts"] += r["addToCarts"]
+    pages = sorted((a for a in agg.values() if a["sessions"] or a["prev_sessions"]), key=lambda a: -(a["sessions"] or 0))
+    return dict(months=[dict(month=r["yearMonth"][:4] + "-" + r["yearMonth"][4:], sessions=r["sessions"], purchases=r["ecommercePurchases"], revenue=r["purchaseRevenue"]) for r in sorted(ms, key=lambda r: r["yearMonth"])],
+                pages=pages[:40], total_pages=len(pages), meta=meta)
+
 def b_landing(R):
     dims = ["sessionDefaultChannelGroup", "landingPagePlusQueryString", "deviceCategory"]
     rows, meta = run(dims, ["sessions", "addToCarts", "ecommercePurchases", "purchaseRevenue"], [R[0]])
@@ -378,20 +398,22 @@ def b_landing(R):
 
 SEARCH = ("google", "bing", "yahoo", "duckduckgo", "ecosia", "yandex", "baidu", "brave", "startpage", "seznam", "naver", "qwant", "aol", "ask")
 
-def b_organic(start, end, tzname):
-    """ТЗ §3.8, §4.12: orders of organic search by the admin, not by GA4. The admin that keeps the order's source is KeyCRM: the site's orders
-    (source «САЙТ») arrive with the visit's utm_source / utm_medium. Organic Search = utm_medium «organic» and a search engine in utm_source
-    (an «organic» visit from elsewhere, a social network say, is counted apart and is not search). One order — once, by its id; the month is
-    the month the order was created in, in the property's time zone; canceled and duplicate statuses are left out. The sum is the order's
-    grand_total (after discounts), гривні. Orders of the site with no saved source are counted apart and never put into organic."""
+def _site_orders(start, end, tz):
+    """The site's orders of KeyCRM (source «САЙТ») created within [start, end] in the zone `tz`, canceled and duplicate statuses left out, each
+    order once: → count, sum, the organic-search ones by month, «organic» from elsewhere, orders with no saved source."""
     import keycrm
-    from zoneinfo import ZoneInfo
-    tz = ZoneInfo(tzname or "Europe/Kyiv"); utc = dt.timezone.utc
+    utc = dt.timezone.utc
     a = dt.datetime.combine(start, dt.time.min, tz).astimezone(utc); b = dt.datetime.combine(end, dt.time.max, tz).astimezone(utc)
-    months = {}; seen = set(); page = 1; unknown = 0; site = 0; other = dict(count=0, amount=0.0, sources={})
+    months = {}; allm = {}; seen = set(); page = 1; unknown = 0; site = 0; amount = 0.0; other = dict(count=0, amount=0.0, sources={})
     while True:
-        d = keycrm.api("GET", "/order", params={"limit": 50, "page": page, "include": "marketing", "sort": "id", "filter[source_id]": SITE_SOURCE,
-                                                "filter[created_between]": a.strftime("%Y-%m-%d %H:%M:%S") + "," + b.strftime("%Y-%m-%d %H:%M:%S")})
+        for attempt in range(3):                                         # KeyCRM answers 5xx or 429 now and then: two more tries with a pause
+            try:
+                d = keycrm.api("GET", "/order", params={"limit": 50, "page": page, "include": "marketing", "sort": "id", "filter[source_id]": SITE_SOURCE,
+                                                        "filter[created_between]": a.strftime("%Y-%m-%d %H:%M:%S") + "," + b.strftime("%Y-%m-%d %H:%M:%S")})
+                break
+            except keycrm.KeyCRMError as e:
+                if attempt == 2 or not any(c in str(e) for c in ("HTTP 5", "HTTP 429")): raise
+                time.sleep(3 * (attempt + 1))
         for o in d.get("data", []):
             if o["id"] in seen or o.get("source_id") != SITE_SOURCE or o.get("status_id") in SKIP_STATUSES: continue
             seen.add(o["id"])
@@ -399,23 +421,38 @@ def b_organic(start, end, tzname):
             if created.tzinfo is None: created = created.replace(tzinfo=utc)
             created = created.astimezone(tz)
             if not (start <= created.date() <= end): continue
-            site += 1; m = o.get("marketing") or {}
+            total = float(o.get("grand_total") or 0); site += 1; amount += total; m = o.get("marketing") or {}
+            am = allm.setdefault(created.strftime("%Y-%m"), dict(count=0, amount=0.0)); am["count"] += 1; am["amount"] += total
             medium = (m.get("utm_medium") or "").strip().lower(); src = (m.get("utm_source") or "").strip().lower()
             if not (src or medium): unknown += 1; continue
             if medium != "organic": continue
             if not (set(re.split(r"[^a-z0-9]+", src)) & set(SEARCH) or any(x in src for x in ("ukr.net", "meta.ua"))):
-                other["count"] += 1; other["amount"] += float(o.get("grand_total") or 0); other["sources"][src or "(пусто)"] = other["sources"].get(src or "(пусто)", 0) + 1; continue
+                other["count"] += 1; other["amount"] += total; other["sources"][src or "(пусто)"] = other["sources"].get(src or "(пусто)", 0) + 1; continue
             mm = months.setdefault(created.strftime("%Y-%m"), dict(count=0, amount=0.0))
-            mm["count"] += 1; mm["amount"] += float(o.get("grand_total") or 0)
+            mm["count"] += 1; mm["amount"] += total
         if page >= int(d.get("last_page") or 1) or not d.get("data"): break
         page += 1; time.sleep(0.6)
+    return dict(site=site, amount=amount, months=months, all_months=allm, other=other, unknown=unknown)
+
+def b_organic(start, end, ps, pe, tzname):
+    """ТЗ §3.8, §4.12: orders of organic search by the admin, not by GA4. The admin that keeps the order's source is KeyCRM: the site's orders
+    (source «САЙТ») arrive with the visit's utm_source / utm_medium. Organic Search = utm_medium «organic» and a search engine in utm_source
+    (an «organic» visit from elsewhere is counted apart). One order — once, by its id; the month is the month the order was created in, in the
+    property's time zone; canceled and duplicate statuses are left out. The sum is the order's grand_total (after discounts), гривні. Orders
+    of the site with no saved source are counted apart and never put into organic. The same count for the comparison period lets the report
+    check GA4's purchases against the admin's orders."""
+    from zoneinfo import ZoneInfo
+    tz = ZoneInfo(tzname or "Europe/Kyiv")
+    c = _site_orders(start, end, tz); p = _site_orders(ps, pe, tz)
     out = []; cur = start.replace(day=1)
     while cur <= end:
-        k = cur.strftime("%Y-%m"); mm = months.get(k) or dict(count=0, amount=0.0)
+        k = cur.strftime("%Y-%m"); mm = c["months"].get(k) or dict(count=0, amount=0.0)
         out.append(dict(month=k, count=mm["count"], amount=mm["amount"])); cur = (cur.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
     return dict(rows=out, total=dict(count=sum(o["count"] for o in out), amount=sum(o["amount"] for o in out)), currency="UAH", source="KeyCRM, источник заказа «САЙТ»",
                 rule="у заказа сайта utm_medium = organic и в utm_source — поисковая система; статусы «скасовано» и «задвоєні дані» (названия из KeyCRM) исключены; сумма — итог заказа после скидок (grand_total)",
-                site_orders=site, unknown_source=unknown, other_organic=other, updated=_stamp() + " (Киев)")
+                site_orders=c["site"], site_amount=c["amount"], site_months=c["all_months"], unknown_source=c["unknown"], other_organic=c["other"],
+                prev=dict(site_orders=p["site"], site_amount=p["amount"], count=sum(m["count"] for m in p["months"].values()), amount=sum(m["amount"] for m in p["months"].values())),
+                updated=_stamp() + " (Киев)")
 
 # ── the rule-based observations (ТЗ §7) ─────────────────────────────────────────────────────────────────────────────────────────────────
 def _n(v): return ("%d" % round(v)).replace(",", " ") if v is not None else "—"
@@ -433,14 +470,51 @@ def observations(rep):
     comes from, a status («наблюдение по данным» or «гипотеза» — nothing here is «подтверждено», that needs a separate check), a possible
     explanation and what to check."""
     out = []
-    def add(prio, seg, obs, table, hyp, check, status="наблюдение по данным", who="", items=None):
-        out.append(dict(priority=prio, segment=seg, observation=obs, items=items or [], table=table, hypothesis=hyp, check=check, status=status, who=who))
+    def add(prio, seg, obs, table, hyp, check, status="наблюдение по данным", who="", items=None, key="", more=0):
+        out.append(dict(priority=prio, segment=seg, observation=obs, items=items or [], more=more, table=table, hypothesis=hyp, check=check, status=status, who=who, key=key))
     E = rep.get("events") or {}; ev = E.get("rows") or []; tk = E.get("total_key") or 0
     vi = next((e for e in ev if e["event"] == "view_item"), None)
-    if vi and tk >= 100 and vi["key"] / tk > .8:
-        add(1, "Все ключевые события", "view_item даёт %s из %s ключевых событий (%s)." % (_nn(vi["key"]), _nn(tk), _p(vi["key"] / tk)), "События",
-            "Общая метрика ключевых событий преимущественно отражает интерес к товарам, а не корзины, оформления и покупки.",
-            "Оценивать каналы и страницы по корзинам, оформлениям и покупкам отдельно; общую сумму ключевых не использовать как показатель результата.", who="аналитик")
+    changed = [e for e in ev if e.get("is_key") is False and e["key"] > 0]
+    dominated = bool(vi and tk >= 100 and vi["key"] / tk > .8); moved = any(e["key"] >= max(20, .01 * tk) for e in changed)
+    if dominated or moved:
+        add(2 if (dominated or moved) else 3, "Показатель «ключевые события» в этом периоде не годится для сравнения",
+            " ".join(x for x in ("view_item (просмотр товара) даёт %s из %s ключевых событий (%s)." % (_nn(vi["key"]), _nn(tk), _p(vi["key"] / tk)) if dominated else "",
+                                 "Сейчас в настройках GA4 не отмечены ключевыми, но за период по ним засчитаны ключевые события: %s." % ", ".join("%s — %s из %s срабатываний" % (e["event"], _nn(e["key"]), _nn(e["count"])) for e in changed) if changed else "") if x),
+            "События", "Общая сумма ключевых событий в основном отражает просмотры товаров, а не корзины и покупки" + ("; настройка ключевых событий, вероятно, менялась внутри периода или после него, поэтому сумма ключевых, вовлечённые сеансы и вовлечённость (сеанс с ключевым событием GA4 считает вовлечённым) несопоставимы с периодом сравнения." if changed else "."),
+            "Оценивать каналы и страницы по корзинам, оформлениям и покупкам; дату изменения — в истории изменений ресурса GA4; вовлечённость через дату изменения не сравнивать.", "гипотеза" if changed else "наблюдение по данным", "аналитик", key="key-events")
+    elif changed:
+        add(3, "Остаток ключевых событий у событий, не отмеченных ключевыми", "; ".join("%s — ключевых событий за период: %s из %s срабатываний" % (e["event"], _nn(e["key"]), _nn(e["count"])) for e in changed) + ".", "События",
+            "Единичные ключевые события у события, не отмеченного ключевым, — остаток после изменения настройки или поздняя обработка.", "Дату изменения в истории изменений ресурса GA4.", "гипотеза", "аналитик", key="key-events")
+    # a channel that lost a noticeable part of the revenue
+    O = rep.get("organic") or {}; OP = O.get("prev") or {}; S = rep.get("summary") or {}; sc, sp = S.get("cur") or {}, S.get("prev") or {}
+    b1, b0 = sc.get("ecommercePurchases") or 0, sp.get("ecommercePurchases") or 0; n1, n0 = O.get("site_orders"), OP.get("site_orders")
+    if n1 is not None and n0 and b1 and b0:
+        dk, db = (n1 - n0) / n0, (b1 - b0) / b0; a1, a0 = O.get("site_amount") or 0, OP.get("site_amount") or 0
+        r1, r0 = sc.get("purchaseRevenue") or 0, sp.get("purchaseRevenue") or 0
+        opposite = (db > .02 and dk < -.02) or (db < -.02 and dk > .02)
+        rate = b0 >= 30 and a1 and a0 and r0 and not (.87 <= (r1 / r0) / (a1 / a0) <= 1.15)
+        sm = O.get("site_months") or {}; mm = [m for m in (rep.get("months") or []) if (sm.get(m["month"]) or {}).get("amount")]
+        bym = (" По месяцам доход GA4 к сумме заказов KeyCRM: %s; покупок GA4 и заказов KeyCRM: %s." % (" → ".join(_pr((m.get("purchaseRevenue") or 0) / sm[m["month"]]["amount"]) for m in mm),
+               " → ".join("%s и %s" % (_nn(m.get("ecommercePurchases") or 0), _nn(sm[m["month"]]["count"])) for m in mm))) if len(mm) >= 2 else ""
+        if opposite or rate:
+            add(1, "Сверка GA4 и KeyCRM: источники расходятся", "KeyCRM: %s %s сайта против %s, сумма %s против %s. GA4: %s %s против %s, доход %s против %s."
+                % (_nn(n1), _pl(n1, "заказ", "заказа", "заказов"), _nn(n0), _nn(a1) + " грн", _nn(a0) + " грн", _nn(b1), _pl(b1, "покупка", "покупки", "покупок"), _nn(b0), _nn(r1) + " грн", _nn(r0) + " грн")
+                + (" Доход GA4 — %s суммы заказов KeyCRM, в периоде сравнения — %s." % (_pr(r1 / a1), _pr(r0 / a0)) if a1 and a0 else "") + bym, "Сводка",
+                "В одном из периодов GA4 учитывал не все заказы сайта либо учитывал лишнее; в KeyCRM могли измениться состав источника «САЙТ» или исключаемые статусы.",
+                "Заказы сайта в KeyCRM по дням против покупок GA4 по дням за оба периода; долю заказов из формы быстрого заказа в KeyCRM; статусы, которые отчёт исключает («скасовано», «задвоєні дані»).",
+                "наблюдение по данным", "маркетолог и аналитик", key="ga-crm")
+    CH = (rep.get("channels") or {}).get("rows") or []; total_rev = sum(r.get("purchaseRevenue") or 0 for r in CH)
+    for r in sorted(CH, key=lambda r: (r.get("purchaseRevenue") or 0) - (r.get("prev_revenue") or 0)):
+        pv, v = r.get("prev_revenue") or 0, r.get("purchaseRevenue") or 0
+        if (r.get("prev_purchases") or 0) >= 20 and pv and (v - pv) / pv <= -.2 and total_rev and (pv - v) / total_rev >= .02:
+            more = (r.get("sessions") or 0) > (r.get("prev_sessions") or 0)
+            b1, b0 = r.get("ecommercePurchases") or 0, r.get("prev_purchases") or 0
+            add(1, "%s: доход %s против %s (−%d%%)" % (r["channel"], _nn(v) + " грн", _nn(pv) + " грн", round((pv - v) / pv * 100)),
+                "Покупок %s против %s" % (_nn(b1), _nn(b0)) + (", средний доход на покупку %s против %s" % (_nn(v / b1) + " грн", _nn(pv / b0) + " грн") if b1 and b0 else "")
+                + ", сеансов %s против %s%s." % (_nn(r.get("sessions") or 0), _nn(r.get("prev_sessions") or 0), " — трафика при этом больше" if more else ""), "Каналы",
+                "Причину по этим данным назвать нельзя: видно только, как изменились число покупок, средний доход на покупку и трафик канала.",
+                "В таблице «Точки входа» — какие посадочные страницы канала дают больше всего сеансов и сколько с них покупок" + ("; заказы органического поиска в KeyCRM по месяцам в разделе «Органика»" if r["channel"] == "Organic Search" else "") + ".",
+                who="маркетолог", key="channel-loss")
     P = rep.get("pages") or {}; pg = P.get("rows") or []; pk = (P.get("totals") or {}).get("keyEvents") or 0
     top2 = sorted(pg, key=lambda p: -p["keyEvents"])[:2]
     if pk >= 100 and len(top2) == 2 and sum(p["keyEvents"] for p in top2) / pk > .8:
@@ -452,21 +526,14 @@ def observations(rep):
         add(2, "Товарные страницы с взаимодействием короче 10 секунд: %d" % len(short), "Среднее взаимодействие на активного пользователя меньше 10 секунд при 100 и более активных пользователях.", "Страницы",
             "Возможны быстрые уходы из-за несоответствия ожиданиям, цены или загрузки страницы; возможна и неполная фиксация времени взаимодействия.",
             "Источник и кампанию трафика этих страниц, устройство, скорость загрузки на мобильном, соответствие объявления карточке.", "гипотеза", "маркетолог",
-            ["%s — %s, активных пользователей %s, view_item %s, add_to_cart %s" % (p["path"], _sec(p.get("avg_engagement")), _nn(p["activeUsers"]), _nn(p["events"].get("view_item", 0)), _nn(p["events"].get("add_to_cart", 0))) for p in short[:8]]
-            + (["и ещё %d" % (len(short) - 8)] if len(short) > 8 else []))
+            ["%s — %s, активных пользователей %s, просмотров товара %s, в корзину %s" % (p["path"], _sec(p.get("avg_engagement")), _nn(p["activeUsers"]), _nn(p["events"].get("view_item", 0)), _nn(p["events"].get("add_to_cart", 0))) for p in short[:8]]
+            , more=max(0, len(short) - 8))
     nocart = sorted((p for p in prod if p["events"].get("view_item", 0) >= 100 and not p["events"].get("add_to_cart")), key=lambda p: -p["events"]["view_item"])
     if nocart:
-        add(2, "Товарные страницы с просмотрами без корзин: %d" % len(nocart), "От 100 событий view_item и ни одного add_to_cart на странице.", "Страницы",
+        add(2, "Товарные страницы с просмотрами без корзин: %d" % len(nocart), "От 100 просмотров товара (view_item) и ни одного добавления в корзину (add_to_cart) на странице.", "Страницы",
             "В выбранном разрезе нет зарегистрированных корзин: цена, наличие, варианты или кнопка покупки могут быть неочевидны — либо корзина не отслеживается на этих страницах, либо товар добавляли из списка товаров и событие засчитано странице категории.",
             "Таблицу «Товары» по тем же товарам; наличие и цену товаров, видимость кнопки покупки на мобильном, срабатывание add_to_cart в отладке GA4.", "гипотеза", "маркетолог",
-            ["%s — view_item %s, add_to_cart 0" % (p["path"], _nn(p["events"]["view_item"])) for p in nocart[:8]] + (["и ещё %d" % (len(nocart) - 8)] if len(nocart) > 8 else []))
-    changed = [e for e in ev if e.get("is_key") is False and e["key"] > 0]
-    if changed:
-        add(1 if any(e["key"] >= max(20, .01 * tk) for e in changed) else 3,   # a handful of key hits is a tail of an earlier change, not news of this period
-            "Настройка ключевых событий: " + ", ".join(e["event"] for e in changed), "Сейчас эти события не отмечены ключевыми, но за период по ним засчитаны ключевые события.", "События",
-            "Настройка ключевых событий, вероятно, менялась внутри периода или после него: общая метрика ключевых событий, а с ней вовлечённые сеансы и вовлечённость (сеанс с ключевым событием GA4 считает вовлечённым) могут быть несопоставимы между началом и концом периода и с периодом сравнения.",
-            "Дату изменения в истории изменений ресурса GA4; сравнивать периоды по отдельным событиям, а не по общей сумме ключевых; вовлечённость через дату изменения не сравнивать.", "гипотеза", "аналитик",
-            ["%s — ключевых событий за период: %s из %s срабатываний" % (e["event"], _nn(e["key"]), _nn(e["count"])) for e in changed])
+            ["%s — просмотров товара %s, в корзину 0" % (p["path"], _nn(p["events"]["view_item"])) for p in nocart[:8]] , more=max(0, len(nocart) - 8))
     zero = [e for e in ev if e["count"] == 0 and (e.get("is_key") or e["event"] in CONTACT or e.get("prev_key"))]
     never = [e for e in zero if not (e.get("prev_count") or 0)]
     if never:
@@ -476,10 +543,12 @@ def observations(rep):
     gone = sorted((e for e in zero if e.get("prev_count")), key=lambda e: -e["prev_count"])
     if gone:
         keyed = sum(e.get("prev_key") or 0 for e in gone)
-        add(2 if gone[0]["prev_count"] >= 20 else 3, "События, которые перестали срабатывать: %d" % len(gone), "В периоде сравнения эти события регистрировались, за период — ни разу.", "События",
+        quick = next((e for e in gone if e["event"] == "Quick_order_form_sent"), None)
+        add(1 if quick else 2 if gone[0]["prev_count"] >= 20 else 3, ("Быстрый заказ%s: %s отправленных форм в периоде сравнения, 0 в периоде" % (" и оформление" if any(e["event"] == "Click_place_order" for e in gone) else "", _nn(quick["prev_count"]))) if quick else "События, которые перестали срабатывать: %d" % len(gone),
+            "В периоде сравнения эти события регистрировались, за период — ни разу." + (" Если такие заказы не считались покупками GA4, в периоде сравнения GA4 видел не все заказы — сверяйте с заказами KeyCRM." if quick else ""), "События",
             "Элементом перестали пользоваться, его убрали с сайта, событие переименовали или отслеживание не срабатывает. Неисправность этим не подтверждается."
             + (" В периоде сравнения на эти события приходилось %s ключевых событий — их исчезновение меняет и общую сумму ключевых." % _nn(keyed) if keyed else ""),
-            "Есть ли элемент на сайте сейчас; тестовое действие и проверку тега (вне этого отчёта: отчёт форм не отправляет).", who="аналитик",
+            "Есть ли элемент на сайте сейчас; тестовое действие и проверку тега (вне этого отчёта: отчёт форм не отправляет).", who="маркетолог и аналитик" if quick else "аналитик", key="events-gone",
             items=["%s — в периоде сравнения %s%s" % (e["event"], _nn(e["prev_count"]), (", из них ключевых %s" % _nn(e["prev_key"])) if e.get("prev_key") else "") for e in gone])
     s = rep.get("summary") or {}
     if s.get("cur") and s.get("prev"):
@@ -503,9 +572,165 @@ def observations(rep):
     if lost:
         add(3, "Товары, которые добавляли в корзину, но не купили: %d" % len(lost), "От 100 просмотренных и от 3 добавленных единиц, купленных единиц того же товара — 0.", "Товары",
             "Товар добавляют, но покупка этого же товара в периоде не зарегистрирована.", "Наличие, итоговую цену с доставкой, корзину на мобильном; покупки после окончания периода отчёт не видит.", "гипотеза", "маркетолог",
-            ["«%s» — просмотрено %s, добавлено %s" % (o["name"] or o["id"], _nn(o["viewed"]), _nn(o["added"])) for o in lost[:8]] + (["и ещё %d" % (len(lost) - 8)] if len(lost) > 8 else []))
-    out.sort(key=lambda o: o["priority"])
+            ["«%s» — просмотрено %s, добавлено %s" % (o["name"] or o["id"], _nn(o["viewed"]), _nn(o["added"])) for o in lost[:8]] , more=max(0, len(lost) - 8))
+    rank = {"ga-crm": 0, "events-gone": 1}
+    out.sort(key=lambda o: (o["priority"], rank.get(o["key"], 2), 0 if o["who"].startswith("маркетолог") else 1))        # the marketer's tasks first within a priority
     return out[:40]
+
+def b_daily(R):
+    """Day by day, both periods — for the trend chart and the sparklines of the headline tiles. The comparison days are aligned by their
+    position in the period (day 1 against day 1), not by the calendar."""
+    rows, _ = run(["date"], ["sessions", "ecommercePurchases", "purchaseRevenue", "addToCarts"], R)
+    out = {}
+    for name in ("cur", "prev"):
+        a = dt.date.fromisoformat(R[0 if name == "cur" else 1]["startDate"]); b = dt.date.fromisoformat(R[0 if name == "cur" else 1]["endDate"])
+        by = {r["date"]: r for r in rows if r["range"] == name}; days = []
+        while a <= b:                                                     # a day GA4 has no row for is a real zero, kept so the line does not skip it
+            r = by.get(a.strftime("%Y%m%d")) or {}
+            days.append(dict(date=str(a), sessions=r.get("sessions", 0), purchases=r.get("ecommercePurchases", 0), revenue=r.get("purchaseRevenue", 0), carts=r.get("addToCarts", 0)))
+            a += dt.timedelta(days=1)
+        out[name] = days
+    return out
+
+def b_devices(R):
+    rows, meta = run(["deviceCategory"], ["sessions", "engagedSessions", "ecommercePurchases", "purchaseRevenue", "addToCarts"], R)
+    cur = {r["deviceCategory"]: r for r in rows if r["range"] == "cur"}; prev = {r["deviceCategory"]: r for r in rows if r["range"] == "prev"}
+    out = []
+    for name in list(cur) + [n for n in prev if n not in cur]:
+        r = cur.get(name) or {}; p = prev.get(name) or {}
+        out.append(dict(device=name or "(not set)", sessions=r.get("sessions", 0), purchases=r.get("ecommercePurchases", 0), revenue=r.get("purchaseRevenue", 0), carts=r.get("addToCarts", 0),
+                        engagement_rate=_ratio(r.get("engagedSessions", 0), r.get("sessions", 0)), purchase_per_session=_ratio(r.get("ecommercePurchases", 0), r.get("sessions", 0)),
+                        prev_sessions=p.get("sessions", 0), prev_purchases=p.get("ecommercePurchases", 0), prev_revenue=p.get("purchaseRevenue", 0)))
+    out.sort(key=lambda o: -o["sessions"])
+    return dict(rows=out, meta=meta)
+
+DEV = {"mobile": "телефоны", "desktop": "компьютеры", "tablet": "планшеты", "smart tv": "телевизоры"}
+DEV_FROM = {"mobile": "с телефонов", "desktop": "с компьютеров", "tablet": "с планшетов", "smart tv": "с телевизоров"}
+MON = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"]
+CHN = {"Paid Social": "платная реклама в соцсетях", "Cross-network": "кампании Google на нескольких площадках", "Unassigned": "канал не определён", "Referral": "переходы с других сайтов",
+       "Organic Search": "поиск без рекламы", "Organic Social": "соцсети без рекламы", "Paid Search": "реклама в поиске", "Paid Shopping": "товарная реклама", "Direct": "прямые заходы",
+       "Organic Shopping": "товарные площадки без рекламы", "Email": "рассылки", "AI Assistant": "ИИ-ассистенты", "Organic Video": "видео без рекламы", "Paid Other": "прочая реклама"}
+
+def _pl(n, one, few, many):
+    """1 заказ, 2 заказа, 5 заказов."""
+    n = abs(int(round(n))); a, b = n % 10, n % 100
+    return one if a == 1 and b != 11 else few if 2 <= a <= 4 and not 12 <= b <= 14 else many
+
+def _pr(v):
+    """A share for prose: no hundredths (42%, 11,7%, 4,7%); the tables keep two decimals."""
+    if v is None: return "н/р"
+    x = v * 100
+    return ("%d" % round(x) if abs(x) >= 20 else ("%.1f" % x).replace(".", ",")) + "%"
+
+def insights(rep):
+    """«Главное за период» — a short list, by the owner's request of 02.12.2026 («инсайты невероятно перегружены»): the headline of the cover
+    and at most six findings, each a title that is the finding itself plus one short sentence of numbers. No enumerations beyond three
+    names, no method notes, no glosses: the detail lives in the sections the finding links to. A finding states what changed, never why.
+    group «head» is the cover (with `check` — the same period by the site's orders in KeyCRM, and short `caveat`s); the rest are «list».
+    tone: up / down / flat — the direction for the business, note — needs attention. Organic search goes first in the list: the owner
+    asked for everything about organic traffic to stand higher."""
+    out = []
+    def add(group, tone, title, text, anchor, task="", **kw): out.append(dict(group=group, tone=tone, title=title, text=text, anchor=anchor, task=task, **kw))
+    def pc(v, p): return ((v - p) / p) if p else None
+    def sg(x): return ("+" if x > 0 else "−") + ("%.1f" % abs(x * 100)).replace(".", ",") + "%"
+    def sn(x): return ("+" if x > 0 else "−") + _nn(abs(x))
+    def grn(v): return _nn(v) + " грн"
+    def f2(v): return ("%.2f" % v).replace(".", ",")
+    S = rep.get("summary") or {}; c = S.get("cur") or {}; p = S.get("prev") or {}
+    rev, prev_rev = c.get("purchaseRevenue") or 0, p.get("purchaseRevenue") or 0
+    ses, prev_ses = c.get("sessions") or 0, p.get("sessions") or 0
+    buy, prev_buy = c.get("ecommercePurchases") or 0, p.get("ecommercePurchases") or 0
+    d1, d0 = (rep.get("period") or {}).get("days") or 0, (rep.get("compare") or {}).get("days") or 0
+    perday = bool(d1 and d0 and abs(d1 - d0) / max(d1, d0) > .03)             # lengths differ by more than 3%: compare the daily averages
+    small = prev_buy < 30
+    E = rep.get("events") or {}; ev = E.get("rows") or []
+    O = rep.get("organic") or {}; OP = O.get("prev") or {}
+    ch = (rep.get("channels") or {}).get("rows") or []
+    # ── the cover ──
+    if rev and prev_rev and ses and prev_ses:
+        dr, ds = (pc(rev / d1, prev_rev / d0), pc(ses / d1, prev_ses / d0)) if perday else (pc(rev, prev_rev), pc(ses, prev_ses))
+        if dr >= .02 and ds <= -.02: t = "Доход вырос при меньшем трафике"
+        elif dr <= -.02 and ds >= .02: t = "Трафик вырос, доход снизился"
+        elif dr >= .02: t = "Доход вырос"
+        elif dr <= -.02: t = "Доход снизился"
+        else: t = "Доход на уровне периода сравнения"
+        tone = "up" if dr >= .02 else "down" if dr <= -.02 else "flat"
+        check = ""; caveat = []; task = ""
+        if O.get("site_orders") is not None and OP.get("site_orders"):
+            k1, k0 = (d1, d0) if perday else (1, 1)
+            n1, n0 = O["site_orders"], OP["site_orders"]; a1, a0 = O.get("site_amount") or 0, OP.get("site_amount") or 0
+            dk = pc(n1 / k1, n0 / k0); da = pc(a1 / k1, a0 / k0) if a0 else None; db = pc(buy / k1, prev_buy / k0)
+            check = "KeyCRM: %s %s сайта против %s, сумма %s против %s. GA4: %s %s против %s." % (
+                _nn(n1), _pl(n1, "заказ", "заказа", "заказов"), _nn(n0), grn(a1), grn(a0), _nn(buy), _pl(buy, "покупка", "покупки", "покупок"), _nn(prev_buy))
+            opposite = db is not None and dk is not None and ((db > .02 and dk < -.02) or (db < -.02 and dk > .02))
+            rate = bool(da is not None and da > -1 and prev_buy >= 30 and not (.87 <= (1 + dr) / (1 + da) <= 1.15))
+            if opposite or rate:
+                tone = "note"; task = "ga-crm"
+                if opposite:
+                    t = "Заказов сайта по KeyCRM %s (%s против %s), GA4 показывает %s покупок (%s против %s)" % ("меньше" if n1 < n0 else "больше", _nn(n1), _nn(n0), "рост" if buy > prev_buy else "снижение", _nn(buy), _nn(prev_buy))
+                    caveat.append("Источники расходятся: пока они не сверены, рост по GA4 нельзя считать ростом продаж." if buy > prev_buy else "Источники расходятся: пока они не сверены, снижение по GA4 нельзя считать снижением продаж.")
+                else:
+                    t = "GA4 и KeyCRM показывают %s, но в разном темпе: %s и %s" % ("рост" if dr > 0 else "снижение", sg(dr), sg(da))
+                    caveat.append("Разница темпов больше обычной погрешности между источниками — нужна сверка.")
+            elif db is not None and dk is not None and abs(db) > .02 and abs(dk) > .02 and (db > 0) == (dk > 0):
+                t += " — и по GA4, и по KeyCRM"
+        if (rep.get("errors") or {}).get("organic"): caveat.append("Сверка с заказами KeyCRM сейчас недоступна: вывод опирается только на GA4.")
+        q = next((e for e in ev if e["event"] == "Quick_order_form_sent" and e["count"] == 0 and (e.get("prev_count") or 0) > 0), None)
+        if q: caveat.append("Форма быстрого заказа: %s %s в периоде сравнения, ни одной сейчас." % (_nn(q["prev_count"]), _pl(q["prev_count"], "отправка", "отправки", "отправок")))
+        if small: caveat.append("База сравнения мала (%s %s): смотрите абсолютные числа, не проценты." % (_nn(prev_buy), _pl(prev_buy, "покупка", "покупки", "покупок")))
+        add("head", tone, t, ("Доход по GA4 %s против %s, сеансов %s против %s." % (grn(rev), grn(prev_rev), _nn(ses), _nn(prev_ses)) if small else
+                             "Доход по GA4 %s (%s), сеансов %s (%s)%s." % (grn(rev), sg(dr), _nn(ses), sg(ds), " — в среднем за день" if perday else "")), "summary", task=task, check=check, caveat=caveat[:3])
+    # ── organic search: first in the list ──
+    g = next((r for r in ch if r["channel"] == "Organic Search"), None)
+    n = (O.get("total") or {}).get("count")
+    if g and (g.get("sessions") or g.get("prev_sessions")):
+        gr, gp = g.get("purchaseRevenue") or 0, g.get("prev_revenue") or 0; gs, gps = g.get("sessions") or 0, g.get("prev_sessions") or 0
+        tone = "down" if gp and gr < gp * .98 else "up" if gp and gr > gp * 1.02 else "flat"
+        add("list", tone, "Органический поиск: доход %s против %s" % (grn(gr), grn(gp)),
+            "Сеансов %s против %s, покупок %s против %s." % (_nn(gs), _nn(gps), _nn(g.get("ecommercePurchases") or 0), _nn(g.get("prev_purchases") or 0))
+            + (" По KeyCRM — %s %s против %s." % (_nn(n), _pl(n, "заказ", "заказа", "заказов"), _nn(OP["count"])) if n is not None and OP.get("count") is not None else ""), "organic",
+            task="channel-loss" if gp and (g.get("prev_purchases") or 0) >= 20 and (gr - gp) / gp <= -.2 else "")
+    # ── traffic ──
+    if ch and ses and prev_ses and abs(ses - prev_ses) >= 50:
+        dS = ses - prev_ses
+        mv = sorted(((r, (r.get("sessions") or 0) - (r.get("prev_sessions") or 0)) for r in ch), key=lambda x: x[1], reverse=dS > 0)
+        same = [x for x in mv if x[1] * dS > 0 and abs(x[1]) >= .05 * abs(dS)][:3]
+        if same:
+            add("list", "down" if dS < 0 else "up", "Сеансов %s на %s" % ("меньше" if dS < 0 else "больше", _nn(abs(dS))),
+                "%s: %s." % ("Больше всего убыло" if dS < 0 else "Больше всего прибавили", ", ".join("%s %s" % (r["channel"], sn(d)) for r, d in same)), "channels")
+    # ── revenue by channel ──
+    tot_rev = sum(r.get("purchaseRevenue") or 0 for r in ch); prev_tot_rev = sum(r.get("prev_revenue") or 0 for r in ch); tot_ses = sum(r.get("sessions") or 0 for r in ch)
+    if ch and tot_rev:
+        mv = [(r, (r.get("purchaseRevenue") or 0) - (r.get("prev_revenue") or 0)) for r in ch if r["channel"] != "Organic Search"]
+        big = [x for x in mv if abs(x[1]) >= .02 * tot_rev and ((x[0].get("ecommercePurchases") or 0) >= 5 or (x[0].get("prev_purchases") or 0) >= 5)]
+        up = sorted((x for x in big if x[1] > 0), key=lambda x: -x[1])[:2]; dn = sorted((x for x in big if x[1] < 0), key=lambda x: x[1])[:2]
+        one = lambda r, d: "%s %s" % (r["channel"], sn(d)) + " грн"
+        if up or dn:
+            add("list", "flat", "Доход по каналам: " + "; ".join(x for x in (("рост — " + up[0][0]["channel"]) if up else "", ("снижение — " + dn[0][0]["channel"]) if dn else "") if x),
+                " ".join(x for x in (("Прибавили: %s." % ", ".join(one(r, d) for r, d in up)) if up else "", ("Потеряли: %s." % ", ".join(one(r, d) for r, d in dn)) if dn else "") if x), "channels")
+        top = max(ch, key=lambda r: r.get("purchaseRevenue") or 0)
+        if top.get("purchaseRevenue") and prev_tot_rev:
+            sh = top["purchaseRevenue"] / tot_rev; psh = (top.get("prev_revenue") or 0) / prev_tot_rev
+            if sh >= .35 and abs(sh - psh) >= .05:
+                add("list", "note" if sh > psh else "flat", "Доля %s в доходе: %s против %s" % (top["channel"], _pr(sh), _pr(psh)),
+                    "Без этого канала доход периода — %s против %s." % (grn(tot_rev - top["purchaseRevenue"]), grn(prev_tot_rev - (top.get("prev_revenue") or 0))), "channels")
+    # ── purchases per 100 sessions ──
+    if buy and prev_buy and ses and prev_ses:
+        r1, r0 = buy / ses * 100, prev_buy / prev_ses * 100
+        add("list", "flat" if (abs(r1 - r0) < .02 * r0 or any(i["group"] == "head" and i["tone"] == "note" for i in out)) else "up" if r1 > r0 else "down", "Покупок на 100 сеансов по GA4: %s против %s" % (f2(r1), f2(r0)),
+            "Средний доход на покупку %s против %s." % (grn(rev / buy), grn(prev_rev / prev_buy)), "summary")
+    # ── measurement ──
+    gone = [e for e in ev if e["count"] == 0 and (e.get("prev_count") or 0) >= 20]
+    keych = bool(E.get("key_changed"))
+    if keych or gone:
+        add("list", "note", "Вовлечённость и ключевые события нельзя сравнивать с прошлым периодом" if keych else "Часть событий перестала регистрироваться",
+            " ".join(x for x in ("Набор ключевых событий в GA4 менялся." if keych else "", ("Перестали регистрироваться: %s." % ", ".join(e["event"] for e in gone[:3])) if gone else "") if x), "events", task="events-gone" if gone else "key-events")
+    # ── the path to a purchase ──
+    F = rep.get("funnel") or {}; f = [s for s in (F.get("steps") or []) if s.get("users") is not None]
+    if len(f) == 4 and f[0]["users"] >= 100 and all(s.get("from_prev") is not None for s in f[1:]):
+        add("list", "flat", "До корзины доходят %s посмотревших товар" % _pr(f[1]["from_prev"]), "Из корзины к оформлению — %s, из оформления к покупке — %s." % (_pr(f[2]["from_prev"]), _pr(f[3]["from_prev"])), "funnel")
+    head = [i for i in out if i["group"] == "head"]
+    return head + [i for i in out if i["group"] == "list"][:6]
 
 # ── the report ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 def _parse(s):
@@ -541,10 +766,14 @@ def report(q):
     block("months", b_months, R); block("channels", b_channels, R); block("pages", b_pages, R)
     block("key_config", b_key_config); block("events", b_events, R, rep.get("key_config"))
     block("items", b_items, R); block("funnel", b_funnel, start, end); block("landing", b_landing, R)
-    block("organic", b_organic, start, end, rep.get("tz"))
+    block("organic", b_organic, start, end, ps, pe, rep.get("tz"))
+    block("daily", b_daily, R); block("devices", b_devices, R); block("organic_ga", b_organic_ga, R)
     if rep["summary"] is None: raise StatsError("GA4 не ответил: " + rep["errors"].get("summary", ""), 502)   # no summary — nothing worth caching or showing
-    rep["partial"] = bool(rep["errors"])
+    rep["small_base"] = bool(((rep.get("summary") or {}).get("prev") or {}).get("ecommercePurchases", 0) < 30)
     rep["observations"] = observations(rep)
+    try: rep["insights"] = insights(rep)
+    except Exception as e: rep["insights"] = []; rep["errors"]["insights"] = str(e)[:300]; sys.stderr.write("stats insights: %s: %s\n" % (type(e).__name__, e))
+    rep["partial"] = bool(rep["errors"])
     if not rep["partial"]:                                                # a partial report is shown but never kept: the next request tries the failed blocks again
         try:
             CACHE.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(rep, ensure_ascii=False), encoding="utf-8")

@@ -12,27 +12,27 @@ input[type=date]{font:inherit;font-size:15px;border:1px solid var(--line);border
 button,.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:8px 14px;cursor:pointer;min-height:40px;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap}
 button:hover,.btn:hover{border-color:var(--ink)}button.go,button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}button:disabled,input:disabled{opacity:.5;cursor:wait}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 5px var(--yel)}
-.presets{display:flex;gap:6px;flex-wrap:wrap}.acts{margin-left:auto;display:flex;gap:6px}.acts[hidden]{display:none}
+.presets{display:flex;gap:6px;flex-wrap:wrap;flex:1 1 440px;min-width:min(440px,100%)}.acts{margin-left:auto;display:flex;gap:6px}.acts[hidden]{display:none}
 .msg{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}.msg.bad{border-color:var(--bad);color:var(--bad)}.msg.warn{background:var(--mark);border-color:#ead58a}
 #err:empty{display:none}#out[aria-busy=true]>*:not(.load){opacity:.45;pointer-events:none}
 .toc{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:12px -20px 0;padding:8px 20px;position:sticky;top:52px;z-index:5;background:var(--paper)}.toc::-webkit-scrollbar{display:none}
-.toc a{font-size:13px;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:0 12px;background:#fff;min-height:40px;display:inline-flex;align-items:center;white-space:nowrap}.toc a:hover{border-color:var(--ink)}
+.toc a{font-size:13px;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:0 12px;background:#fff;min-height:40px;display:inline-flex;align-items:center;white-space:nowrap}.toc a:hover{border-color:var(--ink)}.toc a[aria-current=true]{background:var(--ink);color:#fff;border-color:var(--ink)}@media(min-width:701px){.toc{flex-wrap:wrap}.acts{order:2}.presets{order:3;flex:1 0 100%}}
 .lead{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:14px 0 0;font-size:13.5px;color:var(--muted)}.lead b{color:var(--ink);font-weight:500}
 .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:10px 0}@media(max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}}
-.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}.kpi .l{font-size:12.5px;color:var(--muted)}.kpi .l small{display:block;font-size:11.5px}.kpi .v{font-size:22px;font-weight:500;font-variant-numeric:tabular-nums;margin:2px 0;white-space:nowrap}.kpi .d{font-size:12.5px;color:var(--muted)}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column}.kpi .v{margin-top:auto!important}.kpi .l{font-size:12.5px;color:var(--muted)}.kpi .l small{display:block;font-size:11.5px}.kpi .v{font-size:22px;font-weight:500;font-variant-numeric:tabular-nums;margin:2px 0;white-space:nowrap}.kpi .d{font-size:12.5px;color:var(--muted)}
 .up{color:var(--ok);font-weight:500}.dn{color:var(--bad);font-weight:500}
-.tw{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:72vh;margin:8px 0 6px}.tw.cut{box-shadow:inset -14px 0 12px -12px rgba(20,17,16,.28)}
+.tw{background:#fff;border:1px solid var(--line);border-radius:12px;overflow-x:auto;overflow-anchor:none;margin:8px 0 6px}.tw.open{max-height:72vh;overflow-y:auto}.tw.open tr.tot td{position:sticky;bottom:0;z-index:1}.tw.cut{box-shadow:inset -14px 0 12px -12px rgba(20,17,16,.28)}.tw.cut:focus-visible{box-shadow:inset -14px 0 12px -12px rgba(20,17,16,.28),0 0 0 5px var(--yel)}.tw{scroll-margin-top:118px}.more button{scroll-margin:170px 0 16px}.kvw{overflow:visible}.pr,.mo{display:none}td small.mo{word-break:normal;overflow-wrap:anywhere}
 table{border-collapse:separate;border-spacing:0;width:100%;font-size:13.5px}th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
 th{font-weight:500;color:var(--muted);font-size:12.5px;background:#fbf9f5;position:sticky;top:0;z-index:2;white-space:normal;vertical-align:bottom;line-height:1.25}
-th:first-child,td:first-child{text-align:left;white-space:normal;min-width:200px;max-width:320px}td.t,th.t{text-align:left;white-space:normal}
+th:first-child,td:first-child{text-align:left;white-space:normal;min-width:200px;max-width:320px;overflow-wrap:anywhere}td.t,th.t{text-align:left;white-space:normal}
 .tw td:first-child,.tw th:first-child{position:sticky;left:0;z-index:1;background:#fff;box-shadow:1px 0 0 var(--line)}.tw th:first-child{background:#fbf9f5;z-index:3}.tw tr.tot td:first-child{background:#fbf9f5}
 tr:last-child td{border-bottom:0}tr.tot td{font-weight:500;background:#fbf9f5}td small{color:var(--muted);display:block;font-size:12px;word-break:break-all;font-weight:400}
 .zero{color:var(--muted);font-weight:400}.more{margin:4px 0 0}
 table.kv th{position:static;text-align:left;width:230px;border-bottom:1px solid var(--line);background:#fff;font-size:13.5px;vertical-align:top}table.kv td{text-align:left;white-space:normal}table.kv tr:last-child th{border-bottom:0}
 details.fold>summary{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);cursor:pointer;font-size:14px;list-style:none;margin:6px 0}details.fold>summary::-webkit-details-marker{display:none}details.fold>summary::before{content:"▸";margin-right:8px;color:var(--muted)}details.fold[open]>summary::before{content:"▾"}
 .obs{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 10px}.obs .h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:4px}
-.obs .seg{font-weight:500;word-break:break-word}.tag{font-size:12px;border-radius:999px;padding:2px 9px;background:#f0ebe1;color:var(--muted);white-space:nowrap}.tag.p1{background:var(--ink);color:#fff}.tag.h{background:var(--mark);color:#6a5200}
-.obs p{margin:4px 0;max-width:820px}.obs .k{display:block;color:var(--muted);font-size:12.5px;margin-top:8px}.obs a{color:var(--muted)}
+.obs .seg{font-weight:500;word-break:break-word;flex-basis:100%}.tag{font-size:12px;border-radius:999px;padding:2px 9px;background:#f0ebe1;color:var(--muted);white-space:nowrap}.tag.p1{background:var(--ink);color:#fff}.tag.h{background:var(--mark);color:#6a5200}
+.obs p{margin:4px 0;max-width:820px}.obs .k{display:block;color:var(--muted);font-size:12.5px;margin-top:8px}.obs a{color:var(--muted)}.obs details>summary,.lead details>summary{cursor:pointer;color:var(--muted);font-size:13px;min-height:40px;display:inline-flex;align-items:center}.lead details>summary::before,.obs details>summary::before{content:"▸\00a0"}.lead details[open]>summary::before,.obs details[open]>summary::before{content:"▾\00a0"}.lead details>summary,.obs details>summary{list-style:none}.lead details>summary::-webkit-details-marker,.obs details>summary::-webkit-details-marker{display:none}
 .funnel{display:grid;gap:8px;margin:10px 0}.fs{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:grid;grid-template-columns:220px 1fr 250px;gap:12px;align-items:center}
 .fs .bar{height:14px;background:#e6e0d6;border-radius:999px;overflow:hidden;position:relative;box-shadow:inset 0 0 0 1px #d9d2c6}.fs .bar i{position:absolute;left:0;top:0;height:100%;border-radius:999px;min-width:3px}.fs .bar i.a{background:#b9ad99}.fs .bar i.b{background:var(--ink)}
 .fs .n{font-variant-numeric:tabular-nums;text-align:right;font-size:13.5px}.fs .n b{font-weight:500;font-size:16px}.lg{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:4px 0}.lg i{display:inline-block;width:18px;height:8px;border-radius:999px;margin-right:5px;vertical-align:1px}
@@ -40,13 +40,15 @@ ul.pl{margin:6px 0;padding-left:20px;max-width:820px}ul.pl li{margin:3px 0;word-
 .spin{display:inline-block;width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--ink);border-radius:50%;animation:r .8s linear infinite;vertical-align:-3px;margin-right:8px}@keyframes r{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
 @media(max-width:700px){main{padding:18px 12px 90px}h1{font-size:22px}h2{font-size:18px;line-height:1.25;margin-top:32px}.fs{grid-template-columns:1fr;gap:6px}.fs .n{text-align:left}.panel{padding:12px}
- .presets{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}.acts{margin-left:0;width:100%;flex-wrap:wrap}.toc{top:46px;margin:12px -12px 0;padding:8px 12px}
- .kpis{grid-template-columns:1fr 1fr}.kpi .v{font-size:19px}
+ .presets{flex-wrap:nowrap;overflow-x:auto;width:100%;min-width:0;flex:none;scrollbar-width:none}.acts{margin-left:0;width:100%}.toc{top:46px;margin:12px -12px 0;padding:8px 12px}
+ .kpis{grid-template-columns:1fr 1fr}.kpi .v{font-size:19px}.sub{display:none}.acts{flex-wrap:nowrap}.acts button{padding:8px 10px}
+ table.ev th.t,table.ev td.t{display:none}.mo{display:block}.tw{scroll-margin-top:110px}
+ .tw.kvw th:first-child{position:static;max-width:none;min-width:0;background:none;box-shadow:none}.nm{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}.nm.full{display:block}.tw td:first-child:has(.nm){min-width:150px;max-width:170px}
  .tw td:first-child,.tw th:first-child{min-width:118px;max-width:150px}th,td{padding:7px 8px}
  table.sum th:nth-child(3),table.sum td:nth-child(3){display:none}table.sum td:first-child,table.sum th:first-child{min-width:110px}
- table.kv,table.kv tbody,table.kv tr,table.kv th,table.kv td{display:block;width:auto;max-width:none}table.kv th{border-bottom:0;padding-bottom:0;font-size:12.5px;box-shadow:none}table.kv td:first-child{position:static;box-shadow:none}}
-@media print{@page{size:A4 landscape;margin:10mm}.mk,.panel,.toc,.more,button,#err{display:none!important}body{background:#fff}main{padding:0;max-width:none}.tw{overflow:visible;max-height:none;border:0;box-shadow:none!important}
- table{font-size:9px}th,td{padding:3px 4px;white-space:normal;position:static!important;box-shadow:none!important}th:first-child,td:first-child{min-width:0;max-width:150px}td small{display:none}thead{display:table-header-group}tr{break-inside:avoid}
+ table.kv,table.kv tbody,table.kv tr,table.kv th,table.kv td{display:block;width:auto;max-width:none}table.kv th{border-bottom:0;padding-bottom:0;font-size:12.5px;box-shadow:none;max-width:none;min-width:0;background:none}table.kv td:first-child{position:static;box-shadow:none}}
+@media print{@page{size:A4 landscape;margin:10mm}.mk,.panel,.toc,.more,button,#err{display:none!important}.pr{display:block;font-size:9px;color:var(--muted);margin:2px 0 8px}body{background:#fff;font-size:11px}.note{font-size:10px}.tag,.fs .bar,.fs .bar i,.lg i,.msg.warn{-webkit-print-color-adjust:exact;print-color-adjust:exact}main{padding:0;max-width:none}.tw,.tw.open{overflow:visible;max-height:none;border:0;box-shadow:none!important}
+ table{font-size:9px}th{font-size:8px;overflow-wrap:normal;hyphens:manual}td{overflow-wrap:normal;word-break:normal}.cx{display:none}th,td{padding:3px;white-space:normal;position:static!important;box-shadow:none!important}th:first-child,td:first-child{min-width:0;max-width:150px;overflow-wrap:normal}td:first-child small{display:none}td small{font-size:8px;word-break:normal;white-space:nowrap}.nm{display:block}.obs{break-inside:auto!important;padding:8px 10px;margin:6px 0}.obs .h{break-after:avoid}.obs .k,.obs summary,.lead summary{font-size:9px;min-height:0}.obs p,.obs li{break-inside:avoid}thead{display:table-header-group}tr{break-inside:avoid}
  h2{break-after:avoid;margin-top:18px}.obs,.kpi,.fs{break-inside:avoid}.kpis{grid-template-columns:repeat(6,1fr)}details.fold>summary{border:0;padding:0;min-height:0}}
 </style></head><body>
 <main>
@@ -84,28 +86,28 @@ const ru=s=>{const[y,m,d]=s.split('-');return d+'.'+m+'.'+y};
 const MONTHS=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
 const mon=s=>{const[y,m]=s.split('-');return MONTHS[+m-1]+' '+y};
 /* change against the comparison period: an arrow besides the colour, «было 0» instead of an infinite growth, small bases without a percentage */
-function delta(v,p,isRate){
+function delta(v,p,isRate,fmt){
   if(v==null||p==null)return'<span class="zero">нет сравнения</span>';
   const d=v-p,cls=d>0?'up':'dn',ar=d>0?'▲'+NB:'▼'+NB,sg=d>0?'+':'−';
   if(isRate){const x=d*100;if(Math.abs(x)<.005)return'<span class="zero">без изменений</span>';return'<span class="'+cls+'">'+ar+sg+dec(Math.abs(x))+NB+'п.п.</span>'}
   if(Math.abs(d)<1e-9)return'<span class="zero">без изменений</span>';
-  const abs=sg+(Math.abs(d)<10&&d%1?dec(Math.abs(d),1):int(Math.abs(d)));
+  const abs=sg+(fmt?fmt(Math.abs(d)):(Math.abs(d)<10&&d%1?dec(Math.abs(d),1):int(Math.abs(d))));
   if(!p)return'<span class="'+cls+'">'+ar+abs+'</span><small>было 0</small>';
-  if(Math.abs(p)<10)return'<span class="'+cls+'">'+ar+abs+'</span><small>было '+int(p)+'</small>';
+  if(Math.abs(p)<10)return'<span class="'+cls+'">'+ar+abs+'</span><small>было '+(fmt?fmt(p):int(p))+'</small>';
   return'<span class="'+cls+'">'+ar+sg+dec(Math.abs(d/p*100),1)+'%</span><small>'+abs+'</small>';
 }
 /* table: cols = [{h, f(row)→html, t?:left-aligned}]; opt: limit, total, cls, label */
 const TABLES={};
 function table(rows,cols,opt={}){
   const lim=opt.limit||rows.length,id='t'+Math.random().toString(36).slice(2,8);
-  const tr=r=>'<tr'+(r.__tot?' class="tot"':'')+'>'+cols.map((c,i)=>'<td'+(c.t&&i?' class="t"':'')+'>'+c.f(r)+'</td>').join('')+'</tr>';
+  const tr=r=>'<tr'+(r.__tot?' class="tot"':'')+'>'+cols.map((c,i)=>'<td'+(c.t&&i?' class="t"':c.cx?' class="cx"':'')+'>'+c.f(r)+'</td>').join('')+'</tr>';
   const body=n=>rows.slice(0,n).map(tr).join('')+(opt.total?tr(Object.assign({__tot:1},opt.total)):'');
-  let h='<div class="tw" tabindex="0" role="region" aria-label="'+esc(opt.label||'Таблица')+'"><table id="'+id+'"'+(opt.cls?' class="'+opt.cls+'"':'')+'><thead><tr>'+cols.map((c,i)=>'<th scope="col"'+(c.t&&i?' class="t"':'')+'>'+c.h+'</th>').join('')+'</tr></thead><tbody>'+body(lim)+'</tbody></table></div>';
-  if(rows.length>lim){TABLES[id]={body,lim,n:rows.length,open:false};h+='<p class="more"><button data-tbl="'+id+'" aria-expanded="false">Показать все строки ('+rows.length+')</button></p>'}
+  let h='<div class="tw" tabindex="0" role="region" aria-label="'+esc(opt.label||'Таблица')+'"><table id="'+id+'"'+(opt.cls?' class="'+opt.cls+'"':'')+'><thead><tr>'+cols.map((c,i)=>'<th scope="col"'+(c.t&&i?' class="t"':c.cx?' class="cx"':'')+'>'+c.h+'</th>').join('')+'</tr></thead><tbody>'+body(lim)+'</tbody></table></div>';
+  if(rows.length>lim){TABLES[id]={body,lim,n:rows.length,open:false};h+='<p class="more"><button data-tbl="'+id+'" aria-expanded="false">Показать все '+rows.length+' строк</button></p><p class="pr" data-pr="'+id+'">Показаны первые '+lim+' из '+rows.length+' строк; все загруженные '+rows.length+' — на странице и в JSON.</p>'}
   return h;
 }
-document.addEventListener('click',e=>{const b=e.target.closest('button[data-tbl]');if(!b)return;const t=TABLES[b.dataset.tbl];t.open=!t.open;
-  document.querySelector('#'+b.dataset.tbl+' tbody').innerHTML=t.body(t.open?t.n:t.lim);b.textContent=t.open?'Свернуть до '+t.lim+' строк':'Показать все строки ('+t.n+')';b.setAttribute('aria-expanded',t.open);markCut()});
+document.addEventListener('click',e=>{const n=e.target.closest('.nm');if(n){n.classList.toggle('full');return}const b=e.target.closest('button[data-tbl]');if(!b)return;const t=TABLES[b.dataset.tbl];t.open=!t.open;const w=document.getElementById(b.dataset.tbl).closest('.tw'),y=scrollY;w.scrollTop=0;w.classList.toggle('open',t.open);const opened=t.open;const pr=document.querySelector('[data-pr="'+b.dataset.tbl+'"]');if(pr)pr.hidden=t.open;
+  document.querySelector('#'+b.dataset.tbl+' tbody').innerHTML=t.body(t.open?t.n:t.lim);if(opened)w.scrollIntoView({block:'start'});else{scrollTo(0,y);b.scrollIntoView({block:'nearest'})}b.textContent=t.open?'Свернуть до '+t.lim+' строк':'Показать все '+t.n+' строк';b.setAttribute('aria-expanded',t.open);markCut()});
 const markCut=()=>document.querySelectorAll('.tw').forEach(w=>w.classList.toggle('cut',w.scrollWidth>w.clientWidth+2&&w.scrollLeft+w.clientWidth<w.scrollWidth-2));
 document.addEventListener('scroll',e=>{if(e.target.classList&&e.target.classList.contains('tw'))markCut()},true);addEventListener('resize',markCut);
 const blockErr=(R,name,title)=>R.errors&&R.errors[name]?'<div class="msg bad">Блок «'+title+'» недоступен: '+esc(R.errors[name])+'</div>':'';
@@ -118,27 +120,27 @@ function render(R){
   const c=R.currency||'UAH',S=R.summary,cur=S.cur,prev=S.prev,P=[];
   const sameLen=R.period.days===R.compare.days,ob=R.observations||[];
   const lim=flags(R).concat(R.preliminary?['период заканчивается менее трёх дней назад: данные GA4 за последние дни предварительные']:[],R.funnel&&R.funnel.note?R.funnel.note.map(n=>'«Воронка»: '+n):[],R.partial?['отчёт частичный, недоступны блоки: '+Object.keys(R.errors).join(', ')]:[]);
-  P.push('<nav class="toc" aria-label="Разделы отчёта">'+[['tasks','Что проверить'],['summary','Сводка'],['channels','Каналы'],['pages','Страницы'],['events','События'],['items','Товары'],['funnel','Воронка'],['landing','Посадочные'],['winners','Популярные и успешные'],['losses','Потери после корзины'],['organic','Органика: KeyCRM'],['passport','Паспорт']].map(a=>'<a href="#'+a[0]+'">'+a[1]+'</a>').join('')+'</nav>');
-  P.push('<p class="lead"><b>'+ru(R.period.start)+' – '+ru(R.period.end)+'</b> ('+R.period.days+NB+'дн.) в сравнении с <span class="nw">'+ru(R.compare.start)+' – '+ru(R.compare.end)+'</span> ('+R.compare.days+NB+'дн.'+(sameLen?'':', длительность разная')+'). Ограничения: '+(lim.length?lim.map(esc).join('; ')+'.':'не обнаружены.')+' <a href="#passport" style="color:inherit">Паспорт данных</a></p>');
+  P.push('<nav class="toc" aria-label="Разделы отчёта">'+[['tasks','Что проверить'],['summary','Сводка'],['channels','Каналы'],['pages','Страницы'],['events','События'],['items','Товары'],['funnel','Воронка'],['landing','Посадочные'],['winners','Популярные'],['losses','Потери'],['organic','Органика'],['passport','Паспорт']].map(a=>'<a href="#'+a[0]+'">'+a[1]+'</a>').join('')+'</nav>');
+  P.push('<div class="lead"><b>'+ru(R.period.start)+' – '+ru(R.period.end)+'</b> ('+R.period.days+NB+'дн.) в сравнении с <span class="nw">'+ru(R.compare.start)+' – '+ru(R.compare.end)+'</span> ('+R.compare.days+NB+'дн.'+(sameLen?'':', длительность разная')+'). '+(lim.length?'<details><summary>Ограничения данных: '+lim.length+'</summary>'+lim.map(esc).join('; ')+'. <a href="#passport" style="color:inherit">Паспорт данных</a></details>':'Ограничения данных не обнаружены.')+'</div>');
   /* KPI */
   const K=[['Активные пользователи','activeUsers',int],['Сеансы','sessions',int],['Вовлечённые сеансы','engagedSessions',int],['Вовлечённость','engagement_rate',pct,1],['Среднее взаимодействие на активного пользователя','avg_engagement',sec],
     ['Просмотры страниц','screenPageViews',int],['Все события','eventCount',int],['Ключевые события (диагностический показатель)','keyEvents',int],['view_item','ev_view_item',int],['add_to_cart','ev_add_to_cart',int],['begin_checkout','ev_begin_checkout',int],['purchase (события)','ev_purchase',int],
     ['Ecommerce-покупки','ecommercePurchases',int],['Покупатели','totalPurchasers',int],['Доход от покупок','purchaseRevenue',v=>money(v,c)]].concat(CONTACTS.map(x=>[x,'ev_'+x,int]));
   const KP=[['Доход от покупок','','purchaseRevenue',v=>money(v,c)],['Ecommerce-покупки','','ecommercePurchases',int],['Сеансы','','sessions',int],['Активные пользователи','','activeUsers',int],['Начала оформления','begin_checkout, события','ev_begin_checkout',int],['Добавления в корзину','add_to_cart, события','ev_add_to_cart',int]];
-  P.push('<div class="kpis">'+KP.map(k=>'<div class="kpi"><div class="l">'+k[0]+(k[1]?'<small>'+k[1]+'</small>':'')+'</div><div class="v">'+k[3](cur[k[2]])+'</div><div class="d">'+delta(cur[k[2]],prev[k[2]]).replace('<small>',' <span class="zero">(').replace('</small>',')</span>')+'</div></div>').join('')+'</div>');
+  P.push('<div class="kpis">'+KP.map(k=>'<div class="kpi"><div class="l">'+k[0]+(k[1]?'<small>'+k[1]+'</small>':'')+'</div><div class="v">'+k[3](cur[k[2]])+'</div><div class="d">'+delta(cur[k[2]],prev[k[2]],0,k[3]).replace('<small>',' <span class="zero">(').replace('</small>',')</span>')+'</div></div>').join('')+'</div>');
   /* what to check — first, it is what the reader came for */
   P.push('<h2 id="tasks">Что проверить</h2><p class="note">Сформировано правилами из ТЗ (пороги — настройки проекта, не отраслевые нормы). «Гипотеза» — возможное объяснение, требующее проверки; статус «подтверждено» отчёт не ставит никогда.</p>');
   if(!ob.length)P.push('<p class="note">Правила не сработали ни на одном сегменте.</p>');
-  ob.forEach(o=>P.push('<div class="obs"><div class="h"><span class="tag'+(o.priority===1?' p1':'')+'">приоритет '+o.priority+'</span><span class="seg">'+esc(o.segment)+'</span><span class="tag'+(o.status==='гипотеза'?' h':'')+'">'+esc(o.status)+'</span></div><p>'+esc(o.observation)+'</p>'
-    +(o.items&&o.items.length?'<ul class="pl">'+o.items.map(i=>'<li>'+esc(i)+'</li>').join('')+'</ul>':'')
-    +'<p><span class="k">Возможное объяснение</span>'+esc(o.hypothesis)+'</p><p><span class="k">Что проверить</span>'+esc(o.check)+'</p><p class="k">'+(o.who?'Исполнитель: '+esc(o.who)+'. ':'')+'Данные: <a href="#'+(ANCH[o.table]||'summary')+'">таблица «'+esc(o.table)+'»</a></p></div>'));
+  ob.forEach((o,oi)=>P.push('<div class="obs"><div class="h"><span class="tag'+(o.priority===1?' p1':'')+'">приоритет '+o.priority+'</span><span class="tag'+(o.status==='гипотеза'?' h':'')+'">'+esc(o.status)+'</span><span class="seg">'+esc(o.segment)+'</span></div><p>'+esc(o.observation)+'</p>'
+    +(o.items&&o.items.length?'<ul class="pl">'+o.items.slice(0,3).map(i=>'<li>'+esc(i)+'</li>').join('')+'</ul>':'')
+    +'<details'+(oi===0?' open':'')+'><summary>'+(o.items&&o.items.length>3?'Ещё '+(o.items.length-3)+', объяснение и что проверить':'Объяснение и что проверить')+'</summary>'+(o.items&&o.items.length>3?'<ul class="pl">'+o.items.slice(3).map(i=>'<li>'+esc(i)+'</li>').join('')+'</ul>':'')+'<p><span class="k">Возможное объяснение</span>'+esc(o.hypothesis)+'</p><p><span class="k">Что проверить</span>'+esc(o.check)+'</p></details><p class="k">'+(o.who?'Исполнитель: '+esc(o.who)+'. ':'')+'Данные: <a href="#'+(ANCH[o.table]||'summary')+'">таблица «'+esc(o.table)+'»</a></p></div>'));
   /* summary */
   P.push('<h2 id="summary">Общая сводка</h2><p class="note">Обращения показаны по каждому событию отдельно и не складываются в «лиды»: клик по телефону — не звонок, переход в Telegram — не отправленное сообщение.</p>');
-  P.push(table(K,[{h:'Показатель',f:k=>k[0]},{h:'Период',f:k=>k[2](cur[k[1]])},{h:'Сравнение',f:k=>k[2](prev[k[1]])},{h:'Изменение',f:k=>delta(cur[k[1]],prev[k[1]],k[3])}],{cls:'sum',label:'Общая сводка'}));
+  P.push(table(K,[{h:'Показатель',f:k=>k[0]},{h:'Период',f:k=>k[2](cur[k[1]])},{h:'Сравнение',f:k=>k[2](prev[k[1]])},{h:'Изменение',f:k=>delta(cur[k[1]],prev[k[1]],k[3],k[2])}],{cls:'sum',label:'Общая сводка'}));
   P.push('<p class="note">Отношение событий add_to_cart к событиям view_item: <b>'+pct(cur.ev_view_item?cur.ev_add_to_cart/cur.ev_view_item:null)+'</b> (в сравнении '+pct(prev.ev_view_item?prev.ev_add_to_cart/prev.ev_view_item:null)+'). Это отношение событий, не пользовательская конверсия. «н/р» в таблицах — не рассчитывается: знаменатель равен нулю.</p>');
+  const part=m=>{const a=m.month+'-01',y=+m.month.slice(0,4),mm=+m.month.slice(5),b=iso(new Date(y,mm,0));const s=R.period.start>a?R.period.start:a,e=R.period.end<b?R.period.end:b;return(s!==a||e!==b)?'<small>неполный: '+ru(s)+' – '+ru(e)+'</small>':''};
   if(R.months&&R.months.length>1){
-    const part=m=>{const a=m.month+'-01',y=+m.month.slice(0,4),mm=+m.month.slice(5),b=iso(new Date(y,mm,0));const s=R.period.start>a?R.period.start:a,e=R.period.end<b?R.period.end:b;return(s!==a||e!==b)?'<small>неполный: '+ru(s)+' – '+ru(e)+'</small>':''};
-    P.push('<h3>По месяцам</h3><p class="note">Пользователи по месяцам не складываются: итог за период получен отдельным запросом.</p>'+table(R.months,[{h:'Месяц',f:m=>mon(m.month)+part(m)},{h:'Активные пользователи',f:m=>int(m.activeUsers)},{h:'Сеансы',f:m=>int(m.sessions)},{h:'Среднее взаимодействие',f:m=>sec(m.avg_engagement)},{h:'view_item',f:m=>int(m.ev_view_item)},{h:'add_to_cart',f:m=>int(m.ev_add_to_cart)},{h:'begin_checkout',f:m=>int(m.ev_begin_checkout)},{h:'purchase',f:m=>int(m.ev_purchase)},{h:'Ecommerce-покупки',f:m=>int(m.ecommercePurchases)},{h:'Доход',f:m=>money(m.purchaseRevenue,c)}],{label:'По месяцам'}));
+    P.push('<h3>По месяцам</h3><p class="note">Пользователи и сеансы по месяцам не складываются: итог за период получен отдельным запросом.</p>'+table(R.months,[{h:'Месяц',f:m=>mon(m.month)+part(m)},{h:'Активные пользователи',f:m=>int(m.activeUsers)},{h:'Сеансы',f:m=>int(m.sessions)},{h:'Среднее взаимодействие',f:m=>sec(m.avg_engagement)},{h:'view_item',f:m=>int(m.ev_view_item)},{h:'add_to_cart',f:m=>int(m.ev_add_to_cart)},{h:'begin_checkout',f:m=>int(m.ev_begin_checkout)},{h:'purchase',f:m=>int(m.ev_purchase)},{h:'Ecommerce-покупки',f:m=>int(m.ecommercePurchases)},{h:'Доход',f:m=>money(m.purchaseRevenue,c)}],{label:'По месяцам'}));
   }else P.push(blockErr(R,'months','По месяцам'));
   /* channels */
   P.push('<h2 id="channels">Каналы привлечения</h2>'+blockErr(R,'channels','Каналы'));
@@ -146,19 +148,19 @@ function render(R){
     P.push('<p class="note">Канал сеанса (sessionDefaultChannelGroup), не канал первого привлечения. Сначала результат канала, правее — поведение. «Ключевые на пользователя» и «ключевые среди событий» включают просмотры товара и не показывают долю заявок или покупок.</p>');
     P.push(table(R.channels.rows,[{h:'Канал',f:r=>esc(r.channel)},{h:'Сеансы',f:r=>int(r.sessions)},{h:'Ecommerce-покупки',f:r=>int(r.ecommercePurchases)},{h:'Доход',f:r=>money(r.purchaseRevenue,c)},{h:'Покупок на 100 сеансов',f:r=>per100(r.purchase_session_rate)},{h:'Покупатели',f:r=>int(r.totalPurchasers)},{h:'add_to_cart',f:r=>int(r.ev_add_to_cart)},{h:'begin_checkout',f:r=>int(r.ev_begin_checkout)},{h:'view_item',f:r=>int(r.ev_view_item)},
       {h:'Активные пользователи',f:r=>int(r.activeUsers)},{h:'Вовлечённость',f:r=>pct(r.engagement_rate)},{h:'Время взаимодействия',f:r=>sec(r.avg_engagement)},{h:'Все события на пользователя',f:r=>dec(r.events_per_user)},{h:'Ключевые события на пользователя',f:r=>dec(r.key_per_user)},{h:'Ключевые среди всех событий',f:r=>pct(r.key_share)}]
-      .concat(CONTACTS.map(x=>({h:x,f:r=>int(r['ev_'+x])}))).concat([{h:'Сеансы к сравнению',f:r=>delta(r.sessions,r.prev_sessions)},{h:'Доход к сравнению',f:r=>delta(r.purchaseRevenue,r.prev_revenue)}]),{label:'Каналы привлечения'}));
-    P.push('<p class="note">«Покупок на 100 сеансов» — число ecommerce-покупок к числу сеансов канала; это не доля сеансов с покупкой. Показатели не доказывают полный многоканальный путь человека: сеанс покупки мог быть не первым.</p>');
+      .concat(CONTACTS.map(x=>({h:x,cx:1,f:r=>int(r['ev_'+x])}))).concat([{h:'Сеансы к сравнению',f:r=>delta(r.sessions,r.prev_sessions)},{h:'Доход к сравнению',f:r=>delta(r.purchaseRevenue,r.prev_revenue,0,v=>money(v,c))}]),{label:'Каналы привлечения'}));
+    P.push('<p class="note">«Покупок на 100 сеансов» — число ecommerce-покупок к числу сеансов канала; это не доля сеансов с покупкой. Показатели не доказывают полный многоканальный путь человека: сеанс покупки мог быть не первым. Сеансы и пользователи по каналам не складываются в итог сводки: GA4 считает их приближённо, расхождение до нескольких процентов в любую сторону; покупки, доход и события сходятся точно.</p><p class="pr">В печатной версии столбцы обращений по каналам скрыты; они есть на странице и в JSON.</p>');
   }
   /* pages */
   P.push('<h2 id="pages">Страницы и категории</h2>'+blockErr(R,'pages','Страницы'));
   const pg=R.pages?R.pages.rows:[];
-  const pname=r=>(esc(r.title)||'<span class="zero">без заголовка</span>')+'<small>'+esc(r.host+r.path)+'</small>';
+  const pname=r=>'<span class="nm">'+(esc(r.title)||'<span class="zero">без заголовка</span>')+'</span>'+'<small>'+esc(r.host+r.path)+'</small>';
   if(R.pages){
     P.push('<p class="note">Ключ страницы — домен и путь, не заголовок. Тип страницы определён приблизительно: «товар» — если на странице регистрировался view_item. События показаны в контексте страницы: покупка на странице оформления не означает, что категория не внесла вклад.</p>');
     P.push(table(pg,[{h:'Страница',f:pname},{h:'Тип',f:r=>esc(r.type),t:1},{h:'Активные пользователи',f:r=>int(r.activeUsers)},{h:'Просмотры',f:r=>int(r.screenPageViews)},{h:'Просмотров на пользователя',f:r=>dec(r.views_per_user)},{h:'Среднее время на пользователя',f:r=>sec(r.avg_engagement)},{h:'Все события',f:r=>int(r.eventCount)},{h:'Ключевые события',f:r=>int(r.keyEvents)},{h:'Ключевые среди событий страницы',f:r=>pct(r.key_share)},
       {h:'view_item',f:r=>int(r.events.view_item||0)},{h:'add_to_cart',f:r=>int(r.events.add_to_cart||0)},{h:'begin_checkout',f:r=>int(r.events.begin_checkout||0)},{h:'purchase',f:r=>int(r.events.purchase||0)},{h:'Пользователи к сравнению',f:r=>delta(r.activeUsers,r.prev_users)}],{limit:10,label:'Страницы и категории'}));
     const t10=pg.slice(0,10),e10=t10.reduce((a,r)=>a+r.eventCount,0),k10=t10.reduce((a,r)=>a+r.keyEvents,0),top2=[...t10].sort((a,b)=>b.keyEvents-a.keyEvents).slice(0,2),k2=top2.reduce((a,r)=>a+r.keyEvents,0);
-    P.push('<p class="note">На первых десяти страницах по охвату зарегистрировано <b>'+int(e10)+'</b> событий и <b>'+int(k10)+'</b> ключевых событий'+(k10?'; из них <b>'+int(k2)+'</b> ('+pct(k2/k10)+') приходятся на две страницы: '+top2.map(r=>esc(r.title||r.path)).join(' и '):'')+'. Это выборка после полной выгрузки ('+int(R.pages.total_rows)+' страниц; в таблице доступны первые '+pg.length+'), не итог сайта.</p>');
+    P.push('<p class="note">На первых десяти страницах по охвату зарегистрировано <b>'+int(e10)+'</b> событий и <b>'+int(k10)+'</b> ключевых событий'+(k10?'; из них <b>'+int(k2)+'</b> ('+pct(k2/k10)+') приходятся на две страницы: '+top2.map(r=>esc(r.title||r.path)).join(' и '):'')+'. Это выборка после полной выгрузки ('+int(R.pages.total_rows)+' страниц; в таблице — первые '+pg.length+' по охвату), не итог сайта.</p>');
   }
   /* events */
   P.push('<h2 id="events">События и настройки измерения</h2>'+blockErr(R,'events','События')+(R.errors.key_config?'<p class="note">Список ключевых событий из настроек GA4 недоступен ('+esc(R.errors.key_config)+'): столбец «Ключевое сейчас» пуст.</p>':''));
@@ -166,16 +168,16 @@ function render(R){
     const main=e=>e.key>0||e.is_key===true||e.group!=='Прочее'||(e.prev_key>0);
     const shown=ev.filter(main),rest=ev.filter(e=>!main(e));
     P.push('<p class="note">Доля — от фактической метрики ключевых событий GA4 (за период <b>'+int(tk)+'</b>, в периоде сравнения <b>'+int(R.events.prev_total_key)+'</b>). Отметка «ключевое сейчас» — текущая настройка ресурса; она не доказывает, что те же настройки действовали весь период. В таблице — и события, которые были ключевыми в периоде сравнения, но в этом периоде не срабатывали.</p>');
-    P.push(table(shown,[{h:'Событие',f:e=>esc(e.event)},{h:'Что отражает',f:e=>esc(e.meaning),t:1},{h:'Группа',f:e=>esc(e.group),t:1},{h:'Количество',f:e=>e.__tot?'':int(e.count)},{h:'Пользователи события',f:e=>e.__tot?'':int(e.users)},{h:'Ключевых событий',f:e=>int(e.key)},{h:'Доля в ключевых событиях',f:e=>pct(e.key_share)},{h:'Ключевое сейчас',f:e=>e.__tot?'':e.is_key==null?ND:e.is_key?'да':'нет'},{h:'Количество в сравнении',f:e=>e.__tot?'':int(e.prev_count)},{h:'Изменение количества',f:e=>e.__tot?'':delta(e.count,e.prev_count)}],{label:'События',total:{event:'Всего ключевых',meaning:'',group:'',key:tk,key_share:tk?1:null}}));
+    P.push(table(shown,[{h:'Событие',f:e=>esc(e.event)+(e.meaning&&!e.__tot?'<small class="mo">'+esc(e.meaning)+'</small>':'')},{h:'Что отражает',f:e=>e.__tot?'':e.meaning?esc(e.meaning):'<span class="zero">назначение не определено</span>',t:1},{h:'Группа',f:e=>esc(e.group),t:1},{h:'Количество',f:e=>e.__tot?'':int(e.count)},{h:'Пользователи события',f:e=>e.__tot?'':int(e.users)},{h:'Ключевых событий',f:e=>int(e.key)},{h:'Доля в ключевых событиях',f:e=>pct(e.key_share)},{h:'Ключевое сейчас',f:e=>e.__tot?'':e.is_key==null?ND:e.is_key?'да':'нет'},{h:'Количество в сравнении',f:e=>e.__tot?'':int(e.prev_count)},{h:'Изменение количества',f:e=>e.__tot?'':delta(e.count,e.prev_count)}],{label:'События',cls:'ev',total:{event:'Всего ключевых',meaning:'',group:'',key:tk,key_share:tk?1:null}}));
     P.push('<p class="note">Пользователей разных событий складывать нельзя: один человек может быть в нескольких строках.</p>');
-    if(rest.length)P.push('<details class="fold"><summary>Остальные события ('+rest.length+')</summary>'+table(rest,[{h:'Событие',f:e=>esc(e.event)},{h:'Что отражает',f:e=>esc(e.meaning),t:1},{h:'Количество',f:e=>int(e.count)},{h:'Пользователи события',f:e=>int(e.users)},{h:'Изменение количества',f:e=>delta(e.count,e.prev_count)}],{label:'Остальные события'})+'</details>');
+    if(rest.length)P.push('<p class="note">Среди остальных событий могут быть пользовательские события сайта, по названию похожие на обращения или на дубли стандартных; их назначение в словаре не подтверждено, поэтому в группы они не включены.</p><details class="fold"><summary>Остальные события ('+rest.length+')</summary>'+table(rest,[{h:'Событие',f:e=>esc(e.event)},{h:'Что отражает',f:e=>e.meaning?esc(e.meaning):'<span class="zero">назначение не определено</span>',t:1},{h:'Количество',f:e=>int(e.count)},{h:'Пользователи события',f:e=>int(e.users)},{h:'Изменение количества',f:e=>delta(e.count,e.prev_count)}],{label:'Остальные события'})+'</details>');
   }
   /* items */
   P.push('<h2 id="items">Детальный разбор товаров</h2>'+blockErr(R,'items','Товары'));
   const it=R.items?R.items.rows:[];
-  const iname=o=>esc(o.name||'(без названия)')+'<small>'+esc(o.id||'нет itemId')+'</small>';
+  const iname=o=>{const n=(o.name||'(без названия)').replace(/\s*\(артикул:[^)]*\)\s*$/i,'');return'<span class="nm" title="'+esc(n)+'">'+esc(n)+'</span>'+'<small>'+esc(o.id||'нет itemId')+'</small>'};const _in0=o=>'<small>'+esc(o.id||'нет itemId')+'</small>';
   if(R.items){const T=R.items.totals;
-    P.push('<p class="note">Товарные метрики — единицы товара (просмотренные, добавленные, купленные), не количество событий: одна покупка может включать несколько единиц. Отношения — отношения единиц, не пользовательская конверсия. Товар определяется по itemId'+(R.items.no_id?'; у '+int(R.items.no_id)+' позиций itemId нет — они сведены по названию, это ограничение':'')+'.</p>');
+    P.push('<p class="note">Товарные метрики — единицы товара (просмотренные, добавленные, купленные), не количество событий: одна покупка может включать несколько единиц. Отношения — отношения единиц, не пользовательская конверсия; «куплено / добавлено» выше 100% означает покупки без зарегистрированного добавления этого товара в корзину. Товарный доход — сумма по позициям; с доходом от покупок он не совпадает (скидки на заказ, доставка, особенности передачи цен) и с ним не складывается. Товар определяется по itemId'+(R.items.no_id?'; у '+int(R.items.no_id)+' позиций itemId нет — они сведены по названию, это ограничение':'')+'.</p>');
     P.push(table(it,[{h:'Товар',f:iname},{h:'Просмотрено единиц',f:o=>int(o.viewed)},{h:'Добавлено в корзину',f:o=>int(o.added)},{h:'Куплено',f:o=>int(o.purchased)},{h:'Товарный доход',f:o=>money(o.revenue,c)},{h:'Добавлено / просмотрено',f:o=>pct(o.add_per_view)},{h:'Куплено / добавлено',f:o=>pct(o.buy_per_add)},{h:'Просмотры к сравнению',f:o=>o.__tot?'':delta(o.viewed,o.prev_viewed)}],{limit:15,label:'Товары',total:{name:'Все товары ('+R.items.total_rows+')',id:' ',viewed:T.viewed,added:T.added,purchased:T.purchased,revenue:T.revenue,add_per_view:T.viewed?T.added/T.viewed:null,buy_per_add:T.added?T.purchased/T.added:null}}));
   }
   /* funnel */
@@ -185,7 +187,7 @@ function render(R){
     if(F.note&&F.note.length)P.push('<div class="msg warn">'+F.note.map(n=>esc(n.charAt(0).toUpperCase()+n.slice(1))+'.').join(' ')+'</div>');
     P.push('<p class="note">Закрытая воронка view_item → add_to_cart → begin_checkout → purchase за <b>'+ru(w.start)+' – '+ru(w.end)+'</b>. Единица: '+esc(F.unit)+'. Воронка пользовательская, не сеансовая; покупки, которым не предшествовали все шаги, в неё не входят. Для путей без покупки: покупка не зарегистрирована в этом окне — пользователи, начавшие путь в последние дни, могли не успеть его завершить.</p>');
     P.push('<div class="lg"><span><i style="background:#141110"></i>дошли от первого шага</span><span><i style="background:#b9ad99"></i>дошли от предыдущего шага</span></div>');
-    P.push('<div class="funnel">'+fs.map((s,i)=>'<div class="fs"><div><b style="font-weight:500">'+esc(s.step)+'</b><div class="note" style="margin:0">'+esc(s.event)+'</div></div><div class="bar" role="img" aria-label="'+esc(s.step)+': '+(s.users==null?'нет данных':Math.round(s.users)+' пользователей')+'">'+(s.users==null?'':(i?'<i class="a" style="width:'+Math.max(.5,(s.from_prev||0)*100)+'%"></i>':'')+'<i class="b" style="width:'+Math.max(.5,s.users/f0*100)+'%"></i>')+'</div><div class="n">'+(s.users==null?'нет данных':'<b>'+int(s.users)+'</b> польз.'+(i&&s.from_prev!=null?'<br>'+pct(s.from_prev)+' от предыдущего шага':''))+'</div></div>').join('')+'</div>');
+    P.push('<div class="funnel">'+fs.map((s,i)=>'<div class="fs"><div><b style="font-weight:500">'+esc(s.step)+'</b><div class="note" style="margin:0">'+esc(s.event)+'</div></div><div class="bar" role="img" aria-label="'+esc(s.step)+': '+(s.users==null?'нет данных':Math.round(s.users)+' пользователей')+'">'+(s.users==null?'':(i?'<i class="a" style="width:'+Math.max(.5,(s.from_prev||0)*100)+'%"></i>':'')+'<i class="b" style="width:'+Math.max(.5,s.users/f0*100)+'%"></i>')+'</div><div class="n">'+(s.users==null?'нет данных':'<b>'+int(s.users)+'</b> польз.'+(i?'<br><span class="nw">'+pct(s.users/f0)+' от первого</span>'+(s.from_prev!=null?'<br><span class="nw">'+pct(s.from_prev)+' от предыдущего</span>':''):''))+'</div></div>').join('')+'</div>');
     P.push(table(fs,[{h:'Шаг',f:s=>esc(s.step)},{h:'Участники',f:s=>int(s.users)},{h:'Переход с предыдущего шага',f:s=>s.from_prev==null?'':pct(s.from_prev)},{h:'Потери',f:s=>s.lost==null?'':int(s.lost)},{h:'Потери, %',f:s=>s.lost_rate==null?'':pct(s.lost_rate)},{h:'Дошли от первого шага',f:s=>s.overall==null?ND:pct(s.overall)}],{label:'Воронка'}));
   }else{
     P.push('<div class="msg warn">Последовательная воронка недоступна'+(R.errors.funnel?': '+esc(R.errors.funnel):(F&&F.note&&F.note.length?': '+F.note.map(esc).join('; '):''))+'. Ниже — только количество событий по этапам; потери пользователей из них не рассчитываются.</div>');
@@ -194,18 +196,18 @@ function render(R){
   /* landing */
   P.push('<h2 id="landing">Связь канала, посадочной страницы и результата</h2>'+blockErr(R,'landing','Посадочные'));
   if(R.landing){const L=R.landing,LC=[{h:'Посадочная страница',f:r=>esc(r.landing)},{h:'Канал',f:r=>esc(r.channel),t:1},{h:'Устройство',f:r=>esc(r.device),t:1},{h:'Сеансы',f:r=>int(r.sessions)},{h:'Корзины (события)',f:r=>int(r.carts)},{h:'Ecommerce-покупки',f:r=>int(r.purchases)},{h:'Доход',f:r=>money(r.revenue,c)},{h:'Покупок на 100 сеансов',f:r=>per100(r.purchase_per_session)}];
-    P.push('<p class="note">Сеансовый разрез: канал сеанса, посадочная страница (без параметров запроса) и устройство. Это не доказательство полного многоканального пути человека. Всего сочетаний: '+int(L.total_rows)+', из них с покупками: '+int(L.with_purchases)+'.</p>');
+    P.push('<p class="note">Сеансовый разрез: канал сеанса, посадочная страница (без параметров запроса) и устройство. Это не доказательство полного многоканального пути человека. Всего сочетаний: '+int(L.total_rows)+', из них с покупками: '+int(L.with_purchases)+'. В таблицах — первые '+L.rows.length+' по сеансам и первые '+L.by_revenue.length+' по доходу.</p>');
     P.push('<h3>По сеансам</h3>'+table(L.rows,LC,{limit:15,label:'Посадочные по сеансам'}));
-    if(L.by_revenue.length)P.push('<h3>По доходу</h3><p class="note">Отобрано из всех сочетаний, а не из верхних по сеансам.</p>'+table(L.by_revenue,LC,{limit:10,label:'Посадочные по доходу'}));
+    const LR=[LC[0],LC[6],LC[5],LC[3],LC[7],LC[4],LC[1],LC[2]];if(L.by_revenue.length)P.push('<h3>По доходу</h3><p class="note">Отобрано из всех '+int(L.with_purchases)+' сочетаний с покупками, а не из верхних по сеансам; показаны первые '+L.by_revenue.length+'.</p>'+table(L.by_revenue,LR,{limit:10,label:'Посадочные по доходу'}));
   }
   /* popular and successful */
   P.push('<h2 id="winners">Популярные и успешные страницы и товары</h2><p class="note">Популярность показана раздельно: охват, интерес, коммерческий результат. Большое число событий само по себе популярность не доказывает. Скорость покупки (медиана и 75-й перцентиль времени до покупки) <b>не определена</b>: в GA4 Data API нет временных меток связанных событий, нужен экспорт в BigQuery.</p>'+blockErr(R,'pages','Страницы')+blockErr(R,'items','Товары'));
   if(R.pages){const tu=cur.activeUsers||0,tc=cur.ev_add_to_cart||0;
     P.push('<h3>Страницы: лидеры по охвату</h3>'+table(pg.slice(0,10),[{h:'Страница',f:pname},{h:'Тип',f:r=>esc(r.type),t:1},{h:'Активные пользователи',f:r=>int(r.activeUsers)},{h:'К активным пользователям сайта',f:r=>pct(tu?r.activeUsers/tu:null)},{h:'Динамика',f:r=>delta(r.activeUsers,r.prev_users)}],{label:'Страницы по охвату'}));
-    if(R.pages.by_cart.length)P.push('<h3>Страницы: лидеры по добавлениям в корзину</h3>'+table(R.pages.by_cart,[{h:'Страница',f:pname},{h:'add_to_cart',f:r=>int(r.events.add_to_cart)},{h:'Доля всех add_to_cart',f:r=>pct(tc?r.events.add_to_cart/tc:null)},{h:'view_item',f:r=>int(r.events.view_item||0)},{h:'add_to_cart / view_item',f:r=>pct(r.cart_per_view)},{h:'Активные пользователи',f:r=>int(r.activeUsers)}],{limit:10,label:'Страницы по корзинам'}));
+    if(R.pages.by_cart.length)P.push('<h3>Страницы: лидеры по добавлениям в корзину</h3><p class="note">Первые '+R.pages.by_cart.length+' из '+int(R.pages.with_carts)+' страниц с add_to_cart. Корзину часто пополняют прямо из списка товаров — тогда событие засчитано странице категории, а не карточке.</p>'+table(R.pages.by_cart,[{h:'Страница',f:pname},{h:'add_to_cart',f:r=>int(r.events.add_to_cart)},{h:'Доля всех add_to_cart',f:r=>pct(tc?r.events.add_to_cart/tc:null)},{h:'view_item',f:r=>int(r.events.view_item||0)},{h:'add_to_cart / view_item',f:r=>pct(r.cart_per_view)},{h:'Активные пользователи',f:r=>int(r.activeUsers)}],{limit:10,label:'Страницы по корзинам'}));
   }
   if(R.items){const T=R.items.totals,byRev=[...it].filter(o=>o.purchased>0).sort((a,b)=>b.revenue-a.revenue);
-    if(byRev.length)P.push('<h3>Товары: лидеры по покупкам и доходу</h3>'+table(byRev,[{h:'Товар',f:iname},{h:'Куплено единиц',f:o=>int(o.purchased)},{h:'Товарный доход',f:o=>money(o.revenue,c)},{h:'Доля товарного дохода',f:o=>pct(T.revenue?o.revenue/T.revenue:null)},{h:'Просмотрено',f:o=>int(o.viewed)},{h:'Добавлено в корзину',f:o=>int(o.added)},{h:'Куплено / добавлено',f:o=>pct(o.buy_per_add)},{h:'Доход к сравнению',f:o=>delta(o.revenue,o.prev_revenue)}],{limit:10,label:'Товары по доходу'}));
+    if(byRev.length)P.push('<h3>Товары: лидеры по покупкам и доходу</h3>'+table(byRev,[{h:'Товар',f:iname},{h:'Куплено единиц',f:o=>int(o.purchased)},{h:'Товарный доход',f:o=>money(o.revenue,c)},{h:'Доля товарного дохода',f:o=>pct(T.revenue?o.revenue/T.revenue:null)},{h:'Просмотрено',f:o=>int(o.viewed)},{h:'Добавлено в корзину',f:o=>int(o.added)},{h:'Куплено / добавлено',f:o=>pct(o.buy_per_add)},{h:'Доход к сравнению',f:o=>delta(o.revenue,o.prev_revenue,0,v=>money(v,c))}],{limit:10,label:'Товары по доходу'}));
     else P.push('<p class="note">Купленных единиц товара в периоде не зарегистрировано.</p>');
   }
   /* losses between cart and order */
@@ -222,37 +224,43 @@ function render(R){
   P.push('<h2 id="organic">Заказы из органического поиска: KeyCRM</h2>'+blockErr(R,'organic','Заказы из органики'));
   if(R.organic){const O=R.organic,oo=O.other_organic||{count:0,amount:0,sources:{}};
     P.push('<p class="note">Источник — <b>'+esc(O.source)+'</b>, не GA4. Канал — Organic Search. Правило: '+esc(O.rule)+'. Это сумма заказов, а не оплаченный доход. Выгружено '+esc(O.updated)+'.</p>');
-    P.push(table(O.rows,[{h:'Месяц',f:r=>r.month?mon(r.month):'Итого за период'},{h:'Количество заказов',f:r=>int(r.count)},{h:'Сумма заказов',f:r=>money(r.amount,'UAH')}],{label:'Заказы из органического поиска',total:{month:null,count:O.total.count,amount:O.total.amount}}));
+    P.push(table(O.rows,[{h:'Месяц',f:r=>r.month?mon(r.month)+part(r):'Итого за период'},{h:'Количество заказов',f:r=>int(r.count)},{h:'Сумма заказов',f:r=>money(r.amount,'UAH')}],{label:'Заказы из органического поиска',total:{month:null,count:O.total.count,amount:O.total.amount}}));
     P.push('<p class="note">Всего заказов сайта в периоде (без отменённых и дублей): <b>'+int(O.site_orders)+'</b>. Без сохранённого источника: <b>'+int(O.unknown_source)+'</b> — в органику не записаны. С пометкой organic, но не из поисковой системы: <b>'+int(oo.count)+'</b>'+(oo.count?' на '+money(oo.amount,'UAH')+' ('+Object.keys(oo.sources).map(esc).join(', ')+')':'')+' — в таблицу не входят. Для сравнения, не для сложения: GA4 зарегистрировал <b>'+int(cur.ecommercePurchases)+'</b> ecommerce-покупок на '+money(cur.purchaseRevenue,c)+' по всем каналам; статусы, даты и атрибуция у источников разные.</p>');
   }
   /* passport — last: service fields */
-  P.push('<h2 id="passport">Паспорт и качество данных</h2><div class="tw"><table class="kv"><tbody>'
+  P.push('<h2 id="passport">Паспорт и качество данных</h2><div class="tw kvw"><table class="kv"><tbody>'
    +[['Ресурс GA4','properties/'+esc(R.property)],['Период','<span class="nw">'+ru(R.period.start)+' – '+ru(R.period.end)+'</span> <span class="nw">('+R.period.days+' дн.)</span>'],['Сравнение','<span class="nw">'+ru(R.compare.start)+' – '+ru(R.compare.end)+'</span> <span class="nw">('+R.compare.days+' дн.)</span>'+(sameLen?'':' — длительность периодов разная')],
      ['Часовой пояс и валюта GA4',esc(R.tz||'—')+', '+esc(c)],['Источники','Google Analytics 4 (Data API, Admin API); KeyCRM (заказы сайта)'],['Канал','sessionDefaultChannelGroup — канал сеанса, не канал первого привлечения'],
      ['Выгружено','<span class="nw">'+esc(R.generated)+'</span>'+(R.cached?' (из кэша; «Обновить данные» запросит заново)':'')+', запуск <span class="nw">'+esc(R.run_id)+'</span>, схема '+esc(R.schema)],
      ['Ограничения',lim.length?lim.map(esc).join('; '):'не обнаружены'],
      ['Не входит в эту версию','выгрузка в Google Таблицу, автозапуск 2-го числа, проверка страниц сайта, время до покупки (нет источника с временными метками), рекламные кабинеты']]
     .map(r=>'<tr><th scope="row">'+r[0]+'</th><td>'+r[1]+'</td></tr>').join('')+'</tbody></table></div>');
-  out.innerHTML=P.join('');$('#acts').hidden=false;window.REPORT=R;markCut();
+  out.innerHTML=P.join('');$('#acts').hidden=false;window.REPORT=R;markCut();watchToc();
 }
 
-let busy=false,presets=[];
+let tocTick=false;
+function markToc(){tocTick=false;const toc=document.querySelector('.toc');if(!toc)return;const line=toc.getBoundingClientRect().bottom+24,hs=[...document.querySelectorAll('#out h2[id]')];if(!hs.length)return;
+  let cur=hs[0];for(const h of hs)if(h.getBoundingClientRect().top<=line)cur=h;if(innerHeight+scrollY>=document.documentElement.scrollHeight-2)cur=hs[hs.length-1];
+  toc.querySelectorAll('a').forEach(a=>{const on=a.getAttribute('href')==='#'+cur.id;if(on&&a.getAttribute('aria-current')!=='true'){a.setAttribute('aria-current','true');if(toc.scrollWidth>toc.clientWidth)toc.scrollTo({left:a.offsetLeft-toc.clientWidth/2+a.offsetWidth/2,behavior:'smooth'})}else if(!on)a.removeAttribute('aria-current')})}
+function watchToc(){markToc()}
+addEventListener('scroll',()=>{if(!tocTick){tocTick=true;requestAnimationFrame(markToc)}},{passive:true});
+let busy=false,presets=[],pressed=-1;
 const lock=on=>{document.querySelectorAll('#panel button,#panel input').forEach(e=>e.disabled=on)};
-const markPreset=()=>{const f=$('#from').value,t=$('#to').value;document.querySelectorAll('#presets button').forEach((b,i)=>b.setAttribute('aria-pressed',presets[i][1]===f&&presets[i][2]===t))};
+const markPreset=()=>{const f=$('#from').value,t=$('#to').value;if(pressed>=0&&!(presets[pressed][1]===f&&presets[pressed][2]===t))pressed=-1;let hit=pressed>=0;document.querySelectorAll('#presets button').forEach((b,i)=>{const on=pressed>=0?i===pressed:(!hit&&presets[i][1]===f&&presets[i][2]===t);if(on)hit=true;b.setAttribute('aria-pressed',on)})};
 async function load(refresh){
   if(busy)return;const f=$('#from').value,t=$('#to').value;err.textContent='';
   if(!f||!t){err.textContent='Укажите обе даты периода.';return}
   if(f>t){err.textContent='Начало периода позже конца.';return}
   busy=true;lock(true);markPreset();out.setAttribute('aria-busy','true');
   out.insertAdjacentHTML('afterbegin','<div class="msg load" role="status"><span class="spin"></span>Запрашиваю GA4 и KeyCRM за '+ru(f)+' – '+ru(t)+'… обычно это занимает до минуты.</div>');
-  const fail=(m,extra)=>{out.innerHTML=extra||'';err.textContent=m;$('#acts').hidden=true;window.REPORT=null};
+  const fail=(m,extra)=>{out.innerHTML=extra||'<p><button class="btn" onclick="load()">Повторить</button></p>';err.textContent=m;$('#acts').hidden=true;window.REPORT=null};
   try{
     const r=await fetch(withKey('/api/stats?from='+f+'&to='+t+(refresh?'&refresh=1':'')));
     if(!(r.headers.get('content-type')||'').includes('json'))throw new Error(r.status===401?'сессия истекла — обновите страницу и войдите заново.':'сервис вернул ошибку '+r.status+'.');
     const d=await r.json();
     if(!d.ok){fail(d.error||'Ошибка',d.connected===false?connectBox():'');return}
     history.replaceState(null,'',withKey(location.pathname+'?from='+f+'&to='+t));render(d);
-  }catch(e){fail('Не удалось получить отчёт: '+e.message)}
+  }catch(e){const m='Не удалось получить отчёт: '+(e instanceof TypeError?'нет связи с сервисом.':e.message);if(window.REPORT&&e instanceof TypeError){err.innerHTML=esc(m)+' Ниже — прежний отчёт. <button class="btn" onclick="load()">Повторить</button>'}else fail(m)}
   finally{busy=false;lock(false);out.removeAttribute('aria-busy');const l=out.querySelector('.load');if(l)l.remove()}
 }
 const connectBox=()=>'<div class="msg">Чтобы читать Google Analytics, один раз войдите Google-аккаунтом, у которого есть доступ к ресурсу. Доступ только на чтение.<br><br><a class="btn" href="'+withKey('/stats/connect')+'">Подключить Google Analytics</a></div>';
@@ -263,10 +271,10 @@ const connectBox=()=>'<div class="msg">Чтобы читать Google Analytics,
   const first=(y,m)=>new Date(y,m,1),last=(y,m)=>new Date(y,m+1,0),Y=today.getFullYear(),M=today.getMonth(),ago=n=>{const d=new Date(today);d.setDate(d.getDate()-n);return d};
   presets=[['3 завершённых месяца',st.default.start,st.default.end],['Прошлый месяц',iso(first(Y,M-1)),iso(last(Y,M-1))],['Этот месяц',iso(first(Y,M)),st.today],['Последние 30 дней',iso(ago(30)),iso(ago(1))],['Последние 7 дней',iso(ago(7)),iso(ago(1))]];
   $('#presets').innerHTML=presets.map((p,i)=>'<button data-i="'+i+'" aria-pressed="false">'+p[0]+'</button>').join('');markPreset();
-  $('#presets').onclick=e=>{const b=e.target.closest('button');if(!b||busy)return;const p=presets[+b.dataset.i];$('#from').value=p[1];$('#to').value=p[2];load()};
+  $('#presets').onclick=e=>{const b=e.target.closest('button');if(!b||busy)return;const p=presets[+b.dataset.i];pressed=+b.dataset.i;$('#from').value=p[1];$('#to').value=p[2];load()};
   $('#from').onchange=$('#to').onchange=markPreset;
   $('#go').onclick=()=>load();$('#refresh').onclick=()=>load(true);
-  $('#print').onclick=()=>{document.querySelectorAll('details').forEach(d=>d.open=true);Object.keys(TABLES).forEach(id=>{const b=document.querySelector('button[data-tbl="'+id+'"]');if(b&&!TABLES[id].open)b.click()});print()};
+  let prClosed=[];addEventListener('beforeprint',()=>{prClosed=[...document.querySelectorAll('details:not([open])')];prClosed.forEach(d=>d.open=true)});addEventListener('afterprint',()=>{prClosed.forEach(d=>d.open=false);prClosed=[]});$('#print').onclick=()=>print();
   $('#json').onclick=()=>{if(!window.REPORT)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(window.REPORT,null,1)],{type:'application/json'}));a.download='obiimy-ga4-'+window.REPORT.period.start+'_'+window.REPORT.period.end+'.json';a.click();URL.revokeObjectURL(a.href)};
   if(!st.configured){err.textContent='GA4 не настроен на сервисе: нет идентификатора ресурса или OAuth-клиента.';return}
   if(!st.connected){out.innerHTML=connectBox();return}

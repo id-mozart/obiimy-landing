@@ -37,7 +37,7 @@ MEANING = {"view_item": "Просмотр товара", "view_item_list": "Пр
            "begin_checkout": "Начало оформления", "add_shipping_info": "Выбор доставки", "add_payment_info": "Выбор оплаты", "purchase": "Зарегистрированная покупка",
            "Click_number": "Судя по названию, клик по телефону", "Click_Telegram": "Судя по названию, переход в Telegram", "Quick_order_form_sent": "Отправка быстрого заказа", "Form_Call_you_back_sent": "Судя по названию, отправка формы «перезвоните мне»",
            "page_view": "Просмотр страницы", "session_start": "Начало сеанса", "first_visit": "Первое посещение", "user_engagement": "Взаимодействие", "scroll": "Прокрутка страницы",
-           "form_start": "Начало заполнения формы", "form_submit": "Отправка формы", "click": "Клик по внешней ссылке", "view_cart": "Просмотр корзины", "view_search_results": "Поиск по сайту"}
+           "form_start": "Начало заполнения формы", "form_submit": "Отправка формы", "click": "Клик по внешней ссылке", "view_cart": "Просмотр корзины", "remove_from_cart": "Удаление из корзины", "video_start": "Начало видео", "video_progress": "Просмотр видео", "video_complete": "Видео досмотрено", "view_search_results": "Поиск по сайту"}
 
 TZ = os.environ.get("GA4_TZ") or "Europe/Kyiv"         # the property's time zone: «today», the default period and the stamps follow it, not the server's UTC
 def _now():
@@ -144,7 +144,7 @@ def run(dims, mets, ranges, filt=None, order=None):
         meta = dict(currency=md.get("currencyCode"), tz=md.get("timeZone"), thresholding=bool(md.get("subjectToThresholding")), other_row=bool(md.get("dataLossFromOtherRow")),
                     sampled=bool(md.get("samplingMetadatas")), row_count=d.get("rowCount", 0))
         total = d.get("rowCount", 0); offset += len(d.get("rows", []))
-        if not d.get("rows") or offset >= total: break
+        if len(d.get("rows", [])) < 100000: break                      # rowCount counts one date range, the rows come for both: stop on a short page, not on the count
     meta["complete"] = len(rows) >= (total or 0) * len(ranges) or len(rows) >= (total or 0)
     return rows, meta
 
@@ -462,7 +462,8 @@ def observations(rep):
             ["%s — view_item %s, add_to_cart 0" % (p["path"], _nn(p["events"]["view_item"])) for p in nocart[:8]] + (["и ещё %d" % (len(nocart) - 8)] if len(nocart) > 8 else []))
     changed = [e for e in ev if e.get("is_key") is False and e["key"] > 0]
     if changed:
-        add(1, "Настройка ключевых событий: " + ", ".join(e["event"] for e in changed), "Сейчас эти события не отмечены ключевыми, но за период по ним засчитаны ключевые события.", "События",
+        add(1 if any(e["key"] >= max(20, .01 * tk) for e in changed) else 3,   # a handful of key hits is a tail of an earlier change, not news of this period
+            "Настройка ключевых событий: " + ", ".join(e["event"] for e in changed), "Сейчас эти события не отмечены ключевыми, но за период по ним засчитаны ключевые события.", "События",
             "Настройка ключевых событий, вероятно, менялась внутри периода или после него: общая метрика ключевых событий, а с ней вовлечённые сеансы и вовлечённость (сеанс с ключевым событием GA4 считает вовлечённым) могут быть несопоставимы между началом и концом периода и с периодом сравнения.",
             "Дату изменения в истории изменений ресурса GA4; сравнивать периоды по отдельным событиям, а не по общей сумме ключевых; вовлечённость через дату изменения не сравнивать.", "гипотеза", "аналитик",
             ["%s — ключевых событий за период: %s из %s срабатываний" % (e["event"], _nn(e["key"]), _nn(e["count"])) for e in changed])
@@ -472,13 +473,14 @@ def observations(rep):
         add(3, "События без срабатываний в обоих периодах: %d" % len(never), "Эти события отмечены ключевыми или ожидаются по словарю, но не зарегистрированы ни в периоде, ни в периоде сравнения.", "События",
             "Элементом не пользуются, его нет на сайте, событие переименовано или отслеживание не срабатывает. Неисправность этим не подтверждается.",
             "Нужны ли эти события в списке ключевых; есть ли соответствующие элементы на сайте и срабатывает ли тег.", who="аналитик", items=[e["event"] for e in never])
-    for e in zero:
-        was = e.get("prev_count") or 0
-        if not was: continue
-        add(2 if was >= 20 else 3, "Событие " + e["event"], "За период не зарегистрировано ни одного события %s; в периоде сравнения — %s%s." % (e["event"], _nn(was), (", из них ключевых %s" % _nn(e["prev_key"])) if e.get("prev_key") else ""), "События",
-            "Ноль может означать, что элементом не пользуются, что его убрали с сайта или переименовали событие, либо что отслеживание не срабатывает. Неисправность этим не подтверждается."
-            + (" Исчезновение события меняет и общую сумму ключевых событий." if e.get("prev_key") else ""),
-            "Есть ли элемент на сайте сейчас; тестовое действие и проверку тега (вне этого отчёта: отчёт форм не отправляет).", who="аналитик")
+    gone = sorted((e for e in zero if e.get("prev_count")), key=lambda e: -e["prev_count"])
+    if gone:
+        keyed = sum(e.get("prev_key") or 0 for e in gone)
+        add(2 if gone[0]["prev_count"] >= 20 else 3, "События, которые перестали срабатывать: %d" % len(gone), "В периоде сравнения эти события регистрировались, за период — ни разу.", "События",
+            "Элементом перестали пользоваться, его убрали с сайта, событие переименовали или отслеживание не срабатывает. Неисправность этим не подтверждается."
+            + (" В периоде сравнения на эти события приходилось %s ключевых событий — их исчезновение меняет и общую сумму ключевых." % _nn(keyed) if keyed else ""),
+            "Есть ли элемент на сайте сейчас; тестовое действие и проверку тега (вне этого отчёта: отчёт форм не отправляет).", who="аналитик",
+            items=["%s — в периоде сравнения %s%s" % (e["event"], _nn(e["prev_count"]), (", из них ключевых %s" % _nn(e["prev_key"])) if e.get("prev_key") else "") for e in gone])
     s = rep.get("summary") or {}
     if s.get("cur") and s.get("prev"):
         for key, label in (("ecommercePurchases", "Ecommerce-покупки"), ("purchaseRevenue", "Доход от покупок")):

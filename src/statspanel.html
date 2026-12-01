@@ -183,6 +183,17 @@ table.om thead tr+tr th:first-child{text-align:right;position:static;min-width:0
 /* round 5, the art director */
 @media(max-width:900px){.sl.fl2 .r{grid-template-columns:26px minmax(0,1fr) auto}.sl.fl2 .r h3{grid-column:2}.sl.fl2 .r a{grid-column:3;grid-row:1;min-height:32px}.sl.fl2 .r p{grid-column:2/4}}
 @media(max-width:900px){.sl.fl2 .ic{margin-top:5px}}
+/* 02.12.2026, «дорабатывай ещё»: a lighter page — tasks as an accordion, secondary sections folded, no page title above the period, a chart for organic search */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}main{padding-top:18px}
+details.tsk{padding:0}details.tsk>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:12px 20px;min-height:48px}details.tsk>summary::-webkit-details-marker{display:none}
+details.tsk>summary::after{content:"▸";color:var(--muted);font-size:12px}details.tsk[open]>summary::after{content:"▾"}details.tsk>summary:hover .oseg{text-decoration:underline;text-decoration-color:#cfc7b8;text-underline-offset:3px}
+details.tsk .tag{min-width:22px;height:22px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;font-variant-numeric:tabular-nums}details.tsk .oseg{flex-basis:auto;font-size:15px}details.tsk .who{font-size:12px;color:var(--muted);white-space:nowrap}
+details.tsk>p,details.tsk>ul{margin-left:54px;margin-right:20px}details.tsk>p:last-child{margin-bottom:14px}details.tsk[open]>summary{border-bottom:1px solid var(--line);margin-bottom:10px}.obs.tsk{margin-bottom:8px}
+details.sec{border-top:1px solid var(--line);margin-top:8px}details.sec>summary{list-style:none;cursor:pointer;display:flex;align-items:flex-end;gap:16px;padding:6px 0}details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary h2{margin:22px 0 8px;flex:1}details.sec>summary .sx{font-size:13px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 14px;min-height:36px;display:inline-flex;align-items:center;background:#fff;margin-bottom:8px}details.sec>summary:hover .sx{border-color:var(--ink);color:var(--ink)}
+details.sec .sb2>*{margin-top:var(--g)}details.sec .sb2>h3{margin-top:22px}details.sec[open]{padding-bottom:8px}
+@media(min-width:1280px){#out.rep>details.sec{margin-top:0}}
+@media(max-width:700px){details.tsk>summary{grid-template-columns:auto minmax(0,1fr) auto;padding:12px 14px}details.tsk .who{display:none}details.tsk>p,details.tsk>ul{margin-left:14px;margin-right:14px}}
 /* print — last, so nothing above overrides it */
 @media print{body{font-size:11px}table,.fd p,.sl p,.cover .chk,.cover ul.cv li,.obs p,ul.pl li,.msg{font-size:10px}th{font-size:8px}th small,td small{font-size:8px}.fd h3,.card h3,.sl h3,.obs .oseg{font-size:12px}.cover h2,.cover h2.long{font-size:22px;max-width:none}.cover p{font-size:11px}.tile .v{font-size:20px}.mini .v{font-size:14px}
  .dvb .dr,.sb .n,.sb .b span,.fs .n,.fs .fl,.note,.cs,.lgd,.skey,.tile .l,.tile .d,.mini .l,.mini .d{font-size:10px}h2{font-size:15px}h2 .hn,h3.gh{font-size:8px}.cover .ctl,.fd .lk,.sl a{display:none}
@@ -192,11 +203,12 @@ table.om thead tr+tr th:first-child{text-align:right;position:static;min-width:0
  h2,h3,.sl .r,.minis,.mini{break-inside:avoid}h3{break-after:avoid}.obs{break-inside:avoid!important}.cover details.lim,.cover details.lim a,.cover .lim summary{font-size:10px}.seg{display:none}.card:has(.sb),.card:has(.dvb){break-inside:auto}
  .sl .r h3{break-after:auto}h2+p.note,h2+p{break-after:avoid}.tw+p.pr,.tw+p.note{break-before:avoid}.tw:has(tbody tr:nth-child(-n+6):last-child){break-inside:avoid}
  p:has(+.tw){break-after:avoid}p.note,p.pr{break-inside:avoid}.tw.kvw,.tw:has(>table.kv){break-inside:avoid}
+ details.tsk>summary::after,details.sec .sx{display:none}details.tsk>summary{padding:6px 10px;min-height:0}details.tsk>p,details.tsk>ul{margin-left:10px}details.sec{border:0}
  table.sum,.tw:has(>table.sum){max-width:none}}
 </style></head><body>
 <main>
-<h1>Статистика</h1>
-<p class="sub">Google Analytics 4 и заказы KeyCRM за выбранный период. Числа считаются из выгрузки; выводы — наблюдения и гипотезы, не установленные причины.</p>
+<h1 class="vh">Статистика</h1>
+
 <div class="panel" id="panel">
   <label>с <input type="date" id="from" aria-label="Начало периода"></label>
   <label>по <input type="date" id="to" aria-label="Конец периода"></label>
@@ -285,8 +297,8 @@ const cmpTxt=(v,p,isRate,few,fmt)=>{if(p==null)return'';const F=fmt||(x=>plain(i
 const rdelta=(a,b,nopct)=>{if(a==null||b==null)return'';a=Math.round(a*100)/100;b=Math.round(b*100)/100;const d=a-b;if(Math.abs(d)<.005)return'<span class="zero">без изменений</span>';return'<span class="'+(d>0?'up':'dn')+'">'+(d>0?'▲':'▼')+NB+(d>0?'+':'−')+dec(Math.abs(d))+'</span> <span class="zero nw">('+(b&&!SMALL&&!nopct?(d>0?'+':'−')+dec(Math.abs(d/b*100),0)+'%, ':'')+'было '+dec(b)+')</span>'};
 const p100=(pu,se)=>!se?NA:se<30?'<span class="zero nw">'+plain(int(pu))+' из '+plain(int(se))+'</span>':dec(pu/se*100);
 const TM={revenue:['Доход от покупок',v=>money(v,'UAH'),b=>b.revenue],purchases:['Ecommerce-покупки',int,b=>b.purchases],sessions:['Сеансы',int,b=>b.sessions],rate:['Покупок на 100 сеансов',v=>dec(v),rate]};
-let trendKey='revenue';
-function drawTrend(){const el=document.getElementById('trend'),R=window.REPORT;if(!el||!R||!R.daily)return;const[title,fmt,f]=TM[trendKey],A=buckets(R.daily.cur),B=buckets(R.daily.prev),weekly=R.daily.cur.length>45;
+const TK={trend:'revenue',otrend:'sessions'};
+function drawTrend(id){id=id||'trend';const el=document.getElementById(id),R=window.REPORT,D=R&&(id==='otrend'?(R.organic_ga&&R.organic_ga.daily):R.daily),trendKey=TK[id];if(!el||!D||!D.cur)return;const[title,fmt,f]=TM[trendKey],A=buckets(D.cur),B=buckets(D.prev),weekly=D.cur.length>45;
   const W=Math.max(300,el.clientWidth),H=W<520?210:260,L=W<520?44:58,Rm=8,T=10,Bm=26,n=A.length,sl=(W-L-Rm)/n,va=A.map(f),vb=B.map(f),ax=axis(Math.max(1e-9,...va,...vb.slice(0,n)),trendKey==='purchases'||trendKey==='sessions'),top=ax.step*ax.n,y=v=>T+(H-T-Bm)*(1-v/top),bw=Math.max(2,Math.min(34,sl*.58));
   let g='';for(let i=0;i<=ax.n;i++){const v=ax.step*i,yy=y(v).toFixed(1);g+='<line x1="'+L+'" x2="'+(W-Rm)+'" y1="'+yy+'" y2="'+yy+'" stroke="'+(i?'#efe9df':'#cfc7b8')+'" stroke-width="1"/><text x="'+(L-8)+'" y="'+(+yy+4)+'" text-anchor="end">'+plain(trendKey==='rate'?dec(v,ax.step<1?(ax.step<.1?2:1):0):short(v))+'</text>'}
   const every=Math.ceil(n/(W<520?5:10));let bars='',hits='';
@@ -298,11 +310,11 @@ function drawTrend(){const el=document.getElementById('trend'),R=window.REPORT;i
     const t='<b>'+span+'</b>'+(b.partial?' <span>· неполная неделя, '+b.n+' дн.</span>':'')+'<br>'+title+': <b>'+plain(fmt(v))+'</b>'+(pb?'<br><span>'+pspan+': '+plain(fmt(pv))+' · '+cmpTxt(v,pv,trendKey==='rate',pb.purchases<10,x=>plain(fmt(x)))+'</span>':'');
     hits+='<rect class="hit" tabindex="0" role="img" aria-label="'+esc(plain(t.replace(/<br>/g,'. ')))+'" x="'+x.toFixed(1)+'" y="'+T+'" width="'+sl.toFixed(1)+'" height="'+(H-T-Bm)+'" data-tip="'+esc(t)+'"/>'});
   el.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" role="group" aria-label="'+esc(title)+(weekly?' по неделям':' по дням')+'">'+g+bars+hits+'</svg>';
-  const ttl=document.getElementById('trendttl');if(ttl)ttl.textContent=title+({revenue:', грн',purchases:'',sessions:'',rate:''})[trendKey]+(weekly?', по неделям':', по дням');
-  const used=B.slice(0,n).reduce((a,b)=>a+b.n,0),lost=R.daily.prev.length-used;
-  const cap=document.getElementById('trendcap');if(cap)cap.innerHTML=(weekly?'Неделя — 7 дней от начала периода':'По дням')+'. Черта над столбцом — '+(weekly?'та же по счёту неделя':'тот же по счёту день')+' периода сравнения'+(A.some(b=>b.partial)?'; последний, светлый столбец — неполная неделя':'')+'.'+(lost===1?' Последний день периода сравнения на график не попал: период сравнения длиннее.':lost>1?' Последние '+lost+' дн. периода сравнения на график не попали: он длиннее.':'')}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-trend]');if(!b)return;trendKey=b.dataset.trend;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawTrend()});
-let trW=0;addEventListener('resize',()=>{const el=document.getElementById('trend');if(el&&el.clientWidth!==trW){trW=el.clientWidth;drawTrend()}});
+  const ttl=document.getElementById(id+'ttl');if(ttl)ttl.textContent=(id==='otrend'?'Органический поиск · ':'')+title+({revenue:', грн',purchases:'',sessions:'',rate:''})[trendKey]+(weekly?', по неделям':', по дням');
+  const used=B.slice(0,n).reduce((a,b)=>a+b.n,0),lost=D.prev.length-used;
+  const cap=document.getElementById(id+'cap');if(cap)cap.innerHTML=(weekly?'Неделя — 7 дней от начала периода':'По дням')+'. Черта над столбцом — '+(weekly?'та же по счёту неделя':'тот же по счёту день')+' периода сравнения'+(A.some(b=>b.partial)?'; последний, светлый столбец — неполная неделя':'')+'.'+(lost===1?' Последний день периода сравнения на график не попал: период сравнения длиннее.':lost>1?' Последние '+lost+' дн. периода сравнения на график не попали: он длиннее.':'')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-trend]');if(!b)return;const id=b.dataset.chart||'trend';TK[id]=b.dataset.trend;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawTrend(id)});
+let trW=0;addEventListener('resize',()=>{const el=document.getElementById('trend');if(el&&el.clientWidth!==trW){trW=el.clientWidth;drawTrend('trend');drawTrend('otrend')}});
 /* two shares side by side per row: what a segment takes of the sessions and what it gives of the revenue */
 function shareBars(rows,nameOf,c){const ts=rows.reduce((a,r)=>a+r.s,0),tr=rows.reduce((a,r)=>a+r.r,0);if(!ts)return'';let main=rows.filter(r=>r.s/ts>=.01||(tr&&r.r/tr>=.01)),rest=rows.filter(r=>!main.includes(r));
   if(rest.length===1){main=rows;rest=[]}if(rest.length)main=main.concat([{name:'Остальные ('+rest.length+')',s:rest.reduce((a,r)=>a+r.s,0),r:rest.reduce((a,r)=>a+r.r,0),p:rest.reduce((a,r)=>a+r.p,0),ps:rest.reduce((a,r)=>a+(r.ps||0),0),pr:rest.reduce((a,r)=>a+(r.pr||0),0)}]);
@@ -370,6 +382,8 @@ function render(R){
       T.push(['На 100 сеансов<small>покупок, GA4</small>',p100(g.ecommercePurchases,g.sessions),g.prev_sessions>=10&&g.sessions>=10?rdelta(g.ecommercePurchases/g.sessions*100,(g.prev_purchases||0)/g.prev_sessions*100,(g.prev_purchases||0)<30):''])}
     if(O){T.push(['Заказы<small>KeyCRM</small>',int(O.total.count),OP?dsm(O.total.count,OP.count,null,OP.count||0):'']);T.push(['Сумма заказов<small>KeyCRM</small>',money(O.total.amount,'UAH'),OP?dsm(O.total.amount,OP.amount,v=>money(v,'UAH'),OP.count||0):''])}
     if(T.length)X.push('<div class="minis og">'+T.map(m=>'<div class="mini"><div class="l">'+m[0]+'</div><div class="v">'+m[1]+'</div><div class="d">'+m[2]+'</div></div>').join('')+'</div>');
+    if(OG&&OG.daily&&OG.daily.cur&&OG.daily.cur.length>1)X.push('<div class="card"><div class="ch"><h3>Органический поиск по '+(OG.daily.cur.length>45?'неделям':'дням')+'</h3><span class="sp"></span><div class="seg" role="group" aria-label="Показатель графика органики">'+['sessions','purchases','revenue'].map(k=>'<button data-chart="otrend" data-trend="'+k+'" aria-pressed="'+(k===TK.otrend)+'">'+({revenue:'Доход',purchases:'Покупки',sessions:'Сеансы'})[k]+'</button>').join('')+'</div></div>'
+      +'<div class="lgd"><span><i style="background:var(--s1)"></i>период</span><span><i class="ln" style="background:#8a7c66"></i>период сравнения</span><span>GA4, канал Organic Search</span></div><p class="ct" id="otrendttl"></p><div class="chart" id="otrend"></div><p class="cs" id="otrendcap" style="margin:8px 0 0"></p></div>');
     const km={};if(O)O.rows.forEach(r=>km[r.month]=r);const gm={};if(OG)OG.months.forEach(r=>gm[r.month]=r);
     const mons=[...new Set(Object.keys(gm).concat(Object.keys(km)))].sort();
     if(mons.length>1){const MS=['янв.','февр.','март','апр.','май','июнь','июль','авг.','сент.','окт.','нояб.','дек.'];
@@ -382,17 +396,17 @@ function render(R){
       X.push('<details class="fold"><summary>Как считаются заказы KeyCRM и что такое «(not set)»</summary><p class="note">Строка «(not set)» в страницах входа — сеансы, для которых GA4 не определил первую страницу. Источник — '+esc(O.source)+', не GA4. Правило: '+esc(O.rule)+'. Это сумма заказов, а не оплаченный доход. Всего заказов сайта в периоде (без отменённых и дублей): <b>'+int(O.site_orders)+'</b>; без сохранённого источника: <b>'+int(O.unknown_source)+'</b> — в органику не записаны; с пометкой organic, но не из поисковой системы: <b>'+int(oo.count)+'</b>. GA4 и KeyCRM считают по-разному и не складываются. Выгружено '+esc(O.updated)+'.</p></details>')}
     P.push(X.join(''))}
   P.push(FIND);
-  if(hasD)P.push('<div class="card"><div class="ch"><h3>Динамика</h3><span class="sp"></span><div class="seg" role="group" aria-label="Показатель графика">'+Object.keys(TM).map(k=>'<button data-trend="'+k+'" aria-pressed="'+(k===trendKey)+'">'+({revenue:'Доход',purchases:'Покупки',sessions:'Сеансы',rate:'На 100 сеансов'})[k]+'</button>').join('')+'</div></div>'
+  if(hasD)P.push('<div class="card"><div class="ch"><h3>Динамика</h3><span class="sp"></span><div class="seg" role="group" aria-label="Показатель графика">'+Object.keys(TM).map(k=>'<button data-trend="'+k+'" aria-pressed="'+(k===TK.trend)+'">'+({revenue:'Доход',purchases:'Покупки',sessions:'Сеансы',rate:'На 100 сеансов'})[k]+'</button>').join('')+'</div></div>'
     +'<div class="lgd"><span><i style="background:var(--s1)"></i>период</span><span><i class="ln" style="background:#8a7c66"></i>период сравнения</span></div><p class="ct" id="trendttl"></p><div class="chart" id="trend"></div><p class="cs" id="trendcap" style="margin:8px 0 0"></p></div>');
   else P.push(blockErr(R,'daily','Динамика'));
   /* findings */
   if(R.errors.insights)P.push(blockErr(R,'insights','Инсайты'));
   /* what to check — first, it is what the reader came for */
-  P.push('<h2 id="tasks"><span class="hn">Задачи</span>Что проверить</h2><p class="note">Список составлен автоматически по фиксированным правилам. «Гипотеза» — возможное объяснение, которое нужно проверить; подтверждённых причин отчёт не называет.</p>');
+  P.push('<h2 id="tasks"><span class="hn">Задачи</span>Что проверить</h2><p class="note">Составлено автоматически по фиксированным правилам, по убыванию важности (1 — сначала). Нажмите на строку, чтобы увидеть цифры и что именно проверить. Причин отчёт не называет — только гипотезы.</p>');
   if(!ob.length)P.push('<p class="note">Правила не сработали ни на одном сегменте.</p>');
-  const tk={};ob.forEach((o,oi)=>P.push('<div class="obs"'+(o.key&&!tk[o.key]?(tk[o.key]=1,' id="t-'+esc(o.key)+'" style="scroll-margin-top:130px"'):'')+'><div class="h"><span class="tag'+(o.priority===1?' p1':'')+'">приоритет '+o.priority+'</span><span class="tag'+(o.status==='гипотеза'?' h':'')+'">'+esc(o.status)+'</span><span class="oseg">'+esc(o.segment)+'</span></div><p>'+esc(o.observation)+'</p>'
-    +(o.items&&o.items.length?'<ul class="pl">'+o.items.slice(0,3).map(i=>'<li>'+esc(i)+'</li>').join('')+'</ul>':'')
-    +'<details'+(oi===0?' open':'')+'><summary>'+(o.items&&o.items.length+(o.more||0)>3?'Ещё '+(o.items.length+(o.more||0)-3)+', объяснение и что проверить':'Объяснение и что проверить')+'</summary>'+(o.items&&o.items.length>3?'<ul class="pl">'+o.items.slice(3).map(i=>'<li>'+esc(i)+'</li>').join('')+(o.more?'<li class="zero">и ещё '+o.more+' — в таблице раздела</li>':'')+'</ul>':'')+'<p><span class="k">Возможное объяснение</span>'+esc(o.hypothesis)+'</p><p><span class="k">Что проверить</span>'+esc(o.check)+'</p></details><p class="k">'+(o.who?'Исполнитель: '+esc(o.who)+'. ':'')+'Данные: <a href="#'+(ANCH[o.table]||'summary')+'">таблица «'+esc(o.table)+'»</a></p></div>'));
+  const tk={};ob.forEach((o,oi)=>P.push('<details class="obs tsk"'+(o.key&&!tk[o.key]?(tk[o.key]=1,' id="t-'+esc(o.key)+'"'):'')+'><summary><span class="tag'+(o.priority===1?' p1':'')+'">'+o.priority+'</span><span class="oseg">'+esc(o.segment)+'</span><span class="who">'+esc(o.who||'')+'</span></summary>'
+    +'<p>'+esc(o.observation)+'</p>'+(o.items&&o.items.length?'<ul class="pl">'+o.items.map(i=>'<li>'+esc(i)+'</li>').join('')+(o.more?'<li class="zero">и ещё '+o.more+' — в таблице раздела</li>':'')+'</ul>':'')
+    +'<p><span class="k">Возможное объяснение'+(o.status==='гипотеза'?' · гипотеза':'')+'</span>'+esc(o.hypothesis)+'</p><p><span class="k">Что проверить</span>'+esc(o.check)+'</p><p class="k">Данные: <a href="#'+(ANCH[o.table]||'summary')+'">таблица «'+esc(o.table)+'»</a></p></details>'));
   /* summary */
   P.push('<h2 id="summary"><span class="hn">Цифры</span>Общая сводка</h2><p class="note">Обращения показаны по каждому событию отдельно и не складываются в «лиды»: клик по телефону — не звонок, переход в Telegram — не отправленное сообщение.</p>');
   P.push(table(K,[{h:'Показатель',f:k=>k[0]},{h:'Период<small>'+dm(R.period.start)+' – '+dm(R.period.end)+'</small>',f:k=>k[2](cur[k[1]])},{h:'Сравнение<small>'+dm(R.compare.start)+' – '+dm(R.compare.end)+'</small>',f:k=>k[2](prev[k[1]])},{h:uneven?'Изменение<small>в среднем за день</small>':'Изменение',f:k=>(k[1].startsWith('ev_')&&!cur[k[1]]&&prev[k[1]]>0)?'<span class="zero">перестало срабатывать</span>':(NOCMP&&(k[1]==='keyEvents'||k[1]==='engagement_rate'||k[1]==='engagedSessions'))?'<span class="zero ns" title="Настройка ключевых событий менялась: значения периодов считаются по-разному">несопоставимо</span>':(k[3]||k[1]==='avg_engagement')?delta(cur[k[1]],prev[k[1]],k[3],k[2]):dta(cur[k[1]],prev[k[1]],k[2])}],{cls:'sum',label:'Общая сводка'}));
@@ -499,8 +513,8 @@ function render(R){
      ['Ограничения',lim.length?lim.map(esc).join('; '):'не обнаружены'],
      ['Не входит в эту версию','выгрузка в Google Таблицу, автозапуск 2-го числа, проверка страниц сайта, время до покупки (нет источника с временными метками), рекламные кабинеты']]
     .map(r=>'<tr><th scope="row">'+r[0]+'</th><td>'+r[1]+'</td></tr>').join('')+'</tbody></table></div>');
-  {const O=['tasks','summary','channels','landing','devices','funnel','losses','items','winners','pages','events','passport'],pre=[],sec={};let k=null;P.forEach(x=>{const m=/^<h2 id="([a-z]+)"/.exec(x);if(m&&O.includes(m[1]))k=m[1];if(k)(sec[k]=sec[k]||[]).push(x);else pre.push(x)});P.length=0;pre.forEach(x=>P.push(x));O.forEach(o=>(sec[o]||[]).forEach(x=>P.push(x)))}
-  out.innerHTML=P.join('');out.classList.add('rep');{const t=out.querySelector('.toc');if(t)t.style.gridRow='1 / span '+Math.max(1,out.children.length-1)}$('#acts').hidden=false;window.REPORT=R;markCut();watchToc();drawTrend();
+  {const O=['tasks','summary','channels','landing','devices','funnel','losses','items','winners','pages','events','passport'],pre=[],sec={};let k=null;P.forEach(x=>{const m=/^<h2 id="([a-z]+)"/.exec(x);if(m&&O.includes(m[1]))k=m[1];if(k)(sec[k]=sec[k]||[]).push(x);else pre.push(x)});P.length=0;pre.forEach(x=>P.push(x));const FOLD=['losses','winners','pages','events','passport'];O.forEach(o=>{const a=sec[o]||[];if(!a.length)return;if(FOLD.includes(o))P.push('<details class="sec" data-sec="'+o+'"><summary>'+a[0]+'<span class="sx">показать</span></summary><div class="sb2">'+a.slice(1).join('')+'</div></details>');else a.forEach(x=>P.push(x))})}
+  out.innerHTML=P.join('');out.classList.add('rep');{const t=out.querySelector('.toc');if(t)t.style.gridRow='1 / span '+Math.max(1,out.children.length-1)}$('#acts').hidden=false;window.REPORT=R;markCut();watchToc();drawTrend('trend');drawTrend('otrend');
 }
 
 let tocTick=false;
@@ -509,6 +523,10 @@ function markToc(){tocTick=false;const toc=document.querySelector('.toc');if(!to
   as.forEach(a=>{const on=a.getAttribute('href')==='#'+cur.id;if(on&&a.getAttribute('aria-current')!=='true'){a.setAttribute('aria-current','true');if(toc.scrollWidth>toc.clientWidth)toc.scrollTo({left:a.offsetLeft-toc.clientWidth/2+a.offsetWidth/2,behavior:'smooth'})}else if(!on)a.removeAttribute('aria-current')})}
 function watchToc(){markToc()}
 addEventListener('scroll',()=>{if(!tocTick){tocTick=true;requestAnimationFrame(markToc)}},{passive:true});
+/* a link to something inside a folded block opens the block first */
+function openFor(id){const t=document.getElementById(id);if(!t)return;let d=t.closest('details');while(d){d.open=true;d=d.parentElement&&d.parentElement.closest('details')}if(t.tagName==='DETAILS')t.open=true;markCut();t.scrollIntoView({block:'start'})}
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const id=a.getAttribute('href').slice(1),t=document.getElementById(id);if(!t)return;if(t.closest('details')||t.tagName==='DETAILS'){e.preventDefault();history.replaceState(null,'',location.pathname+location.search+'#'+id);openFor(id)}});
+document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details.sec')){const x=e.target.querySelector('.sx');if(x)x.textContent=e.target.open?'свернуть':'показать';markCut()}},true);
 let busy=false,presets=[],pressed=-1;
 const lock=on=>{document.querySelectorAll('#panel button,#panel input').forEach(e=>e.disabled=on)};
 const markPreset=()=>{const f=$('#from').value,t=$('#to').value;if(pressed>=0&&!(presets[pressed][1]===f&&presets[pressed][2]===t))pressed=-1;let hit=pressed>=0;document.querySelectorAll('#presets button').forEach((b,i)=>{const on=pressed>=0?i===pressed:(!hit&&presets[i][1]===f&&presets[i][2]===t);if(on)hit=true;b.setAttribute('aria-pressed',on)})};

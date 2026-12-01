@@ -25,7 +25,7 @@ PROP = (os.environ.get("GA4_PROPERTY_ID") or "").strip()
 CID = (os.environ.get("GA4_CLIENT_ID") or "").strip()
 CSEC = (os.environ.get("GA4_CLIENT_SECRET") or "").strip()
 SCOPE = "https://www.googleapis.com/auth/analytics.readonly"
-SCHEMA = "1.3"                                   # the version of the JSON below; bump when a field changes its meaning
+SCHEMA = "1.4"                                   # the version of the JSON below; bump when a field changes its meaning
 SITE_SOURCE = 6                                  # KeyCRM source «САЙТ»: the only one whose orders carry the visit's UTM
 SKIP_STATUSES = {19, 20}                         # KeyCRM: canceled, «Задвоєні дані» — the same rule as src/customerspanel.py
 COMMERCE = ["view_item", "add_to_cart", "begin_checkout", "purchase"]
@@ -386,7 +386,7 @@ def b_organic_ga(R):
         if not pre: a["carts"] += r["addToCarts"]
     pages = sorted((a for a in agg.values() if a["sessions"] or a["prev_sessions"]), key=lambda a: -(a["sessions"] or 0))
     return dict(months=[dict(month=r["yearMonth"][:4] + "-" + r["yearMonth"][4:], sessions=r["sessions"], purchases=r["ecommercePurchases"], revenue=r["purchaseRevenue"]) for r in sorted(ms, key=lambda r: r["yearMonth"])],
-                pages=pages[:40], total_pages=len(pages), meta=meta)
+                pages=pages[:40], total_pages=len(pages), daily=b_daily(R, f), meta=meta)
 
 def b_landing(R):
     dims = ["sessionDefaultChannelGroup", "landingPagePlusQueryString", "deviceCategory"]
@@ -585,10 +585,10 @@ def observations(rep):
     out.sort(key=lambda o: (o["priority"], rank.get(o["key"], 2), 0 if o["who"].startswith("маркетолог") else 1))        # the marketer's tasks first within a priority
     return out[:40]
 
-def b_daily(R):
+def b_daily(R, filt=None):
     """Day by day, both periods — for the trend chart and the sparklines of the headline tiles. The comparison days are aligned by their
     position in the period (day 1 against day 1), not by the calendar."""
-    rows, _ = run(["date"], ["sessions", "ecommercePurchases", "purchaseRevenue", "addToCarts"], R)
+    rows, _ = run(["date"], ["sessions", "ecommercePurchases", "purchaseRevenue", "addToCarts"], R, filt)
     out = {}
     for name in ("cur", "prev"):
         a = dt.date.fromisoformat(R[0 if name == "cur" else 1]["startDate"]); b = dt.date.fromisoformat(R[0 if name == "cur" else 1]["endDate"])

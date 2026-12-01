@@ -630,6 +630,8 @@ def _pr(v):
     x = v * 100
     return ("%d" % round(x) if abs(x) >= 20 else ("%.1f" % x).replace(".", ",")) + "%"
 
+def _cap(s): return s[:1].upper() + s[1:]
+
 def insights(rep):
     """«Главное за период» — a short list, by the owner's request of 02.12.2026 («инсайты невероятно перегружены»): the headline of the cover
     and at most six findings, each a title that is the finding itself plus one short sentence of numbers. No enumerations beyond three
@@ -695,8 +697,8 @@ def insights(rep):
         gr, gp = g.get("purchaseRevenue") or 0, g.get("prev_revenue") or 0; gs, gps = g.get("sessions") or 0, g.get("prev_sessions") or 0
         tone = "flat" if (small or (g.get("prev_purchases") or 0) < 30) else "down" if gp and gr < gp * .98 else "up" if gp and gr > gp * 1.02 else "flat"
         add("list", tone, "Органический поиск: доход %s против %s" % (grn(gr), grn(gp)),
-            "Сеансов %s против %s, покупок %s против %s." % (_nn(gs), _nn(gps), _nn(g.get("ecommercePurchases") or 0), _nn(g.get("prev_purchases") or 0))
-            + (" По KeyCRM — %s %s против %s." % (_nn(n), _pl(n, "заказ", "заказа", "заказов"), _nn(OP["count"])) if n is not None and OP.get("count") is not None else ""), "organic",
+            "Сеансов %s против %s, покупок %s против %s" % (_nn(gs), _nn(gps), _nn(g.get("ecommercePurchases") or 0), _nn(g.get("prev_purchases") or 0))
+            + ("; по KeyCRM — %s %s против %s." % (_nn(n), _pl(n, "заказ", "заказа", "заказов"), _nn(OP["count"])) if n is not None and OP.get("count") is not None else "."), "organic",
             task="channel-loss" if gp and (g.get("prev_purchases") or 0) >= 20 and (gr - gp) / gp <= -.2 else "")
     # ── traffic ──
     if ch and ses and prev_ses and abs(ses - prev_ses) >= 50:
@@ -715,7 +717,7 @@ def insights(rep):
         one = lambda r, d: "%s %s" % (r["channel"], sn(d)) + " грн"
         if up or dn:
             add("list", "flat", "Доход по каналам: " + "; ".join(x for x in (("рост — " + up[0][0]["channel"]) if up else "", ("снижение — " + dn[0][0]["channel"]) if dn else "") if x),
-                " ".join(x for x in (("Прибавили: %s." % ", ".join(one(r, d) for r, d in up)) if up else "", ("Потеряли: %s." % ", ".join(one(r, d) for r, d in dn)) if dn else "") if x), "channels")
+                _cap("; ".join(x for x in (("прибавили %s" % ", ".join(one(r, d) for r, d in up)) if up else "", ("потеряли %s" % ", ".join(one(r, d) for r, d in dn)) if dn else "") if x)) + ".", "channels")
         top = max(ch, key=lambda r: r.get("purchaseRevenue") or 0)
         if top.get("purchaseRevenue") and prev_tot_rev:
             sh = top["purchaseRevenue"] / tot_rev; psh = (top.get("prev_revenue") or 0) / prev_tot_rev
@@ -729,13 +731,13 @@ def insights(rep):
         if abs(r1 - r0) < .02 * r0 and paov and abs(aov - paov) >= .02 * paov:
             add("list", "flat" if div else "up" if aov > paov else "down", "Средний доход на покупку по GA4: %s против %s" % (grn(aov), grn(paov)), "Покупок на 100 сеансов — %s, без изменений." % f2(r1), "summary")
         elif abs(r1 - r0) >= .02 * r0:
-            add("list", "flat" if (div or small) else "up" if r1 > r0 else "down", "Покупок на 100 сеансов по GA4: %s против %s" % (f2(r1), f2(r0)), "Средний доход на покупку %s против %s." % (grn(aov), grn(paov)), "summary")
+            add("list", "flat" if (div or small) else "up" if r1 > r0 else "down", "Покупок на 100 сеансов по GA4: %s против %s" % (f2(r1), f2(r0)), "Покупок %s против %s, средний доход на покупку %s против %s." % (_nn(buy), _nn(prev_buy), grn(aov), grn(paov)), "summary")
     # ── measurement ──
     gone = [e for e in ev if e["count"] == 0 and (e.get("prev_count") or 0) >= 20 and (e.get("prev_key") or e["event"] in CONTACT)]
     keych = bool(E.get("key_changed"))
     if keych or gone:
         add("list", "note", "Вовлечённость и ключевые события нельзя сравнивать с прошлым периодом" if keych else "Часть событий перестала регистрироваться",
-            " ".join(x for x in ("Набор ключевых событий в GA4 менялся." if keych else "", ("Перестали регистрироваться: %s." % ", ".join(e["event"] for e in gone[:3])) if gone else "") if x), "events", task="events-gone" if gone else "key-events")
+            _cap("; ".join(x for x in ("набор ключевых событий в GA4 менялся" if keych else "", ("перестали регистрироваться %s" % ", ".join(e["event"] for e in gone[:3])) if gone else "") if x)) + ".", "events", task="events-gone" if gone else "key-events")
     # ── the path to a purchase ──
     F = rep.get("funnel") or {}; f = [s for s in (F.get("steps") or []) if s.get("users") is not None]
     if len(f) == 4 and f[0]["users"] >= 100 and all(s.get("from_prev") is not None for s in f[1:]):

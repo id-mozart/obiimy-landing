@@ -731,7 +731,7 @@ def insights(rep):
         if abs(r1 - r0) < .02 * r0 and paov and abs(aov - paov) >= .02 * paov:
             add("list", "flat" if div else "up" if aov > paov else "down", "Средний доход на покупку по GA4: %s против %s" % (grn(aov), grn(paov)), "Покупок на 100 сеансов — %s, без изменений." % f2(r1), "summary")
         elif abs(r1 - r0) >= .02 * r0:
-            add("list", "flat" if (div or small) else "up" if r1 > r0 else "down", "Покупок на 100 сеансов по GA4: %s против %s" % (f2(r1), f2(r0)), "Покупок %s против %s, средний доход на покупку %s против %s." % (_nn(buy), _nn(prev_buy), grn(aov), grn(paov)), "summary")
+            add("list", "flat" if small else "up" if r1 > r0 else "down", "Покупок на 100 сеансов по GA4: %s против %s" % (f2(r1), f2(r0)), "Покупок %s против %s, средний доход на покупку %s против %s." % (_nn(buy), _nn(prev_buy), grn(aov), grn(paov)), "summary")
     # ── measurement ──
     gone = [e for e in ev if e["count"] == 0 and (e.get("prev_count") or 0) >= 20 and (e.get("prev_key") or e["event"] in CONTACT)]
     keych = bool(E.get("key_changed"))

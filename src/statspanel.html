@@ -182,7 +182,7 @@ table.om thead tr+tr th:first-child{text-align:right;position:static;min-width:0
 @media(max-width:700px){table.om th{font-size:12px;padding:6px 5px}table.om td{padding:7px 5px}table.om thead tr+tr th:first-child{min-width:0;max-width:none}}
 /* round 5, the art director */
 @media(max-width:900px){.sl.fl2 .r{grid-template-columns:26px minmax(0,1fr) auto}.sl.fl2 .r h3{grid-column:2}.sl.fl2 .r a{grid-column:3;grid-row:1;min-height:32px}.sl.fl2 .r p{grid-column:2/4}}
-@media(max-width:700px){.sl.fl2 .ic{margin-top:5px}}
+@media(max-width:900px){.sl.fl2 .ic{margin-top:5px}}
 /* print — last, so nothing above overrides it */
 @media print{body{font-size:11px}table,.fd p,.sl p,.cover .chk,.cover ul.cv li,.obs p,ul.pl li,.msg{font-size:10px}th{font-size:8px}th small,td small{font-size:8px}.fd h3,.card h3,.sl h3,.obs .oseg{font-size:12px}.cover h2,.cover h2.long{font-size:22px;max-width:none}.cover p{font-size:11px}.tile .v{font-size:20px}.mini .v{font-size:14px}
  .dvb .dr,.sb .n,.sb .b span,.fs .n,.fs .fl,.note,.cs,.lgd,.skey,.tile .l,.tile .d,.mini .l,.mini .d{font-size:10px}h2{font-size:15px}h2 .hn,h3.gh{font-size:8px}.cover .ctl,.fd .lk,.sl a{display:none}
@@ -190,6 +190,8 @@ table.om thead tr+tr th:first-child{text-align:right;position:static;min-width:0
  #out>h3,#out.rep>h3{font-size:12px}h3.gh{font-size:8px}.obs summary,.obs p.k,.obs p.k a,details p .k,.obs .k,.ct,.dvb span,.cover .per,.lim,.lim summary,.fold summary,details.fold>summary{font-size:10px}.cs{font-size:9px}table.kv th{font-size:8px}.toc .tl{font-size:8px}
  .card .cs{font-size:9px}#out .obs details>summary,.lead details>summary{font-size:10px;min-height:0}.mini .l small{font-size:8px}h1{font-size:15px}.sub{display:none}
  h2,h3,.sl .r,.minis,.mini{break-inside:avoid}h3{break-after:avoid}.obs{break-inside:avoid!important}.cover details.lim,.cover details.lim a,.cover .lim summary{font-size:10px}.seg{display:none}.card:has(.sb),.card:has(.dvb){break-inside:auto}
+ .sl .r h3{break-after:auto}h2+p.note,h2+p{break-after:avoid}.tw+p.pr,.tw+p.note{break-before:avoid}.tw:has(tbody tr:nth-child(-n+6):last-child){break-inside:avoid}
+ p:has(+.tw){break-after:avoid}p.note,p.pr{break-inside:avoid}.tw.kvw,.tw:has(>table.kv){break-inside:avoid}
  table.sum,.tw:has(>table.sum){max-width:none}}
 </style></head><body>
 <main>

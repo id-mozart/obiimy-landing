@@ -17,6 +17,7 @@ import portraitpage                                                      # src/p
 import partnerspage                                                      # src/partnerspage.py: the «Партнери» directory (GET /partners, GET /api/partners)
 import setsfeed                                                          # src/setsfeed.py: the «Набори» page and the hourly XML feed of the gift sets (GET /sets, GET /api/sets, GET /sets.xml)
 import brandpage                                                         # src/brandpage.py: the «Бренд» kit (GET /brand, GET /brand/obiimy-brand.zip)
+import statspanel                                                        # src/statspanel.py: the «Статистика» GA4 report (GET /stats, GET /api/stats, GET /stats/connect, GET /stats/oauth)
 import discountpanel                                                     # src/discountpanel.py: the «Знижки» page (GET /discounts, GET|POST /api/discounts)
 import marketingnav                                                      # src/marketingnav.py: the sticky «Маркетинг» header with the menu of the manager pages
 import customerspanel                                                    # src/customerspanel.py: the «Клієнти» page (GET /customers, GET /api/customers, POST /api/customers/refresh)
@@ -950,6 +951,25 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Set-Cookie", "obiimy_brand=%s; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax%s" % (self.brand_token(), "; Secure" if PUBLIC else ""))
         self.send_header("Content-Length", "0"); self.end_headers()
 
+    def stats_redirect(self):
+        """Where Google sends the manager back: this service's own /stats/oauth (both addresses are registered in the OAuth client)."""
+        return os.environ.get("GA4_REDIRECT") or ("%s://%s/stats/oauth" % ("https" if PUBLIC else "http", self.headers.get("Host") or "localhost"))
+
+    def stats_oauth(self, q):
+        """GET /stats/oauth?code=…&state=… — the end of «Подключить Google Analytics»: the code becomes a refresh token on the volume."""
+        import html
+        def page(text, status=200):
+            body = ('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Статистика</title>'
+                    '<body style="font:16px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;background:#f7f3ec;color:#141110;padding:48px 24px;max-width:560px;margin:0 auto">'
+                    '<p>%s</p><p><a href="/stats" style="color:#141110">Открыть «Статистику»</a></p></body>' % text).encode("utf-8")
+            self.send_bytes(body, "text/html; charset=utf-8", status)
+        if not statspanel.state_ok(q.get("state"), CORP_PASSWORD): return page("Ссылка устарела или выдана не этим сервисом. Начните подключение заново со страницы «Статистика».", 400)
+        if q.get("error") or not q.get("code"): return page("Google не дал доступа (%s)." % html.escape(q.get("error") or "нет кода"), 400)
+        try: statspanel.exchange(q["code"], self.stats_redirect())
+        except Exception as e:
+            sys.stderr.write("stats oauth: %s\n" % e); return page("Не удалось подключить Google Analytics: %s" % html.escape(str(e)[:300]), 502)
+        page("Google Analytics подключён.")
+
     def need_key(self, guest=False, sets=False):
         self.send_response(401); self.send_header("WWW-Authenticate", 'Basic realm="%s", charset="UTF-8"' % ("OBIIMY sets" if sets else "OBIIMY"))   # a realm of its own, so the browser does not offer the guest password here
         body = ("Потрібен вхід: логін і пароль сторінки «Набори»." if sets else "Потрібен вхід: логін obiimy, пароль — ключ." if not guest else "Потрібен вхід: логін будь-який, пароль — від OBIIMY.").encode("utf-8")
@@ -1075,6 +1095,18 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/contacts": return self.send_bytes(marketingnav.wrap(customerspanel.CONTACTS_PAGE, "contacts", guest=not self.keyed(q)).encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/api/contacts": return self.api(customerspanel.contacts)   # open for now (the client, 14.11): the advertisers read it without a login
         if u.path in ("/sync", "/discounts", "/customers", "/api/sync", "/api/discounts", "/api/discounts/log", "/api/discounts/drafts", "/api/customers") and not self.keyed(q): return self.need_key()
+        if u.path == "/stats/oauth": return self.stats_oauth(q)                 # Google comes back here without the key: the signed `state` stands in for it
+        if u.path in ("/stats", "/api/stats", "/api/stats/status", "/stats/connect") and not self.keyed(q): return self.need_key()
+        if u.path == "/stats": return self.send_bytes(marketingnav.wrap(statspanel.PAGE, "stats").encode("utf-8"), "text/html; charset=utf-8")
+        if u.path == "/api/stats/status": return self.api(statspanel.status)
+        if u.path == "/api/stats":
+            try: return self.send_json(statspanel.report(q))
+            except statspanel.StatsError as e: return self.send_json(dict(ok=False, error=str(e), connected=statspanel.connected()), e.status)
+            except Exception as e:
+                sys.stderr.write(f"stats: {type(e).__name__}: {e}\n"); return self.send_json(dict(ok=False, error=f"Внутренняя ошибка: {type(e).__name__}: {e}"), 500)
+        if u.path == "/stats/connect":
+            if not statspanel.configured(): return self.send_bytes("GA4_PROPERTY_ID / GA4_CLIENT_ID / GA4_CLIENT_SECRET не заданы.".encode("utf-8"), "text/plain; charset=utf-8", 409)
+            self.send_response(302); self.send_header("Location", statspanel.auth_url(self.stats_redirect(), statspanel.state(CORP_PASSWORD))); self.send_header("Cache-Control", "no-store"); self.end_headers(); return
         if u.path == "/customers": return self.send_bytes(marketingnav.wrap(customerspanel.PAGE, "customers").encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/api/customers": return self.api(customerspanel.customers)
         if u.path == "/api/discounts/log": return self.api(lambda: dict(ok=True, entries=discountpanel.log_entries()))

@@ -25,7 +25,7 @@ PROP = (os.environ.get("GA4_PROPERTY_ID") or "").strip()
 CID = (os.environ.get("GA4_CLIENT_ID") or "").strip()
 CSEC = (os.environ.get("GA4_CLIENT_SECRET") or "").strip()
 SCOPE = "https://www.googleapis.com/auth/analytics.readonly"
-SCHEMA = "1.4"                                   # the version of the JSON below; bump when a field changes its meaning
+SCHEMA = "1.5"                                   # the version of the JSON below; bump when a field changes its meaning
 SITE_SOURCE = 6                                  # KeyCRM source «САЙТ»: the only one whose orders carry the visit's UTM
 SKIP_STATUSES = {19, 20}                         # KeyCRM: canceled, «Задвоєні дані» — the same rule as src/customerspanel.py
 COMMERCE = ["view_item", "add_to_cart", "begin_checkout", "purchase"]
@@ -409,7 +409,7 @@ def _site_orders(start, end, tz):
     import keycrm
     utc = dt.timezone.utc
     a = dt.datetime.combine(start, dt.time.min, tz).astimezone(utc); b = dt.datetime.combine(end, dt.time.max, tz).astimezone(utc)
-    months = {}; allm = {}; seen = set(); page = 1; unknown = 0; site = 0; amount = 0.0; other = dict(count=0, amount=0.0, sources={})
+    months = {}; allm = {}; skipped = {}; seen = set(); page = 1; unknown = 0; site = 0; amount = 0.0; other = dict(count=0, amount=0.0, sources={})
     while True:
         for attempt in range(3):                                         # KeyCRM answers 5xx or 429 now and then: two more tries with a pause
             try:
@@ -420,12 +420,17 @@ def _site_orders(start, end, tz):
                 if attempt == 2 or not any(c in str(e) for c in ("HTTP 5", "HTTP 429")): raise
                 time.sleep(3 * (attempt + 1))
         for o in d.get("data", []):
-            if o["id"] in seen or o.get("source_id") != SITE_SOURCE or o.get("status_id") in SKIP_STATUSES: continue
+            if o["id"] in seen or o.get("source_id") != SITE_SOURCE: continue
             seen.add(o["id"])
             created = dt.datetime.fromisoformat(str(o.get("created_at")).replace("Z", "+00:00"))
             if created.tzinfo is None: created = created.replace(tzinfo=utc)
             created = created.astimezone(tz)
             if not (start <= created.date() <= end): continue
+            if o.get("status_id") in SKIP_STATUSES:
+                mk = o.get("marketing") or {}; sr = (mk.get("utm_source") or "").strip().lower()
+                if (mk.get("utm_medium") or "").strip().lower() == "organic" and (set(re.split(r"[^a-z0-9]+", sr)) & set(SEARCH) or any(x in sr for x in ("ukr.net", "meta.ua"))):
+                    cm = skipped.setdefault(created.strftime("%Y-%m"), dict(count=0, amount=0.0)); cm["count"] += 1; cm["amount"] += float(o.get("grand_total") or 0)
+                continue
             total = float(o.get("grand_total") or 0); site += 1; amount += total; m = o.get("marketing") or {}
             am = allm.setdefault(created.strftime("%Y-%m"), dict(count=0, amount=0.0)); am["count"] += 1; am["amount"] += total
             medium = (m.get("utm_medium") or "").strip().lower(); src = (m.get("utm_source") or "").strip().lower()
@@ -437,7 +442,7 @@ def _site_orders(start, end, tz):
             mm["count"] += 1; mm["amount"] += total
         if page >= int(d.get("last_page") or 1) or not d.get("data"): break
         page += 1; time.sleep(0.6)
-    return dict(site=site, amount=amount, months=months, all_months=allm, other=other, unknown=unknown)
+    return dict(site=site, amount=amount, months=months, all_months=allm, skipped=skipped, other=other, unknown=unknown)
 
 def b_organic(start, end, ps, pe, tzname):
     """ТЗ §3.8, §4.12: orders of organic search by the admin, not by GA4. The admin that keeps the order's source is KeyCRM: the site's orders
@@ -452,8 +457,9 @@ def b_organic(start, end, ps, pe, tzname):
     out = []; cur = start.replace(day=1)
     while cur <= end:
         k = cur.strftime("%Y-%m"); mm = c["months"].get(k) or dict(count=0, amount=0.0)
-        out.append(dict(month=k, count=mm["count"], amount=mm["amount"])); cur = (cur.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
-    return dict(rows=out, total=dict(count=sum(o["count"] for o in out), amount=sum(o["amount"] for o in out)), currency="UAH", source="KeyCRM, источник заказа «САЙТ»",
+        sk = c["skipped"].get(k) or dict(count=0, amount=0.0)
+        out.append(dict(month=k, count=mm["count"], amount=mm["amount"], canceled=sk["count"], canceled_amount=sk["amount"])); cur = (cur.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
+    return dict(rows=out, total=dict(count=sum(o["count"] for o in out), amount=sum(o["amount"] for o in out), canceled=sum(o["canceled"] for o in out), canceled_amount=sum(o["canceled_amount"] for o in out)), currency="UAH", source="KeyCRM, источник заказа «САЙТ»",
                 rule="у заказа сайта utm_medium = organic и в utm_source — поисковая система; статусы «скасовано» и «задвоєні дані» (названия из KeyCRM) исключены; сумма — итог заказа после скидок (grand_total)",
                 site_orders=c["site"], site_amount=c["amount"], site_months=c["all_months"], unknown_source=c["unknown"], other_organic=c["other"],
                 prev=dict(site_orders=p["site"], site_amount=p["amount"], count=sum(m["count"] for m in p["months"].values()), amount=sum(m["amount"] for m in p["months"].values())),

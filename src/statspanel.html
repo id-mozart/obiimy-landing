@@ -209,6 +209,9 @@ details.tsk .whom{display:none;margin-top:0}
 table.ev td:first-child,table.ev th:first-child{overflow-wrap:normal;word-break:normal}
 @media(max-width:700px){table.ev td:first-child,table.ev th:first-child{overflow-wrap:normal;hyphens:auto}}
 @media(max-width:700px){table.ev .st{white-space:normal;display:inline-block;max-width:96px;text-align:right}}
+/* 02.12.2026: findings as titles only; sortable tables */
+.sl.fl2 .r{grid-template-columns:26px minmax(0,1fr) auto!important;align-items:center}.sl.fl2 .r h3{grid-column:2}.sl.fl2 .r a{grid-column:3;grid-row:1}.sl.fl2 .ic{margin-top:0!important;align-self:center}
+th[data-sort]{cursor:pointer;user-select:none}th[data-sort]:hover{color:var(--ink)}th[data-sort]::after{content:"\00a0↕";color:#cfc7b8;font-size:11px}th[aria-sort=ascending]::after{content:"\00a0▲";color:var(--ink)}th[aria-sort=descending]::after{content:"\00a0▼";color:var(--ink)}th[aria-sort=ascending],th[aria-sort=descending]{color:var(--ink)}
 /* print — last, so nothing above overrides it */
 @media print{body{font-size:11px}table,.fd p,.sl p,.cover .chk,.cover ul.cv li,.obs p,ul.pl li,.msg{font-size:10px}th{font-size:8px}th small,td small{font-size:8px}.fd h3,.card h3,.sl h3,.obs .oseg{font-size:12px}.cover h2,.cover h2.long{font-size:22px;max-width:none}.cover p{font-size:11px}.tile .v{font-size:20px}.mini .v{font-size:14px}
  .dvb .dr,.sb .n,.sb .b span,.fs .n,.fs .fl,.note,.cs,.lgd,.skey,.tile .l,.tile .d,.mini .l,.mini .d{font-size:10px}h2{font-size:15px}h2 .hn,h3.gh{font-size:8px}.cover .ctl,.fd .lk,.sl a{display:none}
@@ -222,6 +225,7 @@ table.ev td:first-child,table.ev th:first-child{overflow-wrap:normal;word-break:
  details.sec>summary .sx,.np{display:none}details.tsk .oseg{font-size:12px}details.tsk .who{font-size:9px}
  details.sec h3{font-size:12px}.sl.fl2{break-inside:avoid}.obs.tsk{margin-bottom:6px}details.tsk .whom{display:none}main{padding-bottom:0}
  .card:has(.sb){break-inside:avoid}
+ th[data-sort]::after{content:none}
  table.sum,.tw:has(>table.sum){max-width:760px}}
 </style></head><body>
 <main>
@@ -275,16 +279,26 @@ function delta(v,p,isRate,fmt){
   return'<span class="'+cls+'">'+ar+sg+dec(Math.abs(d/p*100),1)+'%</span><small>'+abs+'</small>';
 }
 /* table: cols = [{h, f(row)→html, t?:left-aligned}]; opt: limit, total, cls, label */
-const TABLES={};
+const TABLES={},SORT={};
+/* the value a cell sorts by: its first number (thousands spaces dropped, a comma as the decimal mark, «−» as minus), durations in seconds; no number — last */
+const sortVal=h=>{const t=plain(h).replace(/&[a-z#0-9]+;/g,'').replace(/[\u00a0\s]/g,'');if(/мин\.|сек\./.test(t)){const m=/(\d+)мин/.exec(t),c=/(\d+)сек/.exec(t);return(m?+m[1]*60:0)+(c?+c[1]:0)}const m=/[+−-]?\d+(?:,\d+)?/.exec(t);return m?parseFloat(m[0].replace('−','-').replace(',','.')):null};
 function table(rows,cols,opt={}){
   const lim=opt.limit||rows.length,id='t'+Math.random().toString(36).slice(2,8);
   const tr=r=>'<tr'+(r.__tot?' class="tot"':'')+'>'+cols.map((c,i)=>'<td'+((c.t&&i)||c.cx?' class="'+(c.t&&i?'t ':'')+(c.cx?'xc':'')+'"':'')+'>'+c.f(r)+'</td>').join('')+'</tr>';
-  const body=n=>rows.slice(0,n).map(tr).join('')+(opt.total?tr(Object.assign({__tot:1},opt.total)):'');
-  let h='<div class="tw" tabindex="0" role="region" aria-label="'+esc(opt.label||'Таблица')+'"><table id="'+id+'"'+(opt.cls?' class="'+opt.cls+'"':'')+'><thead><tr>'+cols.map((c,i)=>'<th scope="col"'+((c.t&&i)||c.cx?' class="'+(c.t&&i?'t ':'')+(c.cx?'xc':'')+'"':'')+'>'+c.h+'</th>').join('')+'</tr></thead><tbody>'+body(lim)+'</tbody></table></div>';
+  const st={rows:rows,col:-1,dir:0};
+  const body=n=>st.rows.slice(0,n).map(tr).join('')+(opt.total?tr(Object.assign({__tot:1},opt.total)):'');
+  if(rows.length>1)SORT[id]={st,cols,orig:rows,body,shown:()=>(TABLES[id]&&TABLES[id].open)?rows.length:lim};
+  let h='<div class="tw" tabindex="0" role="region" aria-label="'+esc(opt.label||'Таблица')+'"><table id="'+id+'"'+(opt.cls?' class="'+opt.cls+'"':'')+'><thead><tr>'+cols.map((c,i)=>'<th scope="col"'+((c.t&&i)||c.cx?' class="'+(c.t&&i?'t ':'')+(c.cx?'xc':'')+'"':'')+(rows.length>1?' data-sort="'+i+'" tabindex="0" aria-sort="none" title="Сортировать по столбцу"':'')+'>'+c.h+'</th>').join('')+'</tr></thead><tbody>'+body(lim)+'</tbody></table></div>';
   if(opt.extra)h+='<p class="more"><button data-all="'+id+'" aria-pressed="false">Все показатели</button></p><p class="pr">В печатной версии показаны основные столбцы; остальные есть на странице и в JSON.</p>';
   if(rows.length>lim){TABLES[id]={body,lim,n:rows.length,open:false};h+='<p class="more"><button data-tbl="'+id+'" aria-expanded="false">Показать все '+rows.length+' строк</button></p><p class="pr" data-pr="'+id+'">Показаны первые '+lim+' из '+rows.length+' строк; все загруженные '+rows.length+' — на странице и в JSON.</p>'}
   return h;
 }
+function sortBy(th){const tb=th.closest('table'),S=SORT[tb.id];if(!S)return;const i=+th.dataset.sort,c=S.cols[i],st=S.st,text=i===0||!!c.t;st.dir=st.col===i?-st.dir:(text?1:-1);st.col=i;
+  const key=r=>text?plain(c.f(r)).replace(/&[a-z#0-9]+;/g,'').trim().toLowerCase():sortVal(c.f(r));
+  st.rows=S.orig.map(r=>[key(r),r]).sort((a,b)=>a[0]==null||a[0]===''?(b[0]==null||b[0]===''?0:1):b[0]==null||b[0]===''?-1:(text?a[0].localeCompare(b[0],'ru'):a[0]-b[0])*st.dir).map(x=>x[1]);
+  tb.querySelector('tbody').innerHTML=S.body(S.shown());tb.querySelectorAll('th[data-sort]').forEach(x=>x.setAttribute('aria-sort',x===th?(st.dir>0?'ascending':'descending'):'none'));markCut()}
+document.addEventListener('click',e=>{const th=e.target.closest('th[data-sort]');if(th)sortBy(th)});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('th[data-sort]')){e.preventDefault();sortBy(e.target)}});
 document.addEventListener('click',e=>{const al=e.target.closest('button[data-all]');if(al){const w=document.getElementById(al.dataset.all).closest('.tw'),on=!w.classList.contains('all');w.classList.toggle('all',on);al.setAttribute('aria-pressed',on);al.textContent=on?'Только основные':'Все показатели';markCut();return}const n=e.target.closest('.nm');if(n){n.classList.toggle('full');return}const b=e.target.closest('button[data-tbl]');if(!b)return;const t=TABLES[b.dataset.tbl];t.open=!t.open;const w=document.getElementById(b.dataset.tbl).closest('.tw'),y=scrollY;w.scrollTop=0;w.classList.toggle('open',t.open);const opened=t.open;const pr=document.querySelector('[data-pr="'+b.dataset.tbl+'"]');if(pr)pr.hidden=t.open;
   document.querySelector('#'+b.dataset.tbl+' tbody').innerHTML=t.body(t.open?t.n:t.lim);if(opened)w.scrollIntoView({block:'start'});else{scrollTo(0,y);b.scrollIntoView({block:'nearest'})}b.textContent=t.open?'Свернуть до '+t.lim+' строк':'Показать все '+t.n+' строк';b.setAttribute('aria-expanded',t.open);markCut()});
 const markCut=()=>document.querySelectorAll('.tw').forEach(w=>w.classList.toggle('cut',w.scrollWidth-w.clientWidth>8&&w.scrollLeft+w.clientWidth<w.scrollWidth-2));
@@ -388,7 +402,7 @@ function render(R){
   const SEC={summary:'Сводка',channels:'Каналы',devices:'Устройства',funnel:'Воронка',items:'Товары',events:'События',organic:'Органика'};
   const LI=IN.filter(i=>i.group==='list');
   const FIND=LI.length?'<h2 id="insights"><span class="hn">Коротко</span>Главное за период</h2><div class="sl fl2">'+LI.map(i=>{const k=KIND[i.tone]||KIND.flat;
-      return'<div class="r"><span class="ic k-'+esc(i.tone)+'" role="img" aria-label="'+k[1]+'">'+k[0]+'</span><h3>'+esc(i.title)+'</h3><p>'+esc(i.text)+'</p><a href="#'+esc(i.task?'t-'+i.task:i.anchor)+'">'+(i.task?'Что проверить':(SEC[i.anchor]||'Сводка'))+' →</a></div>'}).join('')+'</div>':'';
+      return'<div class="r"><span class="ic k-'+esc(i.tone)+'" role="img" aria-label="'+k[1]+'">'+k[0]+'</span><h3>'+esc(i.title)+'</h3><a href="#'+esc(i.task?'t-'+i.task:i.anchor)+'">'+(i.task?'Что проверить':(SEC[i.anchor]||'Сводка'))+' →</a></div>'}).join('')+'</div>':'';
   /* organic search — right under the cover (the owner, 02.12.2026: «выше разместить все что касается органического траффика») */
   {const g=R.channels&&R.channels.rows.find(r=>r.channel==='Organic Search'),O=R.organic,OG=R.organic_ga,OP=O&&O.prev||null,X=[];
     X.push('<h2 id="organic"><span class="hn">Без рекламы</span>Органический поиск</h2>'+blockErr(R,'organic','Заказы из органики (KeyCRM)')+blockErr(R,'organic_ga','Органика по GA4'));
@@ -405,13 +419,13 @@ function render(R){
     const km={};if(O)O.rows.forEach(r=>km[r.month]=r);const gm={};if(OG)OG.months.forEach(r=>gm[r.month]=r);
     const mons=[...new Set(Object.keys(gm).concat(Object.keys(km)))].sort();
     if(mons.length>1){const MS=['янв.','февр.','март','апр.','май','июнь','июль','авг.','сент.','окт.','нояб.','дек.'];
-      const row=(lab,short,gg,kk,tot)=>'<tr'+(tot?' class="tot"':'')+'><td><span class="ml">'+lab+'</span><span class="ms">'+short+'</span></td><td>'+(gg?int(gg.sessions):ND)+'</td><td>'+(gg?int(gg.purchases):ND)+'</td><td>'+(gg?int(gg.revenue):ND)+'</td><td class="gb">'+(kk?int(kk.count):ND)+'</td><td>'+(kk?int(kk.amount):ND)+'</td></tr>';
-      X.push('<h3>По месяцам</h3><div class="tw" tabindex="0" role="region" aria-label="Органический поиск по месяцам: GA4 и KeyCRM"><table class="om"><thead><tr><th rowspan="2" scope="col">Месяц</th><th colspan="3" scope="colgroup" class="gh2">GA4 · канал Organic Search</th><th colspan="2" scope="colgroup" class="gh2 gb">KeyCRM · заказы сайта</th></tr>'
-        +'<tr><th scope="col">Сеансы</th><th scope="col">Покупки</th><th scope="col">Доход, грн</th><th scope="col" class="gb">Заказы</th><th scope="col">Сумма, грн</th></tr></thead><tbody>'
-        +mons.map(m=>row(mon(m),MS[+m.slice(5)-1],gm[m],km[m])).join('')+row('Итого за период','Итого',g?{sessions:g.sessions,purchases:g.ecommercePurchases,revenue:g.purchaseRevenue}:null,O?{count:O.total.count,amount:O.total.amount}:null,1)+'</tbody></table></div><p class="note">Сеансы за месяц и за период GA4 считает отдельно, поэтому итог может отличаться от суммы месяцев на несколько сеансов.</p>')}
+      const row=(lab,short,gg,kk,tot)=>'<tr'+(tot?' class="tot"':'')+'><td><span class="ml">'+lab+'</span><span class="ms">'+short+'</span></td><td>'+(gg?int(gg.sessions):ND)+'</td><td>'+(gg?int(gg.purchases):ND)+'</td><td>'+(gg?int(gg.revenue):ND)+'</td><td class="gb">'+(kk?int(kk.count):ND)+'</td><td>'+(kk?int(kk.amount):ND)+'</td><td>'+(kk?(kk.canceled?plain(int(kk.canceled))+' <span class="zero">· '+plain(int(kk.canceled_amount))+'</span>':'<span class="zero">0</span>'):ND)+'</td></tr>';
+      X.push('<h3>По месяцам</h3><div class="tw" tabindex="0" role="region" aria-label="Органический поиск по месяцам: GA4 и KeyCRM"><table class="om"><thead><tr><th rowspan="2" scope="col">Месяц</th><th colspan="3" scope="colgroup" class="gh2">GA4 · канал Organic Search</th><th colspan="3" scope="colgroup" class="gh2 gb">KeyCRM · заказы сайта</th></tr>'
+        +'<tr><th scope="col">Сеансы</th><th scope="col">Покупки</th><th scope="col">Доход, грн</th><th scope="col" class="gb">Заказы</th><th scope="col">Сумма, грн</th><th scope="col">Отменённые<small>шт. · грн, сверх заказов</small></th></tr></thead><tbody>'
+        +mons.map(m=>row(mon(m),MS[+m.slice(5)-1],gm[m],km[m])).join('')+row('Итого за период','Итого',g?{sessions:g.sessions,purchases:g.ecommercePurchases,revenue:g.purchaseRevenue}:null,O?{count:O.total.count,amount:O.total.amount,canceled:O.total.canceled,canceled_amount:O.total.canceled_amount}:null,1)+'</tbody></table></div><p class="note">Отменённые заказы в «Заказы» и «Сумму» не входят — они в отдельном столбце; GA4 и админка сайта считают их вместе с остальными.</p>')}
     if(OG&&OG.pages.length)X.push('<h3>На какие страницы приходят из поиска</h3>'+table(OG.pages,[{h:'Страница входа',f:r=>esc(r.landing)},{h:'Сеансы',f:r=>int(r.sessions)},{h:'Сеансы к сравнению',f:r=>(r.prev_sessions||0)<30?dab(r.sessions,r.prev_sessions).replace(' <span class="zero nw">(','<small>').replace(')</span>','</small>'):dta(r.sessions,r.prev_sessions)},{h:'Покупки (GA4)',f:r=>int(r.purchases)},{h:'Доход',f:r=>money(r.revenue,c)},{h:'Доход к сравнению',f:r=>(r.prev_purchases||0)<30?dab(r.revenue,r.prev_revenue,v=>money(v,c)).replace(' <span class="zero nw">(','<small>').replace(')</span>','</small>'):dta(r.revenue,r.prev_revenue,v=>money(v,c))},{h:'Покупок на 100 сеансов',f:r=>p100(r.purchases,r.sessions)}],{limit:8,label:'Страницы входа из органического поиска'})+'<p class="note">Где в периоде сравнения меньше 30 сеансов или покупок, изменение дано числом, без процента: на такой базе проценты неустойчивы.</p>');
     if(O){const oo=O.other_organic||{count:0,amount:0,sources:{}};
-      X.push('<details class="fold"><summary>Как считаются заказы KeyCRM и что такое «(not set)»</summary><p class="note">Строка «(not set)» в страницах входа — сеансы, для которых GA4 не определил первую страницу. Источник — '+esc(O.source)+', не GA4. Правило: '+esc(O.rule)+'. Это сумма заказов, а не оплаченный доход. Всего заказов сайта в периоде (без отменённых и дублей): <b>'+int(O.site_orders)+'</b>; без сохранённого источника: <b>'+int(O.unknown_source)+'</b> — в органику не записаны; с пометкой organic, но не из поисковой системы: <b>'+int(oo.count)+'</b>. GA4 и KeyCRM считают по-разному и не складываются. Выгружено '+esc(O.updated)+'.</p></details>')}
+      X.push('<details class="fold"><summary>Как считаются заказы KeyCRM и что такое «(not set)»</summary><p class="note">Строка «(not set)» в страницах входа — сеансы, для которых GA4 не определил первую страницу. Поисковики, которые в заказе записаны как переход с сайта (referral), GA4 относит к органике, а здесь они не учтены. Сеансы за месяц и за период GA4 считает отдельно, поэтому итог может отличаться от суммы месяцев на несколько сеансов. Источник — '+esc(O.source)+', не GA4. Правило: '+esc(O.rule)+'. Это сумма заказов, а не оплаченный доход. Всего заказов сайта в периоде (без отменённых и дублей): <b>'+int(O.site_orders)+'</b>; без сохранённого источника: <b>'+int(O.unknown_source)+'</b> — в органику не записаны; с пометкой organic, но не из поисковой системы: <b>'+int(oo.count)+'</b>. GA4 и KeyCRM считают по-разному и не складываются. Выгружено '+esc(O.updated)+'.</p></details>')}
     P.push(X.join(''))}
   P.push(FIND);
   if(hasD)P.push('<div class="card"><div class="ch"><h3>Динамика</h3><span class="sp"></span><div class="seg" role="group" aria-label="Показатель графика">'+Object.keys(TM).map(k=>'<button data-trend="'+k+'" aria-pressed="'+(k===TK.trend)+'">'+({revenue:'Доход',purchases:'Покупки',sessions:'Сеансы',rate:'На 100 сеансов'})[k]+'</button>').join('')+'</div></div>'

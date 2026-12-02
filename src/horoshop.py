@@ -207,20 +207,31 @@ def _images(p):
         if u and u not in seen: seen.add(u); out.append(u)
     return out
 
+def _print(a):
+    return "Double-sided" if a.startswith("NTD") else "Single-sided"
+
 def _groups(articles, hs):
-    """Horoshop-only articles → Shopify products. One product per article, except clothing sizes and colours of the same parent, which
-    become variants of one product (the store's existing convention: scarves and twillies are separate products per size)."""
+    """Horoshop-only articles → Shopify products, the way the site shows them: the modifications of one parent are variants of one product
+    (02.12.2026). Sizes → option «Size» (the store's inch names), colours → «Color»; sets that come in three sizes and two kinds of print get
+    a second option «Print». Returns (options, articles in the order of the variants); options is None for a product without choices."""
+    sys.path.insert(0, str(ROOT / "src")); sys.path.insert(0, str(ROOT / "shopify")); import shopify_merge as M
     by_parent = {}
     for a in articles: by_parent.setdefault(hs[a].get("parent_article") or a, []).append(a)
+    clothes = ["XS", "S", "38 / S / 46", "M", "40 / M / 48", "L", "42 / L / 50", "XL", "44 / XL / 52"]
     products = []
     for parent, arts in by_parent.items():
-        vals = {a: L(hs[a].get("Rozmir"), "en").strip() for a in arts}
-        if len(arts) > 1 and all(v in SIZE_OPTION for v in vals.values()):
-            products.append(("Size", sorted(arts, key=lambda a: ["XS", "S", "38 / S / 46", "M", "40 / M / 48", "L", "42 / L / 50", "XL", "44 / XL / 52"].index(vals[a]) if vals[a] in ["XS", "S", "38 / S / 46", "M", "40 / M / 48", "L", "42 / L / 50", "XL", "44 / XL / 52"] else 99)))
-        elif len(arts) > 1 and all(v in COLOR_OPTION for v in vals.values()):
-            products.append(("Color", sorted(arts)))
+        vals = {a: M.size_name(hs[a]) for a in arts}
+        if len(arts) == 1 or not all(vals.values()):
+            for a in sorted(arts): products.append((None, [a], {}))
+            continue
+        rank = lambda a: (clothes + M.ORDER).index(vals[a]) if vals[a] in clothes + M.ORDER else 99
+        if len(set(vals.values())) == len(arts):
+            name = "Color" if all(v in COLOR_OPTION for v in vals.values()) else "Size"
+            arts = sorted(arts, key=lambda a: (rank(a), a)); products.append(([name], arts, {a: [vals[a]] for a in arts}))
+        elif len({(vals[a], _print(a)) for a in arts}) == len(arts):
+            arts = sorted(arts, key=lambda a: (_print(a) != "Single-sided", rank(a))); products.append((["Size", "Print"], arts, {a: [vals[a], _print(a)] for a in arts}))
         else:
-            for a in sorted(arts): products.append((None, [a]))
+            for a in sorted(arts): products.append((None, [a], {}))
     return products
 
 def cmd_prices(apply=False):
@@ -263,19 +274,21 @@ def cmd_new(apply=False):
     arts = [r["sku"] for r in rep["only_horoshop"] if not skip(r["sku"])]
     skipped0 = [r["sku"] for r in rep["only_horoshop"] if skip(r["sku"])]
     plan = []
-    for opt, group in _groups(arts, hs):
+    sys.path.insert(0, str(ROOT / "src")); sys.path.insert(0, str(ROOT / "shopify")); import shopify_merge as M
+    for opt, group, ov in _groups(arts, hs):
         first = hs[group[0]]
         cat = L(first.get("parent"), "ua")
         variants = []
         for a in group:
             p = hs[a]; price = usd(effective_uah(p), rate); full = usd(full_uah(p), rate)
             v = {"sku": a, "price": f"{price:.2f}", "inventoryPolicy": "DENY", "inventoryItem": {"tracked": presence(p) != "In stock"},   # in stock → not tracked (purchasable); out of stock → tracked with 0 → «Sold out»
-                 "optionValues": [{"optionName": opt or "Title", "name": (L(p.get("Rozmir"), "en").strip() if opt else "Default Title")}]}
+                 "optionValues": [{"optionName": o, "name": x} for o, x in zip(opt, ov[a])] if opt else [{"optionName": "Title", "name": "Default Title"}]}
             if full > price: v["compareAtPrice"] = f"{full:.2f}"
             variants.append(v)
         title = _title_en(first)
-        if opt == "Size": title = re.sub(r"\s+(XS|S|M|L|XL|\d\d / [SMLX]+ / \d\d)$", "", title)
-        if opt == "Color": title = re.sub(r"\s*\b(golden|gold|silver|pink|purple)\b\s*", " ", title, flags=re.I).replace("  ", " ").strip()
+        if opt and opt[0] == "Size": title = M.strip_size(re.sub(r"\s+(XS|S|M|L|XL|\d\d / [SMLX]+ / \d\d)$", "", title))
+        if opt and len(opt) == 2: title = re.sub(r"\s+", " ", re.sub(r"(?i),?\s*\b[12]S\b|,?\s*\(?double-sided(\s+print(ing)?)?\)?", "", title)).strip(" ,")
+        if opt and opt[0] == "Color": title = re.sub(r"\s*\b(golden|gold|silver|pink|purple)\b\s*", " ", title, flags=re.I).replace("  ", " ").strip()
         imgs = []
         for a in group:
             for u in _images(hs[a]):
@@ -284,7 +297,7 @@ def cmd_new(apply=False):
                      "input": {"title": title, "descriptionHtml": _desc_html(first), "vendor": "Obiimy", "productType": TYPE.get(cat, "Scarf"), "status": "ACTIVE" if all(int(hs[a].get("display_in_showcase") or 0) for a in group) else "DRAFT",
                                "tags": ["horoshop-sync", cat.split("/")[-1].strip()] + (["out-of-stock"] if any(presence(hs[a]) != "In stock" for a in group) else [])
                                        + (["needs-translation"] if not _en(first.get("description")) or re.search(r"[\u0400-\u04FF]", _en(first.get("description"))) else []),
-                               "productOptions": [{"name": opt or "Title", "position": 1, "values": [{"name": v["optionValues"][0]["name"]} for v in variants]}],
+                               "productOptions": [{"name": o, "position": i + 1, "values": [{"name": x} for x in dict.fromkeys(v["optionValues"][i]["name"] for v in variants)]} for i, o in enumerate(opt or ["Title"])],
                                "variants": variants, "files": [{"originalSource": u, "contentType": "IMAGE", "alt": title} for u in imgs[:12]]}})
     (OUT / "new-plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1))
     print(f"{'Створюю' if apply else 'План'}: {len(plan)} товарів із {sum(len(x['articles']) for x in plan)} артикулів ({sum(1 for x in plan if x['input']['status'] == 'ACTIVE')} активних, {sum(1 for x in plan if x['input']['status'] != 'ACTIVE')} чернеток — приховані на сайті); пропущено: {skipped0}")
@@ -356,7 +369,7 @@ def cmd_publish(apply=False):
     shop = _shop()
     pubs = [n["id"] for n in shop.gql("{ publications(first: 20) { nodes { id name } } }")["publications"]["nodes"]]
     loc = shop.gql("{ locations(first: 5) { nodes { id name isActive } } }")["locations"]["nodes"][0]["id"]
-    created = [json.loads(l) for l in (OUT / "applied-new.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+    created = [json.loads(l) for l in (OUT / "applied-new.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()] if (OUT / "applied-new.jsonl").exists() else []
     pids = [c["product"] for c in created if c.get("product") and not c.get("errors")]
     unpub = []
     for i in range(0, len(pids), 50):   # only the ones not yet in the Online Store
@@ -366,7 +379,8 @@ def cmd_publish(apply=False):
     prods = json.loads((OUT / "products.json").read_text()); hs = {p["article"]: p for p in prods}
     sp = shopify_products()
     oos = [(v["sku"], v["inventoryItem"]["id"], v["inventoryItem"]["tracked"], v["inventoryQuantity"]) for pr in sp for v in pr["variants"]["nodes"]
-           if v.get("sku") and (hs.get(v["sku"]) or {}).get("article") and presence(hs[v["sku"]]) != "In stock"]
+           if pr["status"] == "ACTIVE" and v.get("sku") and (hs.get(v["sku"]) or {}).get("article")
+           and (presence(hs[v["sku"]]) != "In stock" or (len(pr["variants"]["nodes"]) > 1 and not int(hs[v["sku"]].get("display_in_showcase") or 0)))]   # a size hidden on the site inside a visible product → sold out: Shopify cannot hide one variant
     print(f"{'Застосовую' if apply else 'План'}: опублікувати {len(pids)} нових товарів у {len(pubs)} каналах; обнулити залишок у {len(oos)} варіантах без наявності: {[o[0] for o in oos]}")
     if not apply: return
     ok = 0

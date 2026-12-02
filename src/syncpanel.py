@@ -19,6 +19,7 @@ STEPS = [  # (label, command) — each one prints its own plan and result; the c
     ("Ціни, compare-at, SKU", [sys.executable, "src/horoshop.py", "prices", "--apply"]),
     ("Статуси (приховані на сайті → чернетки)", [sys.executable, "src/horoshop.py", "status", "--apply"]),
     ("Нові товари", [sys.executable, "src/horoshop.py", "new", "--apply"]),
+    ("Розміри й друк — варіанти одного товару", [sys.executable, "src/shopify_merge.py", "apply", "--all"]),
     ("Публікація в каналах, залишки", [sys.executable, "src/horoshop.py", "publish", "--apply"]),
     ("Теги за категоріями сайту", [sys.executable, "src/horoshop_home.py", "tags", "--apply"]),
     ("Колекції, яких бракує", [sys.executable, "src/horoshop_home.py", "collections", "--apply"]),

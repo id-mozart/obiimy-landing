@@ -25,7 +25,7 @@ PROP = (os.environ.get("GA4_PROPERTY_ID") or "").strip()
 CID = (os.environ.get("GA4_CLIENT_ID") or "").strip()
 CSEC = (os.environ.get("GA4_CLIENT_SECRET") or "").strip()
 SCOPE = "https://www.googleapis.com/auth/analytics.readonly"
-SCHEMA = "1.7"                                   # the version of the JSON below; bump when a field changes its meaning
+SCHEMA = "1.8"                                   # the version of the JSON below; bump when a field changes its meaning
 SITE_SOURCE = 6                                  # KeyCRM source «САЙТ»: the only one whose orders carry the visit's UTM
 SKIP_STATUSES = {19, 20}                         # KeyCRM: canceled, «Задвоєні дані» — the same rule as src/customerspanel.py
 COMMERCE = ["view_item", "add_to_cart", "begin_checkout", "purchase"]
@@ -195,11 +195,15 @@ def b_summary(R):
     return dict(cur=_derive(t), meta=ma)
 
 def b_months(R):
-    rows, _ = run(["yearMonth"], SUM_A, [R[0]]); ev, _ = run(["yearMonth", "eventName"], ["eventCount"], [R[0]], _in("eventName", COMMERCE))
+    # every figure of the summary table by month: the page shows a column per month next to the whole period
+    rows, _ = run(["yearMonth"], SUM_A, [R[0]]); pb, _ = run(["yearMonth"], SUM_B, [R[0]])
+    ev, _ = run(["yearMonth", "eventName"], ["eventCount"], [R[0]], _in("eventName", COMMERCE + CONTACT))
     out = []
     for r in sorted(rows, key=lambda r: r["yearMonth"]):
         t = {k: v for k, v in r.items() if k not in ("range", "yearMonth")}
-        for e in COMMERCE: t["ev_" + e] = sum(x["eventCount"] for x in ev if x["yearMonth"] == r["yearMonth"] and x["eventName"] == e)
+        for x in pb:
+            if x["yearMonth"] == r["yearMonth"]: t.update({k: v for k, v in x.items() if k not in ("range", "yearMonth")})
+        for e in COMMERCE + CONTACT: t["ev_" + e] = sum(x["eventCount"] for x in ev if x["yearMonth"] == r["yearMonth"] and x["eventName"] == e)
         out.append(dict(_derive(t), month=r["yearMonth"][:4] + "-" + r["yearMonth"][4:]))
     return out
 

@@ -107,7 +107,7 @@ h2 .hn,.fd .kind,.toc .tl,td small,.tag{font-size:12px}th,.kpi .l,.mini .l,.mini
 .sl{background:#fff;border:1px solid var(--line);border-radius:var(--r);margin:var(--g) 0;padding:4px 20px}.sl .r{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr) auto;gap:6px 20px;padding:12px 0;border-top:1px solid var(--line);align-items:baseline}.sl .r:first-child{border-top:0}
 .sl h3{margin:0;font-size:16px;font-weight:500;line-height:1.3}.sl p{margin:0;font-size:14px;color:#3d3833}.sl a{font-size:13px;color:var(--muted);text-decoration:none;white-space:nowrap;min-height:40px;display:inline-flex;align-items:center}.sl a:hover{color:var(--ink);text-decoration:underline}
 h3.gh{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500;margin:26px 0 0}
-.tw:has(>table.sum){max-width:760px}table.sum td:last-child small{display:inline;margin-left:8px}
+.tw:has(>table.sum){max-width:760px}table.sum td:last-child small{display:inline;margin-left:8px}table.sum4 td:not(:first-child),table.sum4 th:not(:first-child){text-align:right;white-space:nowrap}table.sum4 th small{display:block}table.sum4 td:last-child,table.sum4 th:last-child{border-left:1px solid var(--line)}
 .sb .b i,.hb .b i,.fs .bar,.fs .bar i{height:10px;border-radius:2px}.sb .b i{width:calc(var(--w)*78%)}.hb .b i{width:calc(var(--w)*60%)}.fs .bar i.a{background:var(--s2)}.fs .bar{box-shadow:none;background:#ece6dc}
 .hb{grid-template-columns:minmax(0,440px) minmax(0,1fr)}.card{overflow:hidden}
 .tile svg{margin-top:auto}.tile .d{margin-bottom:10px}
@@ -418,13 +418,12 @@ function render(R){
     +'<p><span class="k">Возможное объяснение'+(o.status==='гипотеза'?' · гипотеза':'')+'</span>'+esc(o.hypothesis)+'</p><p><span class="k">Что проверить</span>'+esc(o.check)+'</p><p class="k">Данные: <a href="#'+(ANCH[o.table]||'summary')+'">таблица «'+esc(o.table)+'»</a></p></details>'));
   /* summary */
   P.push('<h2 id="summary"><span class="hn">Цифры</span>Общая сводка</h2><p class="note">Обращения показаны по каждому событию отдельно и не складываются в «лиды»: клик по телефону — не звонок, переход в Telegram — не отправленное сообщение.</p>');
-  P.push(table(K,[{h:'Показатель',f:k=>k[0]},{h:'Период<small>'+dm(R.period.start)+' – '+dm(R.period.end)+'</small>',f:k=>k[2](cur[k[1]])}],{cls:'sum',label:'Общая сводка'}));
-  P.push('<p class="note">Отношение событий add_to_cart к событиям view_item: <b>'+pct(cur.ev_view_item?cur.ev_add_to_cart/cur.ev_view_item:null)+'</b>. Это отношение событий, не пользовательская конверсия. «н/р» в таблицах — не рассчитывается: знаменатель равен нулю.</p>');
   const part=m=>{const a=m.month+'-01',y=+m.month.slice(0,4),mm=+m.month.slice(5),b=iso(new Date(y,mm,0));const s=R.period.start>a?R.period.start:a,e=R.period.end<b?R.period.end:b;return(s!==a||e!==b)?'<small>неполный: '+ru(s)+' – '+ru(e)+'</small>':''};
-  const SM=R.organic&&R.organic.site_months||null;
-  if(R.months&&R.months.length>1){
-    P.push('<h3>По месяцам</h3><p class="note">Пользователи и сеансы по месяцам не складываются: итог за период получен отдельным запросом. Вовлечённость зависит от набора ключевых событий: её скачок между месяцами может быть сменой настройки, а не поведения.</p>'+table(R.months,[{h:'Месяц',f:m=>mon(m.month)+part(m)},{h:'Доход',f:m=>money(m.purchaseRevenue,c)},{h:'Покупки',f:m=>int(m.ecommercePurchases)}].concat([{h:'Покупок на 100 сеансов',f:m=>m.sessions?dec(m.ecommercePurchases/m.sessions*100):NA},{h:'Сеансы',f:m=>int(m.sessions)},{h:'Добавления в корзину',f:m=>int(m.ev_add_to_cart)},{h:'Начала оформления',f:m=>int(m.ev_begin_checkout)},{h:'Просмотры товара',cx:1,f:m=>int(m.ev_view_item)},{h:'Активные пользователи',cx:1,f:m=>int(m.activeUsers)},{h:'Вовлечённость',cx:1,f:m=>pct(m.engagement_rate)},{h:'Ключевые события',cx:1,f:m=>int(m.keyEvents)},{h:'Среднее взаимодействие',cx:1,f:m=>sec(m.avg_engagement)}]),{label:'По месяцам',extra:1}));
-  }else P.push(blockErr(R,'months','По месяцам'));
+  const MS=R.months&&R.months.length>1?R.months:[];
+  P.push(table(K,[{h:'Показатель',f:k=>k[0]}].concat(MS.map(m=>({h:mon(m.month)+part(m),f:k=>m[k[1]]==null?NA:k[2](m[k[1]])}))).concat([{h:'Весь период<small>'+dm(R.period.start)+' – '+dm(R.period.end)+'</small>',f:k=>'<b>'+k[2](cur[k[1]])+'</b>'}]),{cls:'sum4',label:'Общая сводка'}));
+  if(MS.length)P.push('<p class="note">Пользователи и покупатели по месяцам не складываются в итог: один человек может прийти в разные месяцы. Вовлечённость зависит от набора ключевых событий: её скачок между месяцами может быть сменой настройки, а не поведения.</p>');
+  else if((R.errors||{}).months)P.push(blockErr(R,'months','По месяцам'));
+  P.push('<p class="note">Отношение событий add_to_cart к событиям view_item: <b>'+pct(cur.ev_view_item?cur.ev_add_to_cart/cur.ev_view_item:null)+'</b>. Это отношение событий, не пользовательская конверсия. «н/р» в таблицах — не рассчитывается: знаменатель равен нулю.</p>');
   /* channels */
   P.push('<h2 id="channels"><span class="hn">Откуда приходят</span>Каналы привлечения</h2>'+blockErr(R,'channels','Каналы'));
   if(R.channels){

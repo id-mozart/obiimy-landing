@@ -538,7 +538,7 @@ def observations(rep):
             "Воронка", {"add_to_cart": "Самые большие потери — между просмотром товара и корзиной: цена, наличие, варианты, описание, фото или условия доставки могут мешать выбору.",
                         "begin_checkout": "Самые большие потери — между корзиной и началом оформления: итоговая стоимость, стоимость доставки или неочевидный следующий шаг.",
                         "purchase": "Самые большие потери — между началом оформления и покупкой: поля формы, способы оплаты и доставки, ошибки; возможна и потеря события purchase при уходе на платёжный домен."}[worst["event"]],
-            "Сегменты по устройству и каналу для этого шага; для последнего шага — сверку числа purchase с заказами в KeyCRM.", "гипотеза", "маркетолог")
+            "Сегменты по устройству и каналу для этого шага.", "гипотеза", "маркетолог")
     it = (rep.get("items") or {}).get("rows") or []
     lost = sorted((o for o in it if o["viewed"] >= 100 and o["added"] >= 3 and not o["purchased"]), key=lambda o: -o["added"])
     if lost:
@@ -589,7 +589,7 @@ def _cap(s): return s[:1].upper() + s[1:]
 def insights(rep):
     """«Главное за период» — a short list: the headline of the cover and at most six findings, each a title that is the finding itself plus
     one short sentence of numbers. By the owner's request of 03.12.2026 nothing here compares the period with another one: the figures of
-    the period only. group «head» is the cover (with `check` — the same period by the site's orders in KeyCRM); the rest are «list».
+    the period only. group «head» is the cover; the rest are «list». No remarks on how GA4 differs from KeyCRM here: those live only in the organic months table.
     Organic search goes first in the list: the owner asked for everything about organic traffic to stand higher."""
     out = []
     def add(group, tone, title, text, anchor, task="", **kw): out.append(dict(group=group, tone=tone, title=title, text=text, anchor=anchor, task=task, **kw))
@@ -599,18 +599,13 @@ def insights(rep):
     rev, ses, buy = c.get("purchaseRevenue") or 0, c.get("sessions") or 0, c.get("ecommercePurchases") or 0
     O = rep.get("organic") or {}; ch = (rep.get("channels") or {}).get("rows") or []
     # ── the cover ──
-    check = ""; caveat = []
-    if O.get("site_orders") is not None:
-        n1 = O["site_orders"]; check = "KeyCRM: %s %s сайта на %s." % (_nn(n1), _pl(n1, "заказ", "заказа", "заказов"), grn(O.get("site_amount") or 0))
-    if (rep.get("errors") or {}).get("organic"): caveat.append("Заказы KeyCRM сейчас недоступны: цифры только по GA4.")
-    add("head", "flat", "Доход по GA4 — %s" % grn(rev), "%s %s, %s %s" % (_nn(buy), _pl(buy, "покупка", "покупки", "покупок"), _nn(ses), _pl(ses, "сеанс", "сеанса", "сеансов"))
-        + ("; покупок на 100 сеансов — %s." % f2(buy / ses * 100) if ses else "."), "summary", check=check, caveat=caveat)
+    add("head", "flat", "Доход за период — %s" % grn(rev), "%s %s, %s %s" % (_nn(buy), _pl(buy, "покупка", "покупки", "покупок"), _nn(ses), _pl(ses, "сеанс", "сеанса", "сеансов"))
+        + ("; покупок на 100 сеансов — %s." % f2(buy / ses * 100) if ses else "."), "summary", check="", caveat=[])
     # ── organic search: first in the list ──
     g = next((r for r in ch if r["channel"] == "Organic Search"), None)
-    n = (O.get("total") or {}).get("count")
     if g and g.get("sessions"):
         add("list", "flat", "Органический поиск: доход %s" % grn(g.get("purchaseRevenue") or 0),
-            "Сеансов %s, покупок %s" % (_nn(g.get("sessions") or 0), _nn(g.get("ecommercePurchases") or 0)) + ("; по KeyCRM — %s %s." % (_nn(n), _pl(n, "заказ", "заказа", "заказов")) if n is not None else "."), "organic")
+            "Сеансов %s, покупок %s" % (_nn(g.get("sessions") or 0), _nn(g.get("ecommercePurchases") or 0)) + ".", "organic")
     # ── channels ──
     tot_rev = sum(r.get("purchaseRevenue") or 0 for r in ch); tot_ses = sum(r.get("sessions") or 0 for r in ch)
     if ch and tot_rev:

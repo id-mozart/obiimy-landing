@@ -72,7 +72,7 @@ h2{font-size:22px;margin:52px 0 8px;letter-spacing:-.01em}h2 .hn{display:block;f
 .minis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0 0}.mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}.mini .l{font-size:12.5px;color:var(--muted)}.mini .v{font-size:19px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}.mini .d{font-size:12.5px;color:var(--muted)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin:12px 0}
 .card h3{margin:0;font-size:16px}.card .ch{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.card .ch .sp{flex:1}.card .cs{color:var(--muted);font-size:13px;margin:0 0 8px;max-width:760px}
-.seg{max-width:100%;overflow-x:auto;scrollbar-width:none;display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;background:var(--soft)}.seg button{border:0;background:none;min-height:36px;padding:0 14px;border-radius:999px;font-size:13.5px}.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.seg{max-width:100%;overflow-x:auto;scrollbar-width:none;display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;background:var(--soft)}.seg button{border:0;background:none;min-height:36px;padding:0 14px;border-radius:999px;font-size:13.5px}.seg button[aria-pressed=true]{background:var(--ink);color:#fff}.cover .seg{background:none;border-color:#5b554b;margin:14px 0 2px}.cover .seg button{color:#e9e3d6;white-space:nowrap}.cover .seg button[aria-pressed=true]{background:#fff;color:var(--ink)}
 .lgd{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:2px 0 6px}.lgd i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}.lgd i.ln{height:3px;vertical-align:3px;border-radius:2px}
 .chart svg{display:block;width:100%;height:auto;overflow:visible}.chart text{font:11.5px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;fill:#6b645c;font-variant-numeric:tabular-nums}.chart .hit{fill:transparent}.chart .hit:hover{fill:rgba(20,17,16,.05)}
 .tip{position:fixed;z-index:80;background:#141110;color:#fff;border-radius:10px;padding:9px 12px;font-size:13px;line-height:1.4;max-width:300px;pointer-events:none;box-shadow:0 10px 30px -10px rgba(0,0,0,.5)}.tip b{font-weight:500}.tip span{color:#cfc7b8}.tip[hidden]{display:none}
@@ -340,6 +340,8 @@ function drawTrend(id){id=id||'trend';const el=document.getElementById(id),R=win
   el.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" role="group" aria-label="'+esc(title)+(weekly?' по неделям':' по дням')+'">'+g+bars+hits+'</svg>';
   const ttl=document.getElementById(id+'ttl');if(ttl)ttl.textContent=title+({revenue:', грн',purchases:'',sessions:'',rate:''})[trendKey]+(weekly?', по неделям':', по дням');
   const cap=document.getElementById(id+'cap');if(cap)cap.innerHTML=(weekly?'Неделя — 7 дней от начала периода':'По дням')+(A.some(b=>b.partial)?'; последний, светлый столбец — неполная неделя':'')+'.'}
+let SRCK='all';
+document.addEventListener('click',e=>{const b=e.target.closest('[data-src]');if(!b||!window.OV)return;SRCK=b.dataset.src;const o=window.OV(SRCK),t=document.getElementById('top'),m=document.getElementById('ovm');if(t)t.innerHTML=o[0];if(m)m.innerHTML=o[1]});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-trend]');if(!b)return;const id=b.dataset.chart||'trend';TK[id]=b.dataset.trend;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawTrend(id)});
 let trW=0;addEventListener('resize',()=>{const el=document.getElementById('trend');if(el&&el.clientWidth!==trW){trW=el.clientWidth;drawTrend('trend');drawTrend('otrend')}});
 /* two shares side by side per row: what a segment takes of the sessions and what it gives of the revenue */
@@ -366,17 +368,22 @@ function render(R){
     ['Покупки<small>ecommerce-покупки</small>','ecommercePurchases',int],['Покупатели','totalPurchasers',int],['Доход от покупок','purchaseRevenue',v=>money(v,c)]].concat(CONTACTS.map(x=>[CNAME[x]+'<small>'+wb(x)+'</small>','ev_'+x,int]));
   const IN=R.insights||[],head=IN.find(i=>i.group==='head'),D=R.daily,hasD=D&&D.cur&&D.cur.length>1;
   const r100=(o)=>o.sessions?o.ecommercePurchases/o.sessions*100:null,aov=o=>o.ecommercePurchases?o.purchaseRevenue/o.ecommercePurchases:null;
-  const TL=[['Доход от покупок',money(cur.purchaseRevenue,c).replace(NB+'грн','<small>грн</small>'),b=>b.revenue],
-            ['Покупки',int(cur.ecommercePurchases),b=>b.purchases],
-            ['Сеансы',int(cur.sessions),b=>b.sessions],
-            ['Покупок на 100 сеансов',r100(cur)==null?NA:dec(r100(cur)),rate]];
-  P.push('<section class="cover" id="top"><div><div class="per"><b>'+periodTitle(R)+'</b>'+R.period.days+' дн.</div>'
-    +(head?'<h2'+(head.title.length>60?' class="long"':'')+'>'+esc(head.title)+'</h2><p>'+esc(head.text)+'</p>'+(head.check?'<p class="chk">'+esc(head.check)+'</p>':'')+(head.caveat&&head.caveat.length?'<ul class="cv">'+head.caveat.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')+(head.task?'<p class="ctl"><a href="#t-'+esc(head.task)+'">Что проверить →</a></p>':''):'<h2>Отчёт за '+ru(R.period.start)+' – '+ru(R.period.end)+'</h2>')
-    +(lim.length?'<details class="lim"><summary>Ограничения данных: '+lim.length+'</summary>'+lim.map(esc).join('; ')+'. <a href="#passport">Паспорт данных</a></details>':'')+'</div>'
-    +'<div class="tiles">'+TL.map(t=>'<div class="tile"><div class="l">'+t[0]+'</div><div class="v">'+t[1]+'</div>'+(hasD?spark(D.cur,t[2]):'')+'</div>').join('')+'</div>'+(hasD?'<div class="skey"><span>'+(D.cur.length>45?'по неделям':'по дням')+', без осей — только форма</span></div>':'')+'</section>');
-  const MN=[['Покупатели',int(cur.totalPurchasers)],['Доход на покупку',aov(cur)==null?NA:money(aov(cur),c)],['Добавления в корзину',int(cur.ev_add_to_cart)],['Начала оформления',int(cur.ev_begin_checkout)]];
   const mini=m=>'<div class="mini"><div class="l">'+m[0]+'</div><div class="v">'+m[1]+'</div>'+(m[2]?'<div class="d">'+m[2]+'</div>':'')+'</div>';
-  P.push('<div class="minis">'+MN.map(mini).join('')+'</div>');
+  /* the overview: the cover and the small tiles under it, redrawn by the traffic-source switch */
+  const SRCS=R.sources&&R.sources.length?R.sources:null;if(!SRCS||!SRCS.some(x=>x.key===SRCK))SRCK='all';
+  const ov=key=>{const s=SRCS&&SRCS.find(x=>x.key===key),u=s?s.cur:cur,dd=s?s.daily:(D&&D.cur||[]),hd=dd.length>1,h=s?s:head;
+    const TL=[['Доход от покупок',money(u.purchaseRevenue,c).replace(NB+'грн','<small>грн</small>'),b=>b.revenue],
+              ['Покупки',int(u.ecommercePurchases),b=>b.purchases],
+              ['Сеансы',int(u.sessions),b=>b.sessions],
+              ['Покупок на 100 сеансов',r100(u)==null?NA:dec(r100(u)),rate]];
+    const MN=[['Покупатели',int(u.totalPurchasers)],['Доход на покупку',aov(u)==null?NA:money(aov(u),c)],['Добавления в корзину',int(u.ev_add_to_cart)],['Начала оформления',int(u.ev_begin_checkout)]];
+    return['<div><div class="per"><b>'+periodTitle(R)+'</b>'+R.period.days+' дн.</div>'
+      +(SRCS?'<div class="seg src" role="group" aria-label="Источник трафика">'+SRCS.map(x=>'<button data-src="'+x.key+'" aria-pressed="'+(x.key===key)+'">'+esc(x.label)+'</button>').join('')+'</div>':'')
+      +(h?'<h2'+(h.title.length>60?' class="long"':'')+'>'+esc(h.title)+'</h2><p>'+esc(h.text)+'</p>':'<h2>Отчёт за '+ru(R.period.start)+' – '+ru(R.period.end)+'</h2>')
+      +(lim.length?'<details class="lim"><summary>Ограничения данных: '+lim.length+'</summary>'+lim.map(esc).join('; ')+'. <a href="#passport">Паспорт данных</a></details>':'')+'</div>'
+      +'<div class="tiles">'+TL.map(t=>'<div class="tile"><div class="l">'+t[0]+'</div><div class="v">'+t[1]+'</div>'+(hd?spark(dd,t[2]):'')+'</div>').join('')+'</div>'+(hd?'<div class="skey"><span>'+(dd.length>45?'по неделям':'по дням')+', без осей — только форма</span></div>':''),
+      MN.map(mini).join('')]};
+  window.OV=ov;{const o=ov(SRCK);P.push('<section class="cover" id="top">'+o[0]+'</section>');P.push('<div class="minis" id="ovm">'+o[1]+'</div>')}
   const SEC={summary:'Сводка',channels:'Каналы',devices:'Устройства',funnel:'Воронка',items:'Товары',events:'События',organic:'Органика'};
   const LI=IN.filter(i=>i.group==='list');
   const FIND=LI.length?'<h2 id="insights"><span class="hn">Коротко</span>Главное за период</h2><div class="sl fl2">'+LI.map(i=>{const k=KIND[i.tone]||KIND.flat;

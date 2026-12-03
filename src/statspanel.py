@@ -25,7 +25,7 @@ PROP = (os.environ.get("GA4_PROPERTY_ID") or "").strip()
 CID = (os.environ.get("GA4_CLIENT_ID") or "").strip()
 CSEC = (os.environ.get("GA4_CLIENT_SECRET") or "").strip()
 SCOPE = "https://www.googleapis.com/auth/analytics.readonly"
-SCHEMA = "1.8"                                   # the version of the JSON below; bump when a field changes its meaning
+SCHEMA = "1.9"                                   # the version of the JSON below; bump when a field changes its meaning
 SITE_SOURCE = 6                                  # KeyCRM source «САЙТ»: the only one whose orders carry the visit's UTM
 SKIP_STATUSES = {19, 20}                         # KeyCRM: canceled, «Задвоєні дані» — the same rule as src/customerspanel.py
 COMMERCE = ["view_item", "add_to_cart", "begin_checkout", "purchase"]
@@ -563,6 +563,48 @@ def b_daily(R, filt=None):
         a += dt.timedelta(days=1)
     return dict(cur=days)
 
+def _headline(c):
+    """The two lines of the cover for a set of totals: the revenue, then purchases, sessions and purchases per 100 sessions."""
+    rev, ses, buy = c.get("purchaseRevenue") or 0, c.get("sessions") or 0, c.get("ecommercePurchases") or 0
+    return ("Доход за период — %s грн" % _nn(rev),
+            "%s %s, %s %s" % (_nn(buy), _pl(buy, "покупка", "покупки", "покупок"), _nn(ses), _pl(ses, "сеанс", "сеанса", "сеансов"))
+            + ("; покупок на 100 сеансов — %s." % ("%.2f" % (buy / ses * 100)).replace(".", ",") if ses else "."))
+
+SOURCES = [("google", "Google: органика + платный", ("organic", "cpc")), ("organic", "Только органика", ("organic",)), ("paid", "Только платный", ("cpc",)), ("all", "Все вместе", None)]
+
+def b_sources(R, summary, daily):
+    """The overview by traffic source (owner, 03.12.2026: «гугл (органика + платный), только органика, только платный, все вместе»).
+    Google here is the session source «google»: medium «organic» is its organic search, «cpc» — its ads. «all» repeats the summary."""
+    g = [dict(filter=dict(fieldName="sessionSource", stringFilter=dict(matchType="EXACT", value="google"))), _in("sessionMedium", ["organic", "cpc"])]
+    f = dict(andGroup=dict(expressions=g))
+    tot, _ = run(["sessionMedium"], ["sessions", "ecommercePurchases", "purchaseRevenue", "totalPurchasers"], R, f)
+    both, _ = run([], ["totalPurchasers"], R, f)                           # a buyer can come by both mediums: the people are counted apart, not summed
+    ev, _ = run(["sessionMedium", "eventName"], ["eventCount"], R, dict(andGroup=dict(expressions=g + [_in("eventName", ["add_to_cart", "begin_checkout"])])))
+    dd, _ = run(["date", "sessionMedium"], ["sessions", "ecommercePurchases", "purchaseRevenue"], R, f)
+    out = []
+    for key, label, med in SOURCES:
+        if med is None:
+            cur = dict((summary or {}).get("cur") or {}); days = (daily or {}).get("cur") or []
+        else:
+            cur = dict(sessions=0, ecommercePurchases=0, purchaseRevenue=0, totalPurchasers=0, ev_add_to_cart=0, ev_begin_checkout=0)
+            for r in tot:
+                if r["sessionMedium"] in med:
+                    for k in ("sessions", "ecommercePurchases", "purchaseRevenue", "totalPurchasers"): cur[k] += r[k]
+            if len(med) > 1: cur["totalPurchasers"] = both[0]["totalPurchasers"] if both else 0
+            for r in ev:
+                if r["sessionMedium"] in med: cur["ev_" + r["eventName"]] += r["eventCount"]
+            by = {}
+            for r in dd:
+                if r["sessionMedium"] in med:
+                    d = by.setdefault(r["date"], dict(sessions=0, purchases=0, revenue=0))
+                    d["sessions"] += r["sessions"]; d["purchases"] += r["ecommercePurchases"]; d["revenue"] += r["purchaseRevenue"]
+            a = dt.date.fromisoformat(R[0]["startDate"]); b = dt.date.fromisoformat(R[0]["endDate"]); days = []
+            while a <= b:
+                days.append(dict(date=str(a), **(by.get(a.strftime("%Y%m%d")) or dict(sessions=0, purchases=0, revenue=0)))); a += dt.timedelta(days=1)
+        title, text = _headline(cur)
+        out.append(dict(key=key, label=label, cur=cur, daily=days, title=title, text=text))
+    return out
+
 def b_devices(R):
     rows, meta = run(["deviceCategory"], ["sessions", "engagedSessions", "ecommercePurchases", "purchaseRevenue", "addToCarts"], R)
     out = [dict(device=r["deviceCategory"] or "(not set)", sessions=r.get("sessions", 0), purchases=r.get("ecommercePurchases", 0), revenue=r.get("purchaseRevenue", 0), carts=r.get("addToCarts", 0),
@@ -675,6 +717,7 @@ def report(q):
     block("items", b_items, R); block("funnel", b_funnel, start, end); block("landing", b_landing, C)
     block("organic", b_organic, start, end, rep.get("tz")); block("horoshop", b_horoshop, start, end)
     block("daily", b_daily, C); block("devices", b_devices, C); block("organic_ga", b_organic_ga, C)
+    block("sources", b_sources, C, rep.get("summary"), rep.get("daily"))
     if rep["summary"] is None: raise StatsError("GA4 не ответил: " + rep["errors"].get("summary", ""), 502)   # no summary — nothing worth caching or showing
     rep["observations"] = observations(rep)
     try: rep["insights"] = insights(rep)

@@ -25,7 +25,7 @@ PROP = (os.environ.get("GA4_PROPERTY_ID") or "").strip()
 CID = (os.environ.get("GA4_CLIENT_ID") or "").strip()
 CSEC = (os.environ.get("GA4_CLIENT_SECRET") or "").strip()
 SCOPE = "https://www.googleapis.com/auth/analytics.readonly"
-SCHEMA = "1.6"                                   # the version of the JSON below; bump when a field changes its meaning
+SCHEMA = "1.7"                                   # the version of the JSON below; bump when a field changes its meaning
 SITE_SOURCE = 6                                  # KeyCRM source «САЙТ»: the only one whose orders carry the visit's UTM
 SKIP_STATUSES = {19, 20}                         # KeyCRM: canceled, «Задвоєні дані» — the same rule as src/customerspanel.py
 COMMERCE = ["view_item", "add_to_cart", "begin_checkout", "purchase"]
@@ -442,6 +442,41 @@ def b_organic(start, end, tzname):
                 site_orders=c["site"], site_amount=c["amount"], site_months=c["all_months"], unknown_source=c["unknown"], other_organic=c["other"],
                 updated=_stamp() + " (Киев)")
 
+def b_horoshop(start, end):
+    """Orders of organic search as the site's own admin (Хорошоп) keeps them: `orders/get` carries the visit's utm in `analytics`. The same rule
+    as for KeyCRM (utm_medium «organic» and a search engine in utm_source), but every status is counted, the way the admin's list shows it;
+    the canceled ones (status 4, «Не доставлен») are also given apart. The month is the month of `stat_created` (the site's time). The sum is
+    `total_sum`; an order in another currency is converted by the storefront's current rate and counted in `foreign`."""
+    import horoshop
+    try: h = horoshop.Horoshop()
+    except SystemExit: raise StatsError("Хорошоп не настроен: нет HOROSHOP_LOGIN / HOROSHOP_PASSWORD.", 409)
+    orders, off, seen = [], 0, set()
+    while True:
+        page = h.call("orders/get", {"from": str(start), "to": str(end), "limit": 100, "offset": off}).get("orders") or []
+        orders += [o for o in page if o.get("order_id") not in seen]; seen.update(o.get("order_id") for o in page); off += 100
+        if len(page) < 100: break
+    months = {}; site = 0; foreign = 0; rates = None
+    for o in orders:
+        day = str(o.get("stat_created") or "")[:10]
+        if not (str(start) <= day <= str(end)): continue
+        site += 1
+        an = o.get("analytics") or {}; src = (an.get("utm_source") or "").strip().lower()
+        if (an.get("utm_medium") or "").strip().lower() != "organic": continue
+        if not (set(re.split(r"[^a-z0-9]+", src)) & set(SEARCH) or any(x in src for x in ("ukr.net", "meta.ua"))): continue
+        total = float(o.get("total_sum") or 0); cur = o.get("currency") or "UAH"
+        if cur != "UAH":
+            if rates is None: rates = h.rates()
+            total *= float(rates.get(cur) or 0); foreign += 1
+        m = months.setdefault(day[:7], dict(count=0, amount=0.0, canceled=0, canceled_amount=0.0))
+        m["count"] += 1; m["amount"] += total
+        if o.get("stat_status") == 4: m["canceled"] += 1; m["canceled_amount"] += total
+    out = []; cur = start.replace(day=1)
+    while cur <= end:
+        k = cur.strftime("%Y-%m"); out.append(dict(month=k, **(months.get(k) or dict(count=0, amount=0.0, canceled=0, canceled_amount=0.0))))
+        cur = (cur.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
+    return dict(rows=out, total={k: sum(o[k] for o in out) for k in ("count", "amount", "canceled", "canceled_amount")}, site_orders=site, foreign=foreign,
+                source="Хорошоп, заказы сайта (API orders/get)", updated=_stamp() + " (Киев)")
+
 # ── the rule-based observations (ТЗ §7) ─────────────────────────────────────────────────────────────────────────────────────────────────
 def _n(v): return ("%d" % round(v)).replace(",", " ") if v is not None else "—"
 def _nn(v):
@@ -639,7 +674,7 @@ def report(q):
     block("months", b_months, C); block("channels", b_channels, C); block("pages", b_pages, C)
     block("key_config", b_key_config); block("events", b_events, C, rep.get("key_config"))
     block("items", b_items, R); block("funnel", b_funnel, start, end); block("landing", b_landing, C)
-    block("organic", b_organic, start, end, rep.get("tz"))
+    block("organic", b_organic, start, end, rep.get("tz")); block("horoshop", b_horoshop, start, end)
     block("daily", b_daily, C); block("devices", b_devices, C); block("organic_ga", b_organic_ga, C)
     if rep["summary"] is None: raise StatsError("GA4 не ответил: " + rep["errors"].get("summary", ""), 502)   # no summary — nothing worth caching or showing
     rep["observations"] = observations(rep)

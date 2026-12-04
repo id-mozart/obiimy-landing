@@ -40,6 +40,27 @@ PARENT_OF = {1152: 1129, 1153: 1129, 1056: 1139, 1133: 1139, 1144: 1139, 1149: 1
 PRINTS = [1146, 1147, 1154, 1148, 1140]                                                # the site's «Collections»
 DESC_SLUG = {1146: "poklyk-dushi", 1147: "probudzhennia", 1154: "solo-shliakh-do-sebe", 1148: "dyka-stykhiia", 1140: "spivocha-dusha", 1152: "pashe-dvostoronni"}
 
+COLLECTIONS_ROOT = 1141   # the site's section «Колекції»: its children are the print collections
+
+def dynamic():
+    """A section added on the site under «Колекції» after the map above was written becomes a Shopify collection on its own
+    (04.12.2026, «коллекции надо синхронизировать»): tag and title = its English title without quotes, handle = the slug of it.
+    A section with no English title waits until it gets one. Promo sections of the site (SALE, Чорна п’ятниця, Новий рік…) are not
+    collections and never go to Shopify: its promo pages are made on the «Знижки» page."""
+    skipped = []
+    for i, x in pages().items():
+        if x.get("parent") != COLLECTIONS_ROOT or i in CATS: continue
+        t = x.get("title"); en = re.sub(r"[«»“”„\"]", "", (t.get("en") if isinstance(t, dict) else "") or "").strip()
+        if not en or re.search(r"[\u0400-\u04FF]", en): skipped.append(H.L(t, "ua")); continue
+        CATS[i] = (en, re.sub(r"[^a-z0-9]+", "-", en.lower()).strip("-"), en)
+        if i not in PRINTS: PRINTS.append(i)
+    return skipped
+
+def synced_tags():
+    """The tags the sync also takes away when a product leaves the section on the site: the print collections and «New».
+    The product-type tags (Scarf, Twilly…) were in the store before the sync and are only ever added."""
+    return {CATS[i][0] for i in PRINTS} | {CATS[1132][0]}
+
 def pages():
     j = json.loads((DATA / "pages.json").read_text()); return {p["id"]: p for p in (j.get("pages") if isinstance(j, dict) else j)}
 
@@ -54,6 +75,8 @@ def product_cats(p):
 
 # ─── tags ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 def cmd_tags():
+    skipped = dynamic(); gone = synced_tags()
+    if skipped: print("  колекції сайту без англійської назви (пропущено):", skipped)
     prods = json.loads((DATA / "products.json").read_text()); hs = {p["article"]: p for p in prods}
     rows, cursor = [], None
     while True:
@@ -61,19 +84,28 @@ def cmd_tags():
         rows += d["products"]["nodes"]
         if not d["products"]["pageInfo"]["hasNextPage"]: break
         cursor = d["products"]["pageInfo"]["endCursor"]
-    plan = []
+    plan, drop = [], []
     for pr in rows:
-        cats = set()
+        cats = set(); known = False
         for v in pr["variants"]["nodes"]:
             p = hs.get(v["sku"] or "") or hs.get(H.alias(v["sku"] or ""))
-            if p: cats |= product_cats(p)
+            if p: cats |= product_cats(p); known = True
         want = {CATS[c][0] for c in cats}; add = sorted(want - set(pr["tags"]))
         if add: plan.append((pr["id"], pr["title"], add))
+        rem = sorted((set(pr["tags"]) & gone) - want) if known else []     # a product the site does not know keeps its tags
+        if rem: drop.append((pr["id"], pr["title"], rem))
     print(f"{'Застосовую' if APPLY else 'План'} тегів: {len(plan)} товарів отримають теги")
     from collections import Counter
     print("  за тегами:", Counter(t for _, _, a in plan for t in a).most_common())
     for pid, t, add in plan[:12]: print(f"   {t[:50]:<50} + {add}")
+    print(f"{'Знімаю' if APPLY else 'План'} тегів колекцій: {len(drop)} товарів вийшли з колекції на сайті")
+    print("  за тегами:", Counter(t for _, _, a in drop for t in a).most_common())
+    for pid, t, rem in drop[:12]: print(f"   {t[:50]:<50} − {rem}")
     if not APPLY: return
+    for pid, t, rem in drop:
+        r = shop.gql("mutation($id: ID!, $tags: [String!]!) { tagsRemove(id: $id, tags: $tags) { userErrors { field message } } }", {"id": pid, "tags": rem})["tagsRemove"]
+        if r["userErrors"]: print("  ПОМИЛКА", t, r["userErrors"])
+        time.sleep(0.2)
     ok = 0
     for pid, t, add in plan:
         r = shop.gql("mutation($id: ID!, $tags: [String!]!) { tagsAdd(id: $id, tags: $tags) { userErrors { field message } } }", {"id": pid, "tags": add})["tagsAdd"]
@@ -86,7 +118,9 @@ def cmd_tags():
 def cmd_collections():
     pg = pages(); df = ROOT / "src" / "horoshop-collection-descriptions-en.json"   # the EN texts of the site's collection pages (kept in src/ so the editor image has them)
     desc = json.loads(df.read_text()) if df.exists() else {}
-    have = {c["handle"]: c for c in shop.gql("{ collections(first: 100) { nodes { id handle title } } }")["collections"]["nodes"]}
+    skipped = dynamic()
+    if skipped: print("  колекції сайту без англійської назви (пропущено):", skipped)
+    have = {c["handle"]: c for c in shop.gql("{ collections(first: 100) { nodes { id handle title ruleSet { appliedDisjunctively rules { column relation condition } } } } }")["collections"]["nodes"]}
     plan = []
     for cid, (tag, handle, title) in CATS.items():
         if handle in have or not title: continue
@@ -98,13 +132,25 @@ def cmd_collections():
     if "collections" not in have:   # the site's parent page «Collections» = any of the five print collections
         plan.append({"title": "Collections", "handle": "collections", "sortOrder": "BEST_SELLING",
                      "ruleSet": {"appliedDisjunctively": True, "rules": [{"column": "TAG", "relation": "EQUALS", "condition": CATS[c][0]} for c in PRINTS]}})
+    union = None                                                  # «Collections» must list every print collection, a new one too
+    if "collections" in have and have["collections"].get("ruleSet"):
+        rules = have["collections"]["ruleSet"]["rules"]; got = {r["condition"] for r in rules if r["column"] == "TAG"}
+        miss = [CATS[c][0] for c in PRINTS if CATS[c][0] not in got]
+        if miss: union = {"id": have["collections"]["id"], "ruleSet": {"appliedDisjunctively": True, "rules": rules + [{"column": "TAG", "relation": "EQUALS", "condition": t} for t in miss]}}; print("  «Collections» отримає правила:", miss)
     print(f"{'Створюю' if APPLY else 'План'} колекцій: {len(plan)}")
     for i in plan: print(f"   {i['handle']:<30} {i['title']:<30} img={'image' in i} desc={len(i.get('descriptionHtml', ''))} rules={[r['condition'] for r in i['ruleSet']['rules']]}")
     if not APPLY: return
     for i in plan:
         r = shop.gql("mutation($i: CollectionInput!) { collectionCreate(input: $i) { collection { id handle productsCount { count } } userErrors { field message } } }", {"i": i})["collectionCreate"]
         print("  ", i["handle"], r["userErrors"] or f"ok, товарів {r['collection']['productsCount']['count']}")
+        if not r["userErrors"]:                                    # a new collection goes to every sales channel, like the rest
+            pubs = [n["id"] for n in shop.gql("{ publications(first: 20) { nodes { id } } }")["publications"]["nodes"]]
+            e = shop.gql("mutation($id: ID!, $in: [PublicationInput!]!) { publishablePublish(id: $id, input: $in) { userErrors { field message } } }", {"id": r["collection"]["id"], "in": [{"publicationId": x} for x in pubs]})["publishablePublish"]["userErrors"]
+            if e: print("   ПОМИЛКА публікації", e)
         time.sleep(0.3)
+    if union:
+        r = shop.gql("mutation($i: CollectionInput!) { collectionUpdate(input: $i) { userErrors { field message } } }", {"i": union})["collectionUpdate"]
+        print("   collections (правила)", r["userErrors"] or "ok")
 
 # ─── home page ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 # the English slides of obiimy.world/en (14.11.2026, in the site's order) → Shopify collection links

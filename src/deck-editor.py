@@ -1198,9 +1198,13 @@ class Handler(SimpleHTTPRequestHandler):
         except ValueError: n = -1
         if n < 0 or n > 80 * 1048576: return self.send_json(dict(ok=False, error="Файл слишком большой (больше 80 МБ)."), 413)
         data = self.rfile.read(n)
-        if u.path in ("/api/sync", "/api/discounts", "/api/discounts/rollback", "/api/discounts/drafts", "/api/discounts/drafts/delete", "/api/customers/refresh") and not self.keyed(q): return self.need_key()
+        if u.path in ("/api/sync", "/api/discounts", "/api/discounts/rollback", "/api/discounts/pages", "/api/discounts/drafts", "/api/discounts/drafts/delete", "/api/customers/refresh") and not self.keyed(q): return self.need_key()
         if u.path == "/api/customers/refresh": return self.api(lambda: customerspanel.refresh(full=q.get("full") == "1"))
         if u.path == "/api/sync": return self.api(syncpanel.start)
+        if u.path == "/api/discounts/pages":
+            try: body = json.loads(data.decode("utf-8")); assert isinstance(body, dict)
+            except (ValueError, AssertionError): return self.send_json(dict(ok=False, error="Запит не розібрати."), 400)
+            return self.api(lambda: discountpanel.shop_page_create(body))
         if u.path in ("/api/discounts/drafts", "/api/discounts/drafts/delete"):
             try: body = json.loads(data.decode("utf-8")); assert isinstance(body, dict)
             except (ValueError, AssertionError): return self.send_json(dict(ok=False, error="Запит не розібрати."), 400)

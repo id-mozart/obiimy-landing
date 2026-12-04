@@ -1094,7 +1094,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_response(200); self.send_header("Content-Type", "application/zip"); self.send_header("Content-Length", str(len(data))); self.send_header("Content-Disposition", 'attachment; filename="obiimy-brand.zip"'); self.send_header("Cache-Control", "no-store"); self.end_headers(); return self.wfile.write(data)
         if u.path == "/contacts": return self.send_bytes(marketingnav.wrap(customerspanel.CONTACTS_PAGE, "contacts", guest=not self.keyed(q)).encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/api/contacts": return self.api(customerspanel.contacts)   # open for now (the client, 14.11): the advertisers read it without a login
-        if u.path in ("/sync", "/discounts", "/customers", "/api/sync", "/api/discounts", "/api/discounts/log", "/api/discounts/drafts", "/api/customers") and not self.keyed(q): return self.need_key()
+        if u.path in ("/sync", "/discounts", "/discounts/pdf", "/customers", "/api/sync", "/api/discounts", "/api/discounts/log", "/api/discounts/drafts", "/api/customers") and not self.keyed(q): return self.need_key()
+        if u.path == "/discounts/pdf": return self.selection_pdf(q)
         if u.path == "/stats/oauth": return self.stats_oauth(q)                 # Google comes back here without the key: the signed `state` stands in for it
         if u.path in ("/stats", "/api/stats", "/api/stats/status", "/stats/connect") and not self.keyed(q): return self.need_key()
         if u.path == "/stats": return self.send_bytes(marketingnav.wrap(statspanel.PAGE, "stats").encode("utf-8"), "text/html; charset=utf-8")
@@ -1155,6 +1156,27 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(204)
         for k, v in self.CORS.items(): self.send_header(k, v)
         self.send_header("Content-Length", "0"); self.end_headers()
+
+    def selection_pdf(self, q):
+        """GET /discounts/pdf?page=<id>[&store=shopify] → the selection (or the Shopify promo page) as an A4 PDF, prices in dollars."""
+        try: doc, title, n = discountpanel.selection_html(q.get("store"), q.get("page"))
+        except ValueError as e: return self.send_json(dict(ok=False, error=str(e)), 400)
+        except Exception as e:
+            sys.stderr.write(f"selection pdf: {type(e).__name__}: {e}\n"); return self.send_json(dict(ok=False, error=f"{type(e).__name__}: {e}"[:300]), 500)
+        with tempfile.TemporaryDirectory() as td:
+            src = pathlib.Path(td) / "selection.html"; out = pathlib.Path(td) / "selection.pdf"; src.write_text(doc, encoding="utf-8")
+            r = subprocess.run([tool("node"), str(ROOT / "src" / "html-pdf.mjs"), str(src), str(out)], cwd=ROOT, capture_output=True, text=True, timeout=240)
+            if r.returncode or not out.exists():
+                sys.stderr.write(r.stderr[-2000:] + "\n"); return self.send_json(dict(ok=False, error="Chromium не зібрав PDF: " + (r.stderr.strip().splitlines() or ["?"])[-1][:200]), 500)
+            try:        # Chromium embeds the photographs losslessly: re-encode them as JPEG at 150 dpi
+                import fitz
+                d = fitz.open(out); d.rewrite_images(dpi_threshold=151, dpi_target=150, quality=82, lossy=True, lossless=True, set_to_gray=False)
+                small = pathlib.Path(td) / "selection-small.pdf"; d.save(small, garbage=4, deflate=True); d.close(); out = small
+            except Exception as e: sys.stderr.write(f"pdf compression skipped: {e}\n")
+            pdf = out.read_bytes()
+        name = "obiimy-" + (re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") or "selection") + time.strftime("-%Y%m%d")
+        self.send_response(200); self.send_header("Content-Type", "application/pdf"); self.send_header("Content-Length", str(len(pdf))); self.send_header("Cache-Control", "no-store")
+        self.send_header("X-File-Name", name); self.send_header("Content-Disposition", f'attachment; filename="{name}.pdf"'); self.end_headers(); self.wfile.write(pdf)
 
     def kp_pdf(self, data):
         """POST /api/kp-pdf with the proposal's state (JSON): kp.html is rendered by Chromium with that state and the A4 PDF comes back.

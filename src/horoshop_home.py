@@ -84,9 +84,10 @@ def cmd_tags():
         rows += d["products"]["nodes"]
         if not d["products"]["pageInfo"]["hasNextPage"]: break
         cursor = d["products"]["pageInfo"]["endCursor"]
-    plan, drop = [], []
+    plan, drop = [], []; solo = H.one_store()
     for pr in rows:
         cats = set(); known = False
+        if any((v["sku"] or "") in solo or H.alias(v["sku"] or "") in solo for v in pr["variants"]["nodes"]): continue   # sold in one store only: not synced
         for v in pr["variants"]["nodes"]:
             p = hs.get(v["sku"] or "") or hs.get(H.alias(v["sku"] or ""))
             if p: cats |= product_cats(p); known = True

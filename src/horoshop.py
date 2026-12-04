@@ -128,6 +128,21 @@ def shop_price(p, rate, ov):
     else: now = full
     return now, full
 
+# ─── where a product is sold (04.12.2026: «за умовчанням обидва сайти, але можна вручну виставити, щоб товар був тільки на одному — і такі товари не синхронізувати») ───
+SCOPE = OUT / "store-scope.json"   # {"items": {article: {"scope": "horoshop" | "shopify", "hs_shown": the site's visibility before, "shop_status": the Shopify status before}}}
+
+def scope_items():
+    try: return json.loads(SCOPE.read_text(encoding="utf-8")).get("items") or {}
+    except (OSError, ValueError): return {}
+
+def scope_save(items):
+    OUT.mkdir(parents=True, exist_ok=True); tmp = SCOPE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(dict(updated=time.strftime("%Y-%m-%d %H:%M"), items=items), ensure_ascii=False, indent=0), encoding="utf-8"); tmp.replace(SCOPE)
+
+def one_store():
+    """The articles set to live in one store only: every step of the sync leaves them (and the Shopify products they sit in) alone."""
+    return {a for a, v in scope_items().items() if v.get("scope") in ("horoshop", "shopify")}
+
 def presence(p):
     return L(p.get("presence"), "en").strip() or "?"
 
@@ -177,22 +192,24 @@ def cmd_report():
         for v in pr["variants"]["nodes"]:
             if v.get("sku"): sv.setdefault(v["sku"].strip(), (pr, v))
     ovs = shop_overrides(prods, rate)                              # Shopify's own discounts and prices; written on the first run
+    solo = one_store()
     matched, changes, same, only_shop, only_hs = [], [], [], [], []
     for sku, (pr, v) in sv.items():
         p = hs.get(sku) or (hs.get(alias(sku)) if alias(sku) not in sv else None)
         if not p: only_shop.append((sku, pr["title"], pr["status"], v["price"])); continue
+        if p["article"] in solo: matched.append(sku); continue    # sold in one store only: the sync does not touch it
         new = shop_price(p, rate, ovs.get(p["article"]))[0]; old = float(v["price"])
         matched.append(sku)
         row = dict(sku=sku, hs_article=p["article"], title=pr["title"], status=pr["status"], old_usd=old, new_usd=new, uah=p["price"], discount=p.get("discount") or 0, full_usd=usd(p["price"], rate), presence=presence(p), shown=int(p.get("display_in_showcase") or 0), variant_id=v["id"], product_id=pr["id"])
         (changes if abs(old - new) >= 0.5 else same).append(row)
     used = {hs[sku]["article"] if sku in hs else alias(sku) for sku in sv}
     for sku, p in hs.items():
-        if sku not in used: only_hs.append(dict(sku=sku, parent=p.get("parent_article"), name=name(p), uah=p["price"], discount=p.get("discount") or 0, usd=usd(effective_uah(p), rate), presence=presence(p), shown=int(p.get("display_in_showcase") or 0), category=L(p.get("parent"), "ua")))
+        if sku not in used and sku not in solo: only_hs.append(dict(sku=sku, parent=p.get("parent_article"), name=name(p), uah=p["price"], discount=p.get("discount") or 0, usd=usd(effective_uah(p), rate), presence=presence(p), shown=int(p.get("display_in_showcase") or 0), category=L(p.get("parent"), "ua")))
     rep = dict(at=time.strftime("%Y-%m-%d %H:%M"), rate=rate, shopify_products=len(sp), shopify_skus=len(sv), horoshop_skus=len(hs), matched=len(matched),
                price_changes=changes, price_same=len(same), only_shopify=only_shop, only_horoshop=only_hs)
     (OUT / "report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1))
     print(f"Shopify: {len(sp)} товарів / {len(sv)} SKU · Хорошоп: {len(hs)} артикулів · збіглося за SKU: {len(matched)} · курс {rate}")
-    print(f"ціна без змін: {len(same)} · ціна змінюється: {len(changes)} · лише в Shopify: {len(only_shop)} · лише в Хорошопі: {len(only_hs)}")
+    print(f"ціна без змін: {len(same)} · ціна змінюється: {len(changes)} · лише в Shopify: {len(only_shop)} · лише в Хорошопі: {len(only_hs)} · продаються в одному магазині (не синхронізуються): {len(solo)}")
     if changes:
         print("\nЗміни ціни (USD старa → нова, грн):")
         for r in sorted(changes, key=lambda r: r["sku"]): print(f"  {r['sku']:<12} {r['title'][:46]:<46} {r['old_usd']:>7.2f} → {r['new_usd']:>4}   ({r['uah']} грн" + (f" −{r['discount']} %" if r['discount'] else "") + f", {r['presence']})")
@@ -284,11 +301,11 @@ def cmd_prices(apply=False):
     prods = json.loads((OUT / "products.json").read_text()); hs = {p["article"]: p for p in prods}
     sp = json.loads((OUT / "shopify-before.json").read_text())
     sv = {v["sku"]: (pr, v) for pr in sp for v in pr["variants"]["nodes"] if v.get("sku")}
-    ovs = shop_overrides(prods, rep["rate"])
+    ovs = shop_overrides(prods, rep["rate"]); solo = one_store()
     plan = {}                                                      # product id → [variant inputs]
     for sku, (pr, v) in sv.items():
         p = hs.get(sku) or (hs.get(alias(sku)) if alias(sku) not in sv else None)
-        if not p: continue
+        if not p or p["article"] in solo: continue
         new, full = shop_price(p, rep["rate"], ovs.get(p["article"]))
         inp = {"id": v["id"]}
         if abs(float(v["price"]) - new) >= 0.5: inp["price"] = f"{new:.2f}"
@@ -395,11 +412,11 @@ def cmd_discount(article, percent):
 def cmd_status(apply=False):
     """Existing products follow the site's visibility: hidden there → DRAFT here, shown → ACTIVE. Products without a SKU are not touched."""
     prods = json.loads((OUT / "products.json").read_text()); hs = {p["article"]: p for p in prods}
-    sp = json.loads((OUT / "shopify-before.json").read_text()); plan = []
+    sp = json.loads((OUT / "shopify-before.json").read_text()); plan = []; solo = one_store()
     for pr in sp:
         ps = [hs.get(v["sku"]) or hs.get(alias(v["sku"])) for v in pr["variants"]["nodes"] if v.get("sku")]
         ps = [p for p in ps if p]
-        if not ps: continue
+        if not ps or any(p["article"] in solo for p in ps): continue
         want = "ACTIVE" if any(int(p.get("display_in_showcase") or 0) for p in ps) else "DRAFT"
         if pr["status"] != want: plan.append((pr["id"], pr["title"], pr["status"], want))
     print(f"{'Застосовую' if apply else 'План'} статусів: {len(plan)}")
@@ -426,7 +443,7 @@ def cmd_publish(apply=False):
     prods = json.loads((OUT / "products.json").read_text()); hs = {p["article"]: p for p in prods}
     sp = shopify_products()
     oos = [(v["sku"], v["inventoryItem"]["id"], v["inventoryItem"]["tracked"], v["inventoryQuantity"]) for pr in sp for v in pr["variants"]["nodes"]
-           if pr["status"] == "ACTIVE" and v.get("sku") and (hs.get(v["sku"]) or {}).get("article")
+           if pr["status"] == "ACTIVE" and v.get("sku") and (hs.get(v["sku"]) or {}).get("article") and v["sku"] not in one_store()
            and (presence(hs[v["sku"]]) != "In stock" or (len(pr["variants"]["nodes"]) > 1 and not int(hs[v["sku"]].get("display_in_showcase") or 0)))]   # a size hidden on the site inside a visible product → sold out: Shopify cannot hide one variant
     print(f"{'Застосовую' if apply else 'План'}: опублікувати {len(pids)} нових товарів у {len(pubs)} каналах; обнулити залишок у {len(oos)} варіантах без наявності: {[o[0] for o in oos]}")
     if not apply: return

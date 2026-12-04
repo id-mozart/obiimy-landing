@@ -1094,8 +1094,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_response(200); self.send_header("Content-Type", "application/zip"); self.send_header("Content-Length", str(len(data))); self.send_header("Content-Disposition", 'attachment; filename="obiimy-brand.zip"'); self.send_header("Cache-Control", "no-store"); self.end_headers(); return self.wfile.write(data)
         if u.path == "/contacts": return self.send_bytes(marketingnav.wrap(customerspanel.CONTACTS_PAGE, "contacts", guest=not self.keyed(q)).encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/api/contacts": return self.api(customerspanel.contacts)   # open for now (the client, 14.11): the advertisers read it without a login
-        if u.path in ("/sync", "/discounts", "/discounts/pdf", "/customers", "/api/sync", "/api/discounts", "/api/discounts/log", "/api/discounts/drafts", "/api/customers") and not self.keyed(q): return self.need_key()
-        if u.path == "/discounts/pdf": return self.selection_pdf(q)
+        if u.path in ("/sync", "/discounts", "/customers", "/api/sync", "/api/discounts", "/api/discounts/log", "/api/discounts/drafts", "/api/customers") and not self.keyed(q): return self.need_key()
         if u.path == "/stats/oauth": return self.stats_oauth(q)                 # Google comes back here without the key: the signed `state` stands in for it
         if u.path in ("/stats", "/api/stats", "/api/stats/status", "/stats/connect") and not self.keyed(q): return self.need_key()
         if u.path == "/stats": return self.send_bytes(marketingnav.wrap(statspanel.PAGE, "stats").encode("utf-8"), "text/html; charset=utf-8")
@@ -1157,9 +1156,9 @@ class Handler(SimpleHTTPRequestHandler):
         for k, v in self.CORS.items(): self.send_header(k, v)
         self.send_header("Content-Length", "0"); self.end_headers()
 
-    def selection_pdf(self, q):
-        """GET /discounts/pdf?page=<id>[&store=shopify] → the selection (or the Shopify promo page) as an A4 PDF, prices in dollars."""
-        try: doc, title, n = discountpanel.selection_html(q.get("store"), q.get("page"))
+    def selection_pdf(self, body):
+        """POST /discounts/pdf {store, title, rows} → the rows the «Знижки» page shows, as a compact A4 table with dollar prices."""
+        try: doc, title, n = discountpanel.selection_html(body)
         except ValueError as e: return self.send_json(dict(ok=False, error=str(e)), 400)
         except Exception as e:
             sys.stderr.write(f"selection pdf: {type(e).__name__}: {e}\n"); return self.send_json(dict(ok=False, error=f"{type(e).__name__}: {e}"[:300]), 500)
@@ -1168,11 +1167,7 @@ class Handler(SimpleHTTPRequestHandler):
             r = subprocess.run([tool("node"), str(ROOT / "src" / "html-pdf.mjs"), str(src), str(out)], cwd=ROOT, capture_output=True, text=True, timeout=240)
             if r.returncode or not out.exists():
                 sys.stderr.write(r.stderr[-2000:] + "\n"); return self.send_json(dict(ok=False, error="Chromium не зібрав PDF: " + (r.stderr.strip().splitlines() or ["?"])[-1][:200]), 500)
-            try:        # Chromium embeds the photographs losslessly: re-encode them as JPEG at 150 dpi
-                import fitz
-                d = fitz.open(out); d.rewrite_images(dpi_threshold=151, dpi_target=150, quality=82, lossy=True, lossless=True, set_to_gray=False)
-                small = pathlib.Path(td) / "selection-small.pdf"; d.save(small, garbage=4, deflate=True); d.close(); out = small
-            except Exception as e: sys.stderr.write(f"pdf compression skipped: {e}\n")
+            # no image re-encoding here: the table carries 120 px thumbnails only, and PyMuPDF's rewrite crashed the process on them (05.12.2026)
             pdf = out.read_bytes()
         name = "obiimy-" + (re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") or "selection") + time.strftime("-%Y%m%d")
         self.send_response(200); self.send_header("Content-Type", "application/pdf"); self.send_header("Content-Length", str(len(pdf))); self.send_header("Cache-Control", "no-store")
@@ -1220,9 +1215,13 @@ class Handler(SimpleHTTPRequestHandler):
         except ValueError: n = -1
         if n < 0 or n > 80 * 1048576: return self.send_json(dict(ok=False, error="Файл слишком большой (больше 80 МБ)."), 413)
         data = self.rfile.read(n)
-        if u.path in ("/api/sync", "/api/discounts", "/api/discounts/rollback", "/api/discounts/pages", "/api/discounts/drafts", "/api/discounts/drafts/delete", "/api/customers/refresh") and not self.keyed(q): return self.need_key()
+        if u.path in ("/api/sync", "/api/discounts", "/api/discounts/rollback", "/api/discounts/pages", "/discounts/pdf", "/api/discounts/drafts", "/api/discounts/drafts/delete", "/api/customers/refresh") and not self.keyed(q): return self.need_key()
         if u.path == "/api/customers/refresh": return self.api(lambda: customerspanel.refresh(full=q.get("full") == "1"))
         if u.path == "/api/sync": return self.api(syncpanel.start)
+        if u.path == "/discounts/pdf":
+            try: body = json.loads(data.decode("utf-8")); assert isinstance(body, dict)
+            except (ValueError, AssertionError): return self.send_json(dict(ok=False, error="Запит не розібрати."), 400)
+            return self.selection_pdf(body)
         if u.path == "/api/discounts/pages":
             try: body = json.loads(data.decode("utf-8")); assert isinstance(body, dict)
             except (ValueError, AssertionError): return self.send_json(dict(ok=False, error="Запит не розібрати."), 400)

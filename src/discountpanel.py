@@ -524,50 +524,49 @@ def scope_apply(body, who=None):
     with open(f, "a", encoding="utf-8") as fh: fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
     return dict(ok=True, applied=len(plan), plan=plan, hidden_on_site=sum(1 for v in hs_upd.values() if v == 0), drafted_in_shopify=sum(1 for v in shop_upd.values() if v == "DRAFT"))
 
-# ─── a selection as a PDF (04.12.2026, «можливість вигрузки добірки у пдф»; «ціни мають бути саме з юсд цін з хорошопу, не гривневі») ───
-def selection_html(store, page):
-    """The products of one selection (a Horoshop section) or one Shopify promo page as a printable catalogue: photo, English name,
-    article, price in dollars. For Horoshop the dollars are what its storefront shows in USD — the гривня price ÷ the site's rate,
-    whole dollars (horoshop.usd); for Shopify they are the store's own prices. Products hidden on the storefront are left out.
+# ─── the rows on the screen as a PDF (04.12.2026 «вигрузка добірки у пдф», «ціни саме з юсд цін з хорошопу»; 05.12.2026 «не ті знижки —
+# робити компактною таблицею і виводити поточну вибірку на екрані») ───
+def selection_html(body):
+    """body = {store, title, rows: [{article, full, now, pct}]} — what the page shows right now, in its order and with the prices and
+    discounts as they stand in the table (a change not yet written counts too). → a compact A4 table: picture, article, English name,
+    price, full price, discount. Dollars: for Horoshop the гривня figures ÷ the site's rate, whole dollars (what its storefront shows
+    in USD); for Shopify the figures are dollars already. The discount is printed as it is set — a percentage stays that percentage
+    (15 % is «−15%», not the 14 % that two rounded dollar prices would give); an amount discount is the difference in dollars.
     → (html, title, count) or raises ValueError with a message for the manager."""
     import html as E
-    shopify = store == "shopify"; d = shop_rows() if shopify else rows(); rate = d["rate"]
-    try: page = int(page)
-    except (TypeError, ValueError): raise ValueError("Не вказано добірку.")
-    pg = next((x for x in d["pages"] if x["id"] == page), None)
-    if not pg: raise ValueError("Такої добірки немає.")
-    rs = [r for r in d["rows"] if page in r["pages"] and r["shown"]]
-    if not rs: raise ValueError("У добірці немає товарів, показаних у магазині.")
-    def usd(v): return int(v) if shopify else H.usd(v, rate)
-    def pic(r): return (r.get("thumb") or "").replace("120x120l80nn0", "480x480l85nn0") or r.get("pic") or ""
-    def price(r):
-        now, full = usd(r["now"]), usd(r["full"])
-        return f'<b>${now}</b>' + (f' <s>${full}</s> <i>−{round((1 - now / full) * 100)}%</i>' if full > now else "")
-    groups = {}                                                   # the sizes of one product stand in one card
-    for r in rs: groups.setdefault(r.get("pid") or r["parent"], []).append(r)
-    cards = []
-    for g in groups.values():
-        r = g[0]; prices = [price(x) for x in g]; name = E.escape(r.get("name_en") or r["name"])
-        img = f'<img src="{E.escape(pic(r))}" alt="">' if pic(r) else '<span class="ph"></span>'
-        if len(set(prices)) == 1: body = f'<span class="a">{E.escape(", ".join(x["article"] for x in g))}</span><span class="p">{prices[0]}</span>'
-        else: body = "".join(f'<span class="p v"><em>{E.escape(x["article"])}</em> {pr}</span>' for x, pr in zip(g, prices))
-        cards.append(f'<a class="c" href="{E.escape(r.get("link") or "#")}">{img}<span class="n">{name}</span>{body}</a>')
+    shopify = body.get("store") == "shopify"; d = shop_rows() if shopify else rows(); rate = d["rate"]
+    by = {r["article"]: r for r in d["rows"]}; want = [x for x in (body.get("rows") or []) if isinstance(x, dict) and x.get("article") in by][:3000]
+    if not want: raise ValueError("На екрані немає товарів для PDF.")
+    def usd(v): return int(round(float(v))) if shopify else H.usd(float(v), rate)
+    trs = []
+    for i, x in enumerate(want, 1):
+        r = by[x["article"]]
+        try: full, now = usd(x.get("full", r["full"])), usd(x.get("now", r["now"])); pct = float(x.get("pct") or 0)
+        except (TypeError, ValueError): full, now, pct = usd(r["full"]), usd(r["now"]), 0
+        off = full > now
+        disc = (f"−{pct:g}%" if 0 < pct < 100 else f"−${full - now}") if off else ""
+        img = f'<img src="{E.escape(r["thumb"].replace("120x120l80nn0", "72x72l85nn0"))}" alt="">' if r.get("thumb") else ""   # a 72 px picture: Chromium embeds pictures losslessly, a bigger one makes a heavy file
+        trs.append(f'<tr><td class="i">{i}</td><td class="t">{img}</td><td class="a">{E.escape(r["article"])}</td><td class="n">{E.escape(r.get("name_en") or r["name"])}</td>'
+                   f'<td class="p"><b>${now}</b></td><td class="p o">{("$%d" % full) if off else ""}</td><td class="p d">{disc}</td></tr>')
     site = "shop.obiimy.world" if shopify else "obiimy.world"
-    title = pg["title"].split(" / ")[-1]
+    title = str(body.get("title") or "").strip()[:120] or "Price list"
     fonts = (ROOT / "brand" / "fonts").as_uri(); logo = (ROOT / "brand" / "logo-ink.svg").as_uri()
     doc = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{E.escape(title)}</title><style>
 @font-face{{font-family:M;font-weight:400;src:url({fonts}/Montserrat-Regular.ttf)}}@font-face{{font-family:M;font-weight:500;src:url({fonts}/Montserrat-Medium.ttf)}}@font-face{{font-family:M;font-weight:600;src:url({fonts}/Montserrat-SemiBold.ttf)}}
-@page{{size:A4;margin:14mm 12mm 14mm}}*{{box-sizing:border-box}}body{{margin:0;font:400 10pt/1.35 M,Helvetica,Arial,sans-serif;color:#141110}}
-header{{display:flex;align-items:flex-end;gap:14px;border-bottom:1px solid #141110;padding-bottom:10px;margin-bottom:14px}}header img{{height:30px}}header h1{{font:500 20pt/1.1 M;margin:0;flex:1;text-align:right}}
-.m{{color:#6b645c;font-size:8.5pt;margin:-6px 0 14px;text-align:right}}
-.g{{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 10px}}.c{{display:flex;flex-direction:column;break-inside:avoid;color:inherit;text-decoration:none}}
-.c img,.c .ph{{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;background:#f1ece3;display:block;margin-bottom:6px}}
-.n{{font-weight:500;font-size:8.5pt}}.a{{color:#6b645c;font-size:7.5pt}}.p{{margin-top:2px;font-size:10pt}}.p b{{font-weight:600}}.p s{{color:#6b645c;font-size:9pt}}.p i{{font-style:normal;color:#b3261e;font-size:9pt}}.p.v{{font-size:8.5pt}}.p em{{font-style:normal;color:#6b645c;font-size:8pt;margin-right:4px}}
-footer{{margin-top:16px;border-top:1px solid #e6e0d6;padding-top:8px;color:#6b645c;font-size:8.5pt;display:flex;justify-content:space-between}}
+@page{{size:A4;margin:12mm 11mm 12mm}}*{{box-sizing:border-box}}body{{margin:0;font:400 8.5pt/1.25 M,Helvetica,Arial,sans-serif;color:#141110}}
+header{{display:flex;align-items:flex-end;gap:14px;border-bottom:1px solid #141110;padding-bottom:8px;margin-bottom:4px}}header img{{height:24px}}header h1{{font:500 15pt/1.1 M;margin:0;flex:1;text-align:right}}
+.m{{color:#6b645c;font-size:8pt;margin:0 0 8px;text-align:right}}
+table{{width:100%;border-collapse:collapse}}thead{{display:table-header-group}}tr{{break-inside:avoid}}
+th{{text-align:left;font-weight:500;font-size:7pt;text-transform:uppercase;letter-spacing:.04em;color:#6b645c;padding:4px 6px;border-bottom:1px solid #141110}}
+td{{padding:1.5px 6px;border-bottom:1px solid #e6e0d6;vertical-align:middle}}
+.i{{width:7mm;color:#9a9288;font-size:7pt;text-align:right}}.t{{width:7.5mm;padding:1px 2px}}.t img{{width:6mm;height:6mm;object-fit:cover;border-radius:2px;display:block;background:#f1ece3}}
+.a{{width:27mm;color:#6b645c;font-size:7.5pt;white-space:nowrap}}.p{{width:17mm;text-align:right;white-space:nowrap}}th.p{{text-align:right}}.p b{{font-weight:600;font-size:9pt}}.o{{color:#6b645c;text-decoration:line-through}}th.o{{text-decoration:none}}.d{{color:#b3261e;font-weight:500}}
+footer{{margin-top:8px;color:#6b645c;font-size:8pt;display:flex;justify-content:space-between}}
 </style></head><body><header><img src="{logo}" alt="OBIIMY"><h1>{E.escape(title)}</h1></header>
-<p class="m">{len(cards)} items · prices in USD as of {time.strftime("%d.%m.%Y")}</p>
-<div class="g">{"".join(cards)}</div><footer><span>{site}</span><span>{time.strftime("%d.%m.%Y")}</span></footer></body></html>"""
-    return doc, title, len(cards)
+<p class="m">{len(trs)} items · prices in USD as of {time.strftime("%d.%m.%Y")}</p>
+<table><thead><tr><th class="i">#</th><th class="t"></th><th>Article</th><th>Product</th><th class="p">Price</th><th class="p o">Full price</th><th class="p">Discount</th></tr></thead><tbody>{"".join(trs)}</tbody></table>
+<footer><span>{site}</span><span>{time.strftime("%d.%m.%Y")}</span></footer></body></html>"""
+    return doc, title, len(trs)
 
 PAGE = r"""<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Знижки</title>
@@ -621,7 +620,7 @@ button.ghost{appearance:none;border:1px solid var(--line);border-radius:999px;ba
 .le ul{margin:6px 0 0;padding-left:18px;color:var(--muted);font-size:13px}.le li b{color:var(--ink);font-weight:500}
 .empty{padding:28px;text-align:center;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:12px}
 </style></head><body><main>
-<div class="hd"><h1 id="ttl">Знижки</h1><span class="stores" id="stores"><a data-store="horoshop">Хорошоп</a><a data-store="shopify">Shopify</a></span><span class="hid" id="at"></span><span class="sp"></span><button class="ghost sm" id="reload">Оновити з Хорошопу</button><button class="ghost sm" id="pdfbtn" data-act="pdf" disabled>PDF добірки</button></div>
+<div class="hd"><h1 id="ttl">Знижки</h1><span class="stores" id="stores"><a data-store="horoshop">Хорошоп</a><a data-store="shopify">Shopify</a></span><span class="hid" id="at"></span><span class="sp"></span><button class="ghost sm" id="reload">Оновити з Хорошопу</button><button class="ghost sm" id="pdfbtn" data-act="pdf" title="PDF-таблиця товарів, показаних зараз на екрані (з урахуванням фільтрів і пошуку), ціни в доларах">PDF показаного</button></div>
 <section class="panel">
  <div class="row"><div class="search"><span class="ico">⌕</span><input type="search" id="q" placeholder="Пошук: назва, артикул, категорія, колекція…" autocomplete="off"><kbd id="qk">/</kbd><button class="x" id="qx" hidden title="очистити (Esc)">×</button></div></div>
  <div class="row" id="pops"></div>
@@ -700,7 +699,7 @@ for(const p of POPS)if(p.opts){p.text=()=>(p.opts.find(o=>o[0]===F[p.id])||p.opt
 const pill=p=>'<details class="pop'+(p.g?' g r':'')+(p.mode?' mode':'')+(p.id==='typ'||p.id==='wh'||p.id==='pg'||p.id==='draft'?' w':'')+'" data-pop="'+p.id+'"><summary>'+(p.g?'':p.l+': ')+'<b></b></summary><div class="menu"></div></details>';
 $('pops').innerHTML=POPS.filter(p=>!p.g).map(pill).join('');$('gpops').innerHTML=POPS.filter(p=>p.g).map(pill).join('');
 function bind(){$('q').value=F.q;$('qx').hidden=!F.q;$('qk').hidden=!!F.q;menus();}
-function menus(){{const b=$('pdfbtn'),pg=PAGES.find(p=>p.id===PAGE());if(b&&!/Збираю/.test(b.textContent)){b.disabled=!pg;b.textContent=pg?'PDF: '+(pg.title.split(' / ').pop()):(SH?'PDF промосторінки':'PDF добірки');b.title=pg?'PDF цієї '+(SH?'сторінки':'добірки')+': товари, показані в магазині, ціни в доларах':'Спершу виберіть '+(SH?'промосторінку у фільтрі «Промосторінка»':'добірку у фільтрі «Добірка»')}}for(const p of POPS){const d=document.querySelector('[data-pop="'+p.id+'"]');d.querySelector('b').textContent=(p.g?p.l+': ':'')+p.text();d.classList.toggle('on',!!p.on());d.querySelector('.menu').innerHTML=p.menu();}}
+function menus(){for(const p of POPS){const d=document.querySelector('[data-pop="'+p.id+'"]');d.querySelector('b').textContent=(p.g?p.l+': ':'')+p.text();d.classList.toggle('on',!!p.on());d.querySelector('.menu').innerHTML=p.menu();}}
 function set(k,v){F[k]=v;saveF();menus();render();}
 async function load(keepMsg,fresh){ $('load').hidden=false;$('groups').innerHTML='';CH={};OP={};SC={};upd(keepMsg);
  const r=await api('/api/discounts'+(fresh?'?refresh=1':''),{cache:'no-store'});const d=await r.json();$('load').hidden=true;$('stale').hidden=!d.stale;$('stale').textContent=d.stale||'';
@@ -786,8 +785,11 @@ document.addEventListener('click',e=>{const t=e.target;
  if(t.dataset.act==='newpage'){const title=(prompt('Назва нової промосторінки Shopify (англійською — її побачать покупці)')||'').trim();if(!title)return;$('msg').textContent='Створюю сторінку…';$('msg').className='msg';
   api('/api/discounts/pages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,store:STORE})}).then(r=>r.json()).then(d=>{if(!d.ok){$('msg').textContent=d.error||'Помилка';$('msg').className='msg bad';return}
    PAGES.push(d.page);PAGES.sort((a,b)=>a.title.localeCompare(b.title));PG={};F.pg=String(d.page.id);saveF();menus();upd(true);render();$('msg').innerHTML='Сторінку «'+esc(d.page.title)+'» створено: <a href="'+esc(d.page.url)+'" target="_blank" rel="noopener">'+esc(d.page.url)+'</a>. Позначте товари галочками й натисніть «Застосувати».'+(d.warning?' '+esc(d.warning):'');$('msg').className='msg ok';loadLog();});return;}
- if(t.dataset.act==='pdf'){if(Object.keys(PG).length&&!confirm('Є незаписані зміни добірки — у PDF потрапить те, що вже записано в магазин. Продовжити?'))return;t.disabled=true;const old=t.textContent;t.textContent='Збираю PDF…';
-  api('/discounts/pdf?page='+PAGE()).then(async r=>{if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.error||('помилка '+r.status))}const b=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(r.headers.get('X-File-Name')||'obiimy-selection')+'.pdf';document.body.appendChild(a);a.click();a.remove();$('msg').textContent='PDF готовий.';$('msg').className='msg ok'}).catch(e=>{$('msg').textContent='PDF не зібрано: '+e.message;$('msg').className='msg bad'}).finally(()=>{t.disabled=false;t.textContent=old;menus()});return;}
+ if(t.dataset.act==='pdf'){const arts=[...document.querySelectorAll('tr[data-a]')].map(x=>x.dataset.a);if(!arts.length){$('msg').textContent='На екрані немає товарів для PDF.';$('msg').className='msg bad';return;}
+  const rws=arts.map(a=>{const r=ROWS.find(x=>x.article===a),c=effc(r),full=fullOf(r),bad=c.kind!=='none'&&invalid(r,c.kind,c.value),now=c.kind==='none'||bad?full:newPrice(r,c.kind,c.value);return{article:a,full,now,pct:c.kind==='pct'&&!bad?c.value:0}});
+  const pg=PAGES.find(p=>p.id===PAGE()),title=pg&&F.onlyp?pg.title.split(' / ').pop():(F.q.trim()||'');
+  t.disabled=true;const old=t.textContent;t.textContent='Збираю PDF…';
+  api('/discounts/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({store:STORE,title,rows:rws})}).then(async r=>{if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.error||('помилка '+r.status))}const b=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(r.headers.get('X-File-Name')||'obiimy-price-list')+'.pdf';document.body.appendChild(a);a.click();a.remove();$('msg').textContent='PDF готовий: '+rws.length+' арт.'+(nchg()?' Незаписані зміни знижок і цін у ньому враховано.':'');$('msg').className='msg ok'}).catch(e=>{$('msg').textContent='PDF не зібрано: '+e.message;$('msg').className='msg bad'}).finally(()=>{t.disabled=false;t.textContent=old});return;}
  if(t.dataset.act==='tall')set('types',[]);
  if(t.dataset.act==='whsale')set('wh',WH.filter(w=>!/швея|реклама/i.test(w.name)).map(w=>String(w.id)));
  if(t.dataset.act==='whdef')set('wh',[DEFWH]);

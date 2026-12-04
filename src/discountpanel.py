@@ -397,8 +397,8 @@ def _shop_fmt(now, full, ov):
 
 def _shop_write(want, who, kind, extra=None, pages=None):
     """want = {article: the new override {price, kind, value}} → the Shopify variants and the file. One log entry, as on the Horoshop side."""
-    d = rows(True); rate = d["rate"]; hr = {r["article"]: r for r in d["rows"]}; sv = _shop_variants(True)
-    if d.get("stale"): return dict(ok=False, error=d["stale"] + " Записати зміни зараз не вийде."); ovs = dict(H.shop_overrides(_seed_rows(d["rows"]), rate) or {})
+    d = rows(); rate = d["rate"]; hr = {r["article"]: r for r in d["rows"]}; sv = _shop_variants(True)   # the catalogue the page shows (even the previous one when Horoshop refuses): a Shopify write must not wait for Horoshop
+    ovs = dict(H.shop_overrides(_seed_rows(d["rows"]), rate) or {})
     plan, byprod = [], {}
     for a, new in want.items():
         r = hr.get(a); hit = sv.get(a)

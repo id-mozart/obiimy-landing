@@ -1115,7 +1115,7 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/sync": return self.send_bytes(marketingnav.wrap(syncpanel.PAGE, "sync").encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/api/sync": return self.api(syncpanel.state)
         if u.path == "/discounts": return self.send_bytes(marketingnav.wrap(discountpanel.PAGE, "discounts").encode("utf-8"), "text/html; charset=utf-8")
-        if u.path == "/api/discounts": return self.api(discountpanel.shop_rows if q.get("store") == "shopify" else discountpanel.rows)
+        if u.path == "/api/discounts": return self.api(lambda: (discountpanel.shop_rows if q.get("store") == "shopify" else discountpanel.rows)(q.get("refresh") == "1"))
         if u.path == "/api/pages": return self.api(api_pages)
         if u.path == "/api/library": return self.api(api_library)
         if u.path == "/api/versions": return self.api(api_versions)

@@ -134,7 +134,31 @@ def stock_map(force=False):
         sys.stderr.write(f"keycrm stocks: {e}\n")
     return _stock_cache["map"] or out
 
-def rows():
+CAT_FILE = ROOT / "data" / "horoshop" / "discounts-catalog.json"   # the last catalogue the page got: shown when Horoshop does not answer
+_cat = {"at": 0, "data": None}
+
+def rows(force=False):
+    """The catalogue for the page, asked from Horoshop at most once in five minutes (its API allows a limited number of requests an
+    hour; 04.12.2026 the limit was hit and the page showed an error). «Оновити» and every write ask anew. When Horoshop refuses, the
+    previous catalogue is returned with `stale` — a line for the page that says so and from when it is."""
+    if not force and _cat["data"] and time.time() - _cat["at"] < 300: return _cat["data"]
+    try: d = _rows_live()
+    except BaseException as e:
+        if isinstance(e, KeyboardInterrupt): raise
+        old = _cat["data"]
+        if not old and CAT_FILE.exists():
+            try: old = json.loads(CAT_FILE.read_text(encoding="utf-8"))
+            except ValueError: old = None
+        if not old: raise RuntimeError(str(e)) if isinstance(e, SystemExit) else e
+        m = re.search(r"Retry after (\d+) seconds", str(e))
+        why = ("ліміт запитів до Хорошопу на годину вичерпано, спробуйте за %d хв" % (int(m.group(1)) // 60 + 1)) if m else str(e)[:160]
+        return dict(old, stale="Хорошоп зараз не відповідає (%s). Показано попередню версію каталогу — на %s; ціни й знижки могли змінитися." % (why, old.get("at", "?")))
+    _cat.update(at=time.time(), data=d)
+    try: CAT_FILE.parent.mkdir(parents=True, exist_ok=True); CAT_FILE.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    except OSError: pass
+    return d
+
+def _rows_live():
     """The catalogue as the page needs it: one row per article, the category path (the product type), the full price, the current discount,
     the price the storefront charges, the stock on every KeyCRM warehouse and the storefront sections the product sits in."""
     h = H.Horoshop(); prods = h.products(includedParams=FIELDS); rate = h.rates().get("USD") or 35.5
@@ -221,7 +245,7 @@ def _apply(body, who=None):
     merged = {}
     for u in prods: merged.setdefault(u["article"], {"article": u["article"]}).update(u)   # price and page changes of one article in one import row
     prods = list(merged.values())
-    _import(h, prods, plan)
+    _import(h, prods, plan); _cat["at"] = 0
     entry = dict(id=uuid.uuid4().hex[:10], at=time.strftime("%Y-%m-%d %H:%M:%S"), kind="apply", who=who or {}, items=plan, applied=len(prods), page=page_title or None)
     _log_write(entry)
     return dict(ok=True, applied=len(prods), plan=plan, entry_id=entry["id"])
@@ -250,7 +274,7 @@ def _rollback(body, who=None):
     merged = {}
     for u in prods: merged.setdefault(u["article"], {"article": u["article"]}).update(u)
     prods = list(merged.values())
-    _import(h, prods, plan)
+    _import(h, prods, plan); _cat["at"] = 0
     entry = dict(id=uuid.uuid4().hex[:10], at=time.strftime("%Y-%m-%d %H:%M:%S"), kind="rollback", rollback_of=eid, who=who or {}, items=plan, applied=len(prods))
     _log_write(entry)
     return dict(ok=True, applied=len(prods), plan=plan, entry_id=entry["id"])
@@ -348,7 +372,7 @@ def _seed_rows(hrows):
     return [dict(article=r["article"], price=(r["full"] if r["kind"] != "amt" else r["now"]), price_old=(r["full"] if r["kind"] == "amt" else 0), discount=r["pct"]) for r in hrows]
 
 def shop_rows(force=False):
-    d = rows(); rate = d["rate"]; sv = _shop_variants(force); ovs = H.shop_overrides(_seed_rows(d["rows"]), rate) or {}; out = []
+    d = rows(force); rate = d["rate"]; sv = _shop_variants(force); ovs = H.shop_overrides(_seed_rows(d["rows"]), rate) or {}; out = []
     pgs = shop_pages(force)
     for r in d["rows"]:
         hit = sv.get(r["article"])
@@ -373,7 +397,8 @@ def _shop_fmt(now, full, ov):
 
 def _shop_write(want, who, kind, extra=None, pages=None):
     """want = {article: the new override {price, kind, value}} → the Shopify variants and the file. One log entry, as on the Horoshop side."""
-    d = rows(); rate = d["rate"]; hr = {r["article"]: r for r in d["rows"]}; sv = _shop_variants(True); ovs = dict(H.shop_overrides(_seed_rows(d["rows"]), rate) or {})
+    d = rows(True); rate = d["rate"]; hr = {r["article"]: r for r in d["rows"]}; sv = _shop_variants(True)
+    if d.get("stale"): return dict(ok=False, error=d["stale"] + " Записати зміни зараз не вийде."); ovs = dict(H.shop_overrides(_seed_rows(d["rows"]), rate) or {})
     plan, byprod = [], {}
     for a, new in want.items():
         r = hr.get(a); hit = sv.get(a)
@@ -492,7 +517,7 @@ def scope_apply(body, who=None):
     if notes:
         for it in plan: it["result"] = "; ".join(notes)
         return dict(ok=False, error="Не записано: " + "; ".join(notes), plan=plan)
-    H.scope_save(items); _shop_cache["at"] = 0
+    H.scope_save(items); _shop_cache["at"] = 0; _cat["at"] = 0
     entry = dict(id=uuid.uuid4().hex[:10], at=time.strftime("%Y-%m-%d %H:%M:%S"), kind="scope", who=who or {}, items=plan, applied=len(plan), store=body.get("store") or "horoshop")
     f = SHOP_LOG if body.get("store") == "shopify" else LOG
     f.parent.mkdir(parents=True, exist_ok=True)
@@ -602,6 +627,7 @@ button.ghost{appearance:none;border:1px solid var(--line);border-radius:999px;ba
  <div class="row" id="pops"></div>
  <div class="row"><span class="sum" id="sum"></span><button class="clear" id="reset" hidden>скинути фільтри</button><span class="sp"></span><span class="row" id="gpops"></span></div>
 </section>
+<div class="empty" id="stale" hidden style="color:var(--bad);text-align:left;padding:12px 16px"></div>
 <div id="load"><div class="hid" style="margin:0 0 8px">Завантажую каталог із Хорошопу й залишки з KeyCRM…</div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
 <div id="groups"></div>
 <details class="how"><summary>Як це працює</summary><p id="hows" hidden>Тут товари, які є і в Хорошопі, і в Shopify (shop.obiimy.world); ціни в доларах. Повна ціна йде з Хорошопу: гривні, поділені на курс сайту. Якщо вписати «Свою ціну», Shopify триматиме її, хоч би як змінювалися ціна в Хорошопі й курс; порожнє поле повертає ціну з Хорошопу. Промосторінка — окрема сторінка магазину Shopify (фільтр «Промосторінка» → «+ нова промосторінка»): створюється звідси, товари ставляться на неї галочками, адреса виду shop.obiimy.world/collections/назва; у меню магазину вона не з’являється сама. Колекції сайту (Solo, Awakening…) переносить синхронізація, тут їх немає. «Де продається»: за умовчанням товар в обох магазинах; «лише Хорошоп» ховає його в Shopify, «лише Shopify» — на obiimy.world, і синхронізація такий товар більше не чіпає; у товару «лише Shopify» ціна береться з самого Shopify, а не з Хорошопу. Знижка тут — лише для Shopify, у відсотках (1–99) або в доларах від повної ціни; знижки Хорошопу сюди не потрапляють, і навпаки. «Застосувати» одразу міняє ціни в Shopify; <a href="/sync" id="lnk">синхронізація</a> ці знижки й ціни не скидає. Позначка «у Shopify ще …» означає, що ціна в магазині відстає від розрахованої (змінився курс або ціна в Хорошопі) — її вирівняє синхронізація. Запис можна відкотити з журналу внизу.</p><p id="howh">Тут усі товари obiimy.world. Пошук шукає за назвою, артикулом, категорією й колекцією (кілька слів — усі мають збігтися). Фільтри: тип товару (категорія сайту), склад KeyCRM (один, кілька або всі разом; Bimp оновлює залишки кожні 15 хв), діапазон залишку, знижка, наявність на сайті, добірка. «Де продається»: за умовчанням товар в обох магазинах; «лише Хорошоп» ховає його в Shopify, «лише Shopify» — на obiimy.world, і синхронізація такий товар більше не чіпає (усі розміри товару перемикаються разом). Знижка задається у відсотках (1–99) або в гривнях від повної ціни; поруч одразу видно нову ціну, перед записом — список змін. Записується в Хорошоп кнопкою «Застосувати». Shopify цих знижок не отримує: у нього свої знижки й ціни — перемикач «Shopify» вгорі сторінки. Добірка — це сторінка-розділ Хорошопу (SALE, Новинки, Чорна п’ятниця…): галочка в рядку додає товар на сторінку, зняття — прибирає, записується тією ж кнопкою. Чернетка зберігає і знижки, і зміни добірки — можна підготувати Чорну п’ятницю заздалегідь і викласти одним «Застосувати». Нову сторінку створюють в адмінці Хорошопу (Каталог → Розділи → новий розділ під «Каталог»), API їх не створює; тут вона з’явиться після «Оновити з Хорошопу». Є також <a href="/portrait" id="lnk2">портрет клієнта</a> і <a href="/customers" id="lnk3">список клієнтів</a> для розсилок.</p></details>
@@ -676,8 +702,8 @@ $('pops').innerHTML=POPS.filter(p=>!p.g).map(pill).join('');$('gpops').innerHTML
 function bind(){$('q').value=F.q;$('qx').hidden=!F.q;$('qk').hidden=!!F.q;menus();}
 function menus(){{const b=$('pdfbtn'),pg=PAGES.find(p=>p.id===PAGE());if(b&&!/Збираю/.test(b.textContent)){b.disabled=!pg;b.textContent=pg?'PDF: '+(pg.title.split(' / ').pop()):(SH?'PDF промосторінки':'PDF добірки');b.title=pg?'PDF цієї '+(SH?'сторінки':'добірки')+': товари, показані в магазині, ціни в доларах':'Спершу виберіть '+(SH?'промосторінку у фільтрі «Промосторінка»':'добірку у фільтрі «Добірка»')}}for(const p of POPS){const d=document.querySelector('[data-pop="'+p.id+'"]');d.querySelector('b').textContent=(p.g?p.l+': ':'')+p.text();d.classList.toggle('on',!!p.on());d.querySelector('.menu').innerHTML=p.menu();}}
 function set(k,v){F[k]=v;saveF();menus();render();}
-async function load(keepMsg){ $('load').hidden=false;$('groups').innerHTML='';CH={};OP={};SC={};upd(keepMsg);
- const r=await api('/api/discounts',{cache:'no-store'});const d=await r.json();$('load').hidden=true;
+async function load(keepMsg,fresh){ $('load').hidden=false;$('groups').innerHTML='';CH={};OP={};SC={};upd(keepMsg);
+ const r=await api('/api/discounts'+(fresh?'?refresh=1':''),{cache:'no-store'});const d=await r.json();$('load').hidden=true;$('stale').hidden=!d.stale;$('stale').textContent=d.stale||'';
  if(!d.ok){$('groups').innerHTML='<div class="empty"><span class="msg bad">'+esc(d.error||'Помилка')+'</span> <button class="ghost sm" onclick="load()">Спробувати ще раз</button></div>';return}
  ROWS=d.rows;ROWS.forEach((r,i)=>{r.i=i;r.hay=[r.name,r.article,r.parent,r.category,...(r.collections||[]),r.crm_sku||''].join(' ').toLowerCase();});
  PAGES=d.pages||[];WH=d.warehouses||[];DEFWH=String(d.warehouse||1);
@@ -779,7 +805,7 @@ $('qx').onclick=()=>{F.q='';bind();saveF();render();$('q').focus();};
 $('q').onkeydown=e=>{if(e.key==='Escape'){F.q='';bind();saveF();render();}};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.pop[open]').forEach(d=>d.open=false);if(e.key==='/'&&!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)){e.preventDefault();$('q').focus();$('q').select();}});
 const nchg=()=>new Set([...Object.keys(CH),...Object.keys(PG),...Object.keys(OP),...Object.keys(SC)]).size;
-$('reload').onclick=()=>{const n=nchg();if(n&&!confirm('Є '+n+' незбережених змін. Оновити каталог і скинути їх?'))return;load();};
+$('reload').onclick=()=>{const n=nchg();if(n&&!confirm('Є '+n+' незбережених змін. Оновити каталог і скинути їх?'))return;load(false,true);};
 window.addEventListener('beforeunload',e=>{if(nchg()){e.preventDefault();e.returnValue='';}});
 const fmt=s=>s.alt_parent&&s.price===undefined?('розділи: '+(s.alt_parent.length?s.alt_parent.join(', '):'—')):(s.discount?('−'+s.discount+'% від '+money(s.price)):(s.price_old>s.price?(money(s.price)+' (повна '+money(s.price_old)+')'):money(s.price)));
 const fmtPg=i=>i.after&&i.after.op?(i.after.op==='scope'?'де продається: '+esc(i.after.was||'')+' → '+esc(i.after.page_title):i.after.op==='add'?'додано на сторінку «'+esc(i.after.page_title)+'»':i.after.op==='remove'?'прибрано зі сторінки «'+esc(i.after.page_title)+'»':'повернуто розділи'+(i.after.page_title?' («'+esc(i.after.page_title)+'»)':'')):null;

@@ -84,6 +84,50 @@ def full_uah(p):
 def usd(price_uah, rate):
     return int(round(float(price_uah) / rate)) if price_uah else 0
 
+# ─── Shopify's own prices and discounts (04.12.2026: «отдельно применять скидки для шопифай и для хорошопа, и цены тоже») ───
+SHOP_PRICES = OUT / "shopify-prices.json"   # {"items": {article: {"price": own full price in $ or None, "kind": "pct" | "amt" | "", "value": % or $}}}
+
+def shop_overrides(prods=None, rate=None):
+    """What the «Знижки» page set for Shopify, by article. A Horoshop discount no longer reaches Shopify: the only discounts there are
+    the ones in this file. The first call that is given the catalogue writes the file from the discounts Horoshop has at that moment —
+    exactly what a sync would have put into Shopify — and from then on the two stores go apart. None when there is no file and no catalogue."""
+    if SHOP_PRICES.exists():
+        try: return json.loads(SHOP_PRICES.read_text(encoding="utf-8")).get("items") or {}
+        except ValueError: sys.exit("shopify-prices.json зіпсований — ціни Shopify не чіпаю")
+    if prods is None or not rate: return None
+    items = {}
+    for q in prods:
+        a = q.get("article")
+        if not a: continue
+        pct = float(q.get("discount") or 0); full = usd(full_uah(q), rate); now = usd(effective_uah(q), rate)
+        if pct: items[a] = dict(price=None, kind="pct", value=pct)
+        elif full > now: items[a] = dict(price=None, kind="amt", value=full - now)
+    shop_overrides_save(items, seeded=time.strftime("%Y-%m-%d %H:%M"))
+    return items
+
+def shop_overrides_save(items, seeded=None):
+    OUT.mkdir(parents=True, exist_ok=True); old = {}
+    if SHOP_PRICES.exists():
+        try: old = json.loads(SHOP_PRICES.read_text(encoding="utf-8"))
+        except ValueError: old = {}
+    tmp = SHOP_PRICES.with_suffix(".tmp")
+    tmp.write_text(json.dumps(dict(seeded=seeded or old.get("seeded"), updated=time.strftime("%Y-%m-%d %H:%M"), items=items), ensure_ascii=False, indent=0), encoding="utf-8")
+    tmp.replace(SHOP_PRICES)
+
+def shop_base(p, rate):
+    """The full Shopify price that follows Horoshop: its full гривня price ÷ the site's rate, whole dollars."""
+    return usd(full_uah(p), rate)
+
+def shop_price(p, rate, ov):
+    """(price to charge, full price) in whole dollars for Shopify: the own full price if one is set, else the Horoshop one converted;
+    less the Shopify discount, if any. A percentage without an own price is taken from the гривня price, as the storefront does."""
+    ov = ov or {}; own = ov.get("price"); full = int(round(float(own))) if own else shop_base(p, rate)
+    kind, v = ov.get("kind") or "", float(ov.get("value") or 0)
+    if kind == "pct" and 0 < v < 100: now = int(round(full * (1 - v / 100))) if own else usd(full_uah(p) * (1 - v / 100), rate)
+    elif kind == "amt" and 0 < v < full: now = int(round(full - v))
+    else: now = full
+    return now, full
+
 def presence(p):
     return L(p.get("presence"), "en").strip() or "?"
 
@@ -132,11 +176,12 @@ def cmd_report():
     for pr in sp:
         for v in pr["variants"]["nodes"]:
             if v.get("sku"): sv.setdefault(v["sku"].strip(), (pr, v))
+    ovs = shop_overrides(prods, rate)                              # Shopify's own discounts and prices; written on the first run
     matched, changes, same, only_shop, only_hs = [], [], [], [], []
     for sku, (pr, v) in sv.items():
         p = hs.get(sku) or (hs.get(alias(sku)) if alias(sku) not in sv else None)
         if not p: only_shop.append((sku, pr["title"], pr["status"], v["price"])); continue
-        new = usd(effective_uah(p), rate); old = float(v["price"])
+        new = shop_price(p, rate, ovs.get(p["article"]))[0]; old = float(v["price"])
         matched.append(sku)
         row = dict(sku=sku, hs_article=p["article"], title=pr["title"], status=pr["status"], old_usd=old, new_usd=new, uah=p["price"], discount=p.get("discount") or 0, full_usd=usd(p["price"], rate), presence=presence(p), shown=int(p.get("display_in_showcase") or 0), variant_id=v["id"], product_id=pr["id"])
         (changes if abs(old - new) >= 0.5 else same).append(row)
@@ -239,11 +284,12 @@ def cmd_prices(apply=False):
     prods = json.loads((OUT / "products.json").read_text()); hs = {p["article"]: p for p in prods}
     sp = json.loads((OUT / "shopify-before.json").read_text())
     sv = {v["sku"]: (pr, v) for pr in sp for v in pr["variants"]["nodes"] if v.get("sku")}
+    ovs = shop_overrides(prods, rep["rate"])
     plan = {}                                                      # product id → [variant inputs]
     for sku, (pr, v) in sv.items():
         p = hs.get(sku) or (hs.get(alias(sku)) if alias(sku) not in sv else None)
         if not p: continue
-        new = usd(effective_uah(p), rep["rate"]); full = usd(full_uah(p), rep["rate"])
+        new, full = shop_price(p, rep["rate"], ovs.get(p["article"]))
         inp = {"id": v["id"]}
         if abs(float(v["price"]) - new) >= 0.5: inp["price"] = f"{new:.2f}"
         want_cmp = f"{full:.2f}" if full > new else None
@@ -273,6 +319,7 @@ def cmd_new(apply=False):
         return effective_uah(hs[a]) <= 0 or a.lower().startswith("gift") or a == "pckg"
     arts = [r["sku"] for r in rep["only_horoshop"] if not skip(r["sku"])]
     skipped0 = [r["sku"] for r in rep["only_horoshop"] if skip(r["sku"])]
+    ovs = shop_overrides(prods, rate)
     plan = []
     sys.path.insert(0, str(ROOT / "src")); sys.path.insert(0, str(ROOT / "shopify")); import shopify_merge as M
     for opt, group, ov in _groups(arts, hs):
@@ -280,7 +327,7 @@ def cmd_new(apply=False):
         cat = L(first.get("parent"), "ua")
         variants = []
         for a in group:
-            p = hs[a]; price = usd(effective_uah(p), rate); full = usd(full_uah(p), rate)
+            p = hs[a]; price, full = shop_price(p, rate, ovs.get(a))
             v = {"sku": a, "price": f"{price:.2f}", "inventoryPolicy": "DENY", "inventoryItem": {"tracked": presence(p) != "In stock"},   # in stock → not tracked (purchasable); out of stock → tracked with 0 → «Sold out»
                  "optionValues": [{"optionName": o, "name": x} for o, x in zip(opt, ov[a])] if opt else [{"optionName": "Title", "name": "Default Title"}]}
             if full > price: v["compareAtPrice"] = f"{full:.2f}"

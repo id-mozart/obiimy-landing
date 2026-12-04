@@ -4,7 +4,7 @@
 (catalog/export, the fields that matter), grouped by the site's categories; a change is sent with catalog/import, which updates only
 the fields it is given. Two kinds of discount, as Horoshop keeps them: a percentage (`discount`) or a fixed amount in гривні
 (`price` lowered, the full price kept in `price_old`). Mounted by src/deck-editor.py: GET /discounts, GET|POST /api/discounts.
-After applying, the Shopify store follows on the next run of /sync.
+Shopify has discounts and prices of its own (the same page with ?store=shopify, see «Shopify» below): a Horoshop discount no longer reaches it.
 """
 import json, pathlib, re, sys, time, uuid
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -15,10 +15,11 @@ def _log_write(entry):
     LOG.parent.mkdir(parents=True, exist_ok=True)
     with open(LOG, "a", encoding="utf-8") as f: f.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
-def log_entries(limit=300):
-    """Newest first; an entry rolled back later carries `rolled_back_by` so the page can grey it out."""
-    if not LOG.exists(): return []
-    rows = [json.loads(l) for l in LOG.read_text(encoding="utf-8").splitlines() if l.strip()]
+def log_entries(limit=300, store=None):
+    """Newest first; an entry rolled back later carries `rolled_back_by` so the page can grey it out. Shopify has a log of its own."""
+    f = SHOP_LOG if store == "shopify" else LOG
+    if not f.exists(): return []
+    rows = [json.loads(l) for l in f.read_text(encoding="utf-8").splitlines() if l.strip()]
     undone = {e.get("rollback_of"): e["id"] for e in rows if e.get("rollback_of")}
     for e in rows: e["rolled_back_by"] = undone.get(e["id"])
     return list(reversed(rows))[:limit]
@@ -171,6 +172,10 @@ def _import(h, prods, plan):
         l = log.get(pl["article"]); pl["result"] = "; ".join(m.get("message", "") for m in (l or {}).get("info", [])) if l else pl.get("error", "немає відповіді")
 
 def apply(body, who=None):
+    if body.get("store") == "shopify": return shop_apply(body, who)
+    return _apply(body, who)
+
+def _apply(body, who=None):
     """body = {items: [{article, kind: 'pct'|'amt'|'none', value}], pages: {page, add: [articles], remove: [articles]}} → one catalog/import.
     A percentage clears any amount discount and vice versa; page membership is written as the whole `alt_parent` list of the product
     (the section ids it already has, plus or minus the chosen page). Every call is logged with the previous and the new values, so it
@@ -217,6 +222,10 @@ def apply(body, who=None):
     return dict(ok=True, applied=len(prods), plan=plan, entry_id=entry["id"])
 
 def rollback(body, who=None):
+    if body.get("store") == "shopify": return shop_rollback(body, who)
+    return _rollback(body, who)
+
+def _rollback(body, who=None):
     """body = {id} → every article of that log entry gets its `before` values back (price, price_old, discount); logged as its own entry."""
     eid = str(body.get("id") or ""); entries = {e["id"]: e for e in log_entries(100000)}
     e = entries.get(eid)
@@ -240,6 +249,112 @@ def rollback(body, who=None):
     entry = dict(id=uuid.uuid4().hex[:10], at=time.strftime("%Y-%m-%d %H:%M:%S"), kind="rollback", rollback_of=eid, who=who or {}, items=plan, applied=len(prods))
     _log_write(entry)
     return dict(ok=True, applied=len(prods), plan=plan, entry_id=entry["id"])
+
+# ─── Shopify: its own discounts and prices (04.12.2026, «отдельно применять скидки для шопифай и для хорошопа, и цены тоже») ───
+# The same page with ?store=shopify. Figures are whole dollars. The full price follows Horoshop (гривні ÷ the site's rate) until an own
+# price is typed in; the discount is Shopify's own and never comes from Horoshop. Both live in data/horoshop/shopify-prices.json
+# (horoshop.shop_overrides), which the sync reads, so a sync does not undo them. «Застосувати» writes the file and the Shopify variants at once.
+SHOP_LOG = ROOT / "data" / "horoshop" / "discounts-log-shopify.jsonl"
+SHOP_URL = "https://shop.obiimy.world/products/"
+_shop_cache = {"at": 0, "rows": None}
+
+def _shop_variants(force=False):
+    """{article: (product, variant)} of the Shopify products that are not archived; the catalogue is kept for two minutes."""
+    if force or not _shop_cache["rows"] or time.time() - _shop_cache["at"] > 120: _shop_cache.update(rows=H.shopify_products(), at=time.time())
+    sv = {}
+    for pr in _shop_cache["rows"]:
+        if pr["status"] == "ARCHIVED": continue
+        for v in pr["variants"]["nodes"]:
+            if v.get("sku"): sv.setdefault(v["sku"].strip(), (pr, v))
+    for sku in list(sv):
+        if H.alias(sku) not in sv: sv[H.alias(sku)] = sv[sku]
+    return sv
+
+def _seed_rows(hrows):
+    """The Horoshop rows of the page as catalogue rows, enough for horoshop.shop_overrides to write the first file."""
+    return [dict(article=r["article"], price=(r["full"] if r["kind"] != "amt" else r["now"]), price_old=(r["full"] if r["kind"] == "amt" else 0), discount=r["pct"]) for r in hrows]
+
+def shop_rows(force=False):
+    d = rows(); rate = d["rate"]; sv = _shop_variants(force); ovs = H.shop_overrides(_seed_rows(d["rows"]), rate) or {}; out = []
+    for r in d["rows"]:
+        hit = sv.get(r["article"])
+        if not hit: continue
+        pr, v = hit; ov = ovs.get(r["article"]) or {}; p = {"price": r["full"]}
+        now, full = H.shop_price(p, rate, ov); kind = ov.get("kind") or ""
+        if now >= full: kind = ""
+        live = float(v["price"]); live_full = float(v.get("compareAtPrice") or 0) or live
+        out.append(dict(r, pages=[], main_page=None, link=SHOP_URL + pr["handle"], shown=int(pr["status"] == "ACTIVE"), hs=dict(full=r["full"], now=r["now"], kind=r["kind"], pct=r["pct"]),
+                        base=H.shop_base(p, rate), own=(int(round(float(ov["price"]))) if ov.get("price") else None), full=full, now=now, kind=kind,
+                        pct=(float(ov.get("value") or 0) if kind == "pct" else 0), amt=(full - now if kind else 0), live=[live, live_full], pending=bool(abs(live - now) >= .5 or abs(live_full - full) >= .5)))
+    return dict(d, rows=out, pages=[], store="shopify")
+
+def _shop_fmt(now, full, ov):
+    """An override in the shape the log of the page prints (the Horoshop one): price, price_old, discount — here in dollars."""
+    if (ov.get("kind") == "pct") and now < full: return dict(price=full, price_old=0, discount=float(ov.get("value") or 0), ov=ov)
+    return dict(price=now, price_old=(full if now < full else 0), discount=0, ov=ov)
+
+def _shop_write(want, who, kind, extra=None):
+    """want = {article: the new override {price, kind, value}} → the Shopify variants and the file. One log entry, as on the Horoshop side."""
+    d = rows(); rate = d["rate"]; hr = {r["article"]: r for r in d["rows"]}; sv = _shop_variants(True); ovs = dict(H.shop_overrides(_seed_rows(d["rows"]), rate) or {})
+    plan, byprod = [], {}
+    for a, new in want.items():
+        r = hr.get(a); hit = sv.get(a)
+        if "error" in new: plan.append(dict(article=a, name=(r or {}).get("name", ""), error=new["error"])); continue
+        if not r or not hit: plan.append(dict(article=a, error="немає в Хорошопі або в Shopify")); continue
+        pr, v = hit; p = {"price": r["full"]}; old = ovs.get(a) or dict(price=None, kind="", value=0)
+        base = H.shop_base(p, rate); full = int(round(float(new["price"]))) if new.get("price") else base
+        if new.get("kind") == "pct" and not 0 < float(new.get("value") or 0) < 100: plan.append(dict(article=a, name=r["name"], error="знижка у відсотках має бути від 1 до 99")); continue
+        if new.get("kind") == "amt" and not 0 < float(new.get("value") or 0) < full: plan.append(dict(article=a, name=r["name"], error=f"знижка в доларах має бути меншою за повну ціну ${full}")); continue
+        now, full = H.shop_price(p, rate, new); b_now, b_full = H.shop_price(p, rate, old)
+        item = dict(article=a, name=r["name"], before=_shop_fmt(b_now, b_full, old), after=_shop_fmt(now, full, new))
+        plan.append(item); byprod.setdefault(pr["id"], []).append((item, {"id": v["id"], "price": f"{now:.2f}", "compareAtPrice": (f"{full:.2f}" if full > now else None)}, new))
+    shop = H._shop()
+    applied = 0
+    for pid, rows_ in byprod.items():
+        try:
+            res = shop.gql("""mutation($pid: ID!, $v: [ProductVariantsBulkInput!]!) { productVariantsBulkUpdate(productId: $pid, variants: $v) {
+                  productVariants { id } userErrors { field message } } }""", {"pid": pid, "v": [x[1] for x in rows_]})["productVariantsBulkUpdate"]
+            err = "; ".join(e["message"] for e in res["userErrors"])
+        except Exception as e: err = f"{type(e).__name__}: {e}"[:200]
+        for item, _, new in rows_:
+            if err: item["result"] = "Shopify: " + err; continue
+            item["result"] = "оновлено"; applied += 1; a = item["article"]
+            if new.get("price") or new.get("kind"): ovs[a] = dict(price=new.get("price") or None, kind=new.get("kind") or "", value=float(new.get("value") or 0))
+            else: ovs.pop(a, None)
+        time.sleep(0.25)
+    H.shop_overrides_save(ovs); _shop_cache["at"] = 0
+    entry = dict(id=uuid.uuid4().hex[:10], at=time.strftime("%Y-%m-%d %H:%M:%S"), kind=kind, who=who or {}, items=plan, applied=applied, store="shopify", **(extra or {}))
+    SHOP_LOG.parent.mkdir(parents=True, exist_ok=True)
+    with open(SHOP_LOG, "a", encoding="utf-8") as f: f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    return dict(ok=True, applied=applied, plan=plan, entry_id=entry["id"])
+
+def shop_apply(body, who=None):
+    """body = {items: [{article, kind: 'pct'|'amt'|'none', value}], prices: [{article, price: dollars or null}]} — a discount and/or an own
+    full price for Shopify. `price: null` gives the price back to Horoshop (гривні ÷ rate)."""
+    items = {str(i.get("article") or "").strip(): i for i in (body.get("items") or [])}; prices = {str(i.get("article") or "").strip(): i for i in (body.get("prices") or [])}
+    if not items and not prices: return dict(ok=False, error="Немає змін.")
+    ovs = H.shop_overrides() or {}; want = {}
+    for a in list(dict.fromkeys(list(prices) + list(items))):
+        new = dict(ovs.get(a) or dict(price=None, kind="", value=0))
+        try:
+            if a in prices:
+                pv = prices[a].get("price"); pv = float(str(pv).replace(",", ".")) if pv not in (None, "", 0) else 0
+                if pv and not 1 <= pv < 100000: raise ValueError
+                new["price"] = int(round(pv)) if pv else None
+            if a in items:
+                k = items[a].get("kind") or "none"; v = float(str(items[a].get("value") or 0).replace(",", "."))
+                new.update(kind=(k if k in ("pct", "amt") else ""), value=(v if k in ("pct", "amt") else 0))
+        except (TypeError, ValueError): new = dict(error="значення не розібрати")
+        want[a] = new
+    return _shop_write(want, who, "apply")
+
+def shop_rollback(body, who=None):
+    eid = str(body.get("id") or ""); entries = {e["id"]: e for e in log_entries(100000, "shopify")}; e = entries.get(eid)
+    if not e: return dict(ok=False, error="Запис журналу не знайдено.")
+    if e.get("rolled_back_by"): return dict(ok=False, error="Цей запис уже відкочено.")
+    want = {it["article"]: dict((it["before"].get("ov") or {})) for it in e["items"] if it.get("before") and it.get("result") == "оновлено"}
+    if not want: return dict(ok=False, error="У цьому записі немає чого відкочувати.")
+    return _shop_write(want, who, "rollback", dict(rollback_of=eid))
 
 PAGE = r"""<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Знижки</title>
@@ -272,6 +387,8 @@ dialog{border:0;border-radius:16px;padding:0;max-width:720px;width:calc(100vw - 
 .pop.mode.on summary{background:var(--yel);border-color:var(--yel);color:var(--ink)}.pop.mode.on summary b{color:var(--ink)}
 @media(hover:none){#qk{display:none}}@media(max-width:700px){.pop.w .menu{min-width:0}.menu{max-height:60vh}details[data-g]{overflow:visible}details[data-g] table{display:block;overflow-x:auto;white-space:nowrap}.gfill{padding-left:16px}.gfill .clear{display:none}details[data-g] th:first-child,col.c-pic{display:none}td.name{white-space:normal;min-width:180px}td.stock .brk{right:auto;left:0}}
 .empty{margin-bottom:10px}
+.stores{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;background:#fff}.stores a{padding:7px 16px;border-radius:999px;font-size:14px;color:var(--ink);text-decoration:none}.stores a.on{background:var(--ink);color:#fff}
+body.shopify .noshop{display:none!important}td.own input.v{width:70px}td.own .hid{display:block}col.c-own{width:110px}.uh{display:block}.pend{color:var(--bad);font-size:12px;display:block}
 .gfill{display:flex;gap:8px;align-items:center;padding:0 16px 10px 36px;font-size:13px;color:var(--muted);flex-wrap:wrap}.gfill input{width:70px}
 table{width:100%;border-collapse:collapse}th,td{padding:7px 10px;border-top:1px solid var(--line);text-align:left;vertical-align:middle;font-size:14px}th{color:var(--muted);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
 td.num,th.num{text-align:right;white-space:nowrap}td.art{color:var(--muted);font-size:12.5px;white-space:nowrap}td.pic{width:56px;padding:4px 6px}td.pic img{width:48px;height:48px;object-fit:cover;border-radius:8px;background:#f1ece3;display:block}td.pic span{display:block;width:48px;height:48px;border-radius:8px;background:#f1ece3}td.pgc{width:40px;text-align:center}td.pgc input{width:18px;height:18px;accent-color:#141110}td.name a{color:inherit;text-decoration:none}td.name a:hover{text-decoration:underline}td.name .cat{display:block;color:var(--muted);font-size:12px}
@@ -287,7 +404,7 @@ button.ghost{appearance:none;border:1px solid var(--line);border-radius:999px;ba
 .le ul{margin:6px 0 0;padding-left:18px;color:var(--muted);font-size:13px}.le li b{color:var(--ink);font-weight:500}
 .empty{padding:28px;text-align:center;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:12px}
 </style></head><body><main>
-<div class="hd"><h1>Знижки</h1><span class="hid" id="at"></span><span class="sp"></span><button class="ghost sm" id="reload">Оновити з Хорошопу</button></div>
+<div class="hd"><h1 id="ttl">Знижки</h1><span class="stores" id="stores"><a data-store="horoshop">Хорошоп</a><a data-store="shopify">Shopify</a></span><span class="hid" id="at"></span><span class="sp"></span><button class="ghost sm" id="reload">Оновити з Хорошопу</button></div>
 <section class="panel">
  <div class="row"><div class="search"><span class="ico">⌕</span><input type="search" id="q" placeholder="Пошук: назва, артикул, категорія, колекція…" autocomplete="off"><kbd id="qk">/</kbd><button class="x" id="qx" hidden title="очистити (Esc)">×</button></div></div>
  <div class="row" id="pops"></div>
@@ -295,21 +412,22 @@ button.ghost{appearance:none;border:1px solid var(--line);border-radius:999px;ba
 </section>
 <div id="load"><div class="hid" style="margin:0 0 8px">Завантажую каталог із Хорошопу й залишки з KeyCRM…</div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
 <div id="groups"></div>
-<details class="how"><summary>Як це працює</summary><p>Тут усі товари obiimy.world. Пошук шукає за назвою, артикулом, категорією й колекцією (кілька слів — усі мають збігтися). Фільтри: тип товару (категорія сайту), склад KeyCRM (один, кілька або всі разом; Bimp оновлює залишки кожні 15 хв), діапазон залишку, знижка, наявність на сайті, добірка. Знижка задається у відсотках (1–99) або в гривнях від повної ціни; поруч одразу видно нову ціну, перед записом — список змін. Записується в Хорошоп кнопкою «Застосувати»; у Shopify підтягується наступною <a href="/sync" id="lnk">синхронізацією</a>. Добірка — це сторінка-розділ Хорошопу (SALE, Новинки, Чорна п’ятниця…): галочка в рядку додає товар на сторінку, зняття — прибирає, записується тією ж кнопкою. Чернетка зберігає і знижки, і зміни добірки — можна підготувати Чорну п’ятницю заздалегідь і викласти одним «Застосувати». Нову сторінку створюють в адмінці Хорошопу (Каталог → Розділи → новий розділ під «Каталог»), API їх не створює; тут вона з’явиться після «Оновити з Хорошопу». Є також <a href="/portrait" id="lnk2">портрет клієнта</a> і <a href="/customers" id="lnk3">список клієнтів</a> для розсилок.</p></details>
-<details id="draftbox"><summary>Чернетки знижок <span class="hid" id="draftn"></span></summary><div id="drafts"></div></details>
+<details class="how"><summary>Як це працює</summary><p id="hows" hidden>Тут товари, які є і в Хорошопі, і в Shopify (shop.obiimy.world); ціни в доларах. Повна ціна йде з Хорошопу: гривні, поділені на курс сайту. Якщо вписати «Свою ціну», Shopify триматиме її, хоч би як змінювалися ціна в Хорошопі й курс; порожнє поле повертає ціну з Хорошопу. Знижка тут — лише для Shopify, у відсотках (1–99) або в доларах від повної ціни; знижки Хорошопу сюди не потрапляють, і навпаки. «Застосувати» одразу міняє ціни в Shopify; <a href="/sync" id="lnk">синхронізація</a> ці знижки й ціни не скидає. Позначка «у Shopify ще …» означає, що ціна в магазині відстає від розрахованої (змінився курс або ціна в Хорошопі) — її вирівняє синхронізація. Запис можна відкотити з журналу внизу.</p><p id="howh">Тут усі товари obiimy.world. Пошук шукає за назвою, артикулом, категорією й колекцією (кілька слів — усі мають збігтися). Фільтри: тип товару (категорія сайту), склад KeyCRM (один, кілька або всі разом; Bimp оновлює залишки кожні 15 хв), діапазон залишку, знижка, наявність на сайті, добірка. Знижка задається у відсотках (1–99) або в гривнях від повної ціни; поруч одразу видно нову ціну, перед записом — список змін. Записується в Хорошоп кнопкою «Застосувати». Shopify цих знижок не отримує: у нього свої знижки й ціни — перемикач «Shopify» вгорі сторінки. Добірка — це сторінка-розділ Хорошопу (SALE, Новинки, Чорна п’ятниця…): галочка в рядку додає товар на сторінку, зняття — прибирає, записується тією ж кнопкою. Чернетка зберігає і знижки, і зміни добірки — можна підготувати Чорну п’ятницю заздалегідь і викласти одним «Застосувати». Нову сторінку створюють в адмінці Хорошопу (Каталог → Розділи → новий розділ під «Каталог»), API їх не створює; тут вона з’явиться після «Оновити з Хорошопу». Є також <a href="/portrait" id="lnk2">портрет клієнта</a> і <a href="/customers" id="lnk3">список клієнтів</a> для розсилок.</p></details>
+<details id="draftbox" class="noshop"><summary>Чернетки знижок <span class="hid" id="draftn"></span></summary><div id="drafts"></div></details>
 <details id="logbox"><summary>Журнал змін <span class="hid" id="logn"></span></summary><div id="log"></div></details>
 </main>
 <dialog id="dlg"><div class="dh" id="dlgh">Записати в Хорошоп</div><div class="db" id="dlgb"></div><div class="da"><button class="ghost" id="dlgx">Скасувати</button><button class="ghost" id="dlgalt" hidden></button><button class="go" id="dlgok">Записати</button></div></dialog>
-<div class="bar"><button class="clear cnt" id="cnt" title="показати лише змінені рядки">Змін немає</button><button class="ghost" id="savedraft" disabled>Зберегти як чернетку</button><button class="go" id="apply" disabled>Застосувати</button><span class="msg" id="msg"></span></div>
+<div class="bar"><button class="clear cnt" id="cnt" title="показати лише змінені рядки">Змін немає</button><button class="ghost noshop" id="savedraft" disabled>Зберегти як чернетку</button><button class="go" id="apply" disabled>Застосувати</button><span class="msg" id="msg"></span></div>
 <script>
-const KEY=new URLSearchParams(location.search).get('key')||'';const api=(u,o={})=>fetch(u+(u.includes('?')?'&':'?')+'key='+encodeURIComponent(KEY),o);
+const QS=new URLSearchParams(location.search),KEY=QS.get('key')||'',STORE=QS.get('store')==='shopify'?'shopify':'horoshop',SH=STORE==='shopify';const api=(u,o={})=>fetch(u+(u.includes('?')?'&':'?')+'key='+encodeURIComponent(KEY)+'&store='+STORE,o);
+document.body.classList.toggle('shopify',SH);const SNAME=SH?'Shopify':'Хорошоп',U=SH?'$':'грн';let OP={};
 const $=id=>document.getElementById(id);let ROWS=[],CH={},PG={},PAGES=[],WH=[],TYPES=[],DEFWH='1';
-const LS='obiimy.discounts.filters';const F={q:'',grp:'cat',sort:'cat',wh:null,types:[],disc:'any',avail:'any',qmin:'',qmax:'',pmin:'',pmax:'',pg:'',onlyp:false};let ONLYC=false;
+const LS='obiimy.discounts.filters'+(SH?'.shopify':'');const F={q:'',grp:'cat',sort:'cat',wh:null,types:[],disc:'any',avail:'any',qmin:'',qmax:'',pmin:'',pmax:'',pg:'',onlyp:false};let ONLYC=false;
 try{Object.assign(F,JSON.parse(localStorage.getItem(LS)||'{}'))}catch(e){}
 function saveF(){try{localStorage.setItem(LS,JSON.stringify(F))}catch(e){}}
 const PAGE=()=>parseInt(F.pg||'0')||0;const inPage=r=>{const p=PAGE();if(!p)return false;const cur=r.pages.includes(p);return PG[r.article]===undefined?cur:PG[r.article];};
 function setPage(a,on){const r=ROWS.find(x=>x.article===a);if(!r)return;const p=PAGE();if(!p)return;if(r.pages.includes(p)===!!on)delete PG[a];else PG[a]=!!on;upd();}
-const money=v=>Number(v).toLocaleString('uk-UA',{maximumFractionDigits:0})+' грн';const num=v=>Number(v).toLocaleString('uk-UA',{maximumFractionDigits:0});
+const money=v=>SH?'$'+Number(v).toLocaleString('uk-UA',{maximumFractionDigits:0}):Number(v).toLocaleString('uk-UA',{maximumFractionDigits:0})+' грн';const uah=v=>Number(v).toLocaleString('uk-UA',{maximumFractionDigits:0})+' грн';const num=v=>Number(v).toLocaleString('uk-UA',{maximumFractionDigits:0});
 const esc=s=>String(s).replace(/[<>&"]/g,m=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[m]));
 const whName=id=>{const w=WH.find(w=>String(w.id)===String(id));return w?w.name:('склад '+id)};
 const whIds=()=>F.wh==='all'?WH.map(w=>String(w.id)):(F.wh||[DEFWH]);
@@ -323,10 +441,10 @@ const GROUPS={
  cat:r=>r.category,
  col:r=>(r.collections&&r.collections.length)?r.collections[0].replace(/^Колекції\//,''):'Без колекції',
  stock:r=>{const q=ST(r);return q===null?'Немає в обліку':q<=0?'0 на складі':q<=5?'1–5 на складі':q<=20?'6–20 на складі':'понад 20 на складі'},
- disc:r=>!r.kind?'Без знижки':r.kind==='amt'?'Знижка в гривнях':r.pct>=40?'Знижка 40 % і більше':r.pct>=20?'Знижка 20–39 %':'Знижка до 20 %',
- price:r=>r.full<1000?'до 1 000 грн':r.full<2500?'1 000–2 499 грн':r.full<5000?'2 500–4 999 грн':'від 5 000 грн',
+ disc:r=>!r.kind?'Без знижки':r.kind==='amt'?'Знижка сумою':r.pct>=40?'Знижка 40 % і більше':r.pct>=20?'Знижка 20–39 %':'Знижка до 20 %',
+ price:r=>SH?(r.full<30?'до $30':r.full<70?'$30–69':r.full<140?'$70–139':'від $140'):(r.full<1000?'до 1 000 грн':r.full<2500?'1 000–2 499 грн':r.full<5000?'2 500–4 999 грн':'від 5 000 грн'),
  avail:r=>!r.shown?'Приховані на сайті':r.presence==='In stock'?'В наявності':'Немає в наявності'};
-const ORDER={stock:['понад 20 на складі','6–20 на складі','1–5 на складі','0 на складі','Немає в обліку'],disc:['Знижка 40 % і більше','Знижка 20–39 %','Знижка до 20 %','Знижка в гривнях','Без знижки'],price:['до 1 000 грн','1 000–2 499 грн','2 500–4 999 грн','від 5 000 грн'],avail:['В наявності','Немає в наявності','Приховані на сайті']};
+const ORDER={stock:['понад 20 на складі','6–20 на складі','1–5 на складі','0 на складі','Немає в обліку'],disc:['Знижка 40 % і більше','Знижка 20–39 %','Знижка до 20 %','Знижка сумою','Без знижки'],price:SH?['до $30','$30–69','$70–139','від $140']:['до 1 000 грн','1 000–2 499 грн','2 500–4 999 грн','від 5 000 грн'],avail:['В наявності','Немає в наявності','Приховані на сайті']};
 const toks=q=>q.trim().toLowerCase().replace(/[<>&"]/g,' ').split(/\s+/).filter(Boolean);
 const hl=(s,tk)=>{let h=esc(s);if(!tk.length)return h;const re=new RegExp('('+tk.map(t=>esc(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi');return h.replace(re,'<mark>$1</mark>')};
 const sub=(r,tk)=>[F.grp!=='cat'?hl(r.category,tk):'',...(r.collections||[]).map(c=>hl(c.replace(/^Колекції\//,''),tk))].filter(Boolean).join(' · ');
@@ -335,8 +453,12 @@ const SORTS={cat:(a,b)=>a.i-b.i,name:(a,b)=>a.name.localeCompare(b.name,'uk')||a
  stockdn:(a,b)=>((ST(b)===null?-1:ST(b))-(ST(a)===null?-1:ST(a)))||a.i-b.i,stockup:(a,b)=>((ST(a)===null?1e9:ST(a))-(ST(b)===null?1e9:ST(b)))||a.i-b.i,discdn:(a,b)=>dv(b)-dv(a)||a.i-b.i};
 const filtersOn=()=>!!(toks(F.q).length||F.types.length||F.disc!=='any'||F.avail!=='any'||F.qmin!==''||F.qmax!==''||F.pmin!==''||F.pmax!==''||(F.onlyp&&PAGE())||ONLYC||F.wh==='all'||whIds().join()!==DEFWH);
 const once=r=>!r.same_sku||!r.same_sku.length||r.same_sku.every(a=>a>r.article);   // one physical stock behind 44-xx and P-44-xx: count it on the first article only
-const newPrice=(r,kind,v)=>kind==='pct'?r.full*(1-v/100):kind==='amt'?r.full-v:r.full;
-const invalid=(r,kind,v)=>kind==='pct'?!(v>0&&v<100):kind==='amt'?!(v>0&&v<r.full):false;
+const fullOf=r=>OP[r.article]===undefined?r.full:(OP[r.article]===null?r.base:OP[r.article]);
+const rnd=v=>SH?Math.round(v):v;
+const newPrice=(r,kind,v)=>rnd(kind==='pct'?fullOf(r)*(1-v/100):kind==='amt'?fullOf(r)-v:fullOf(r));
+const invalid=(r,kind,v)=>kind==='pct'?!(v>0&&v<100):kind==='amt'?!(v>0&&v<fullOf(r)):false;
+const effc=r=>CH[r.article]||(r.kind?{kind:r.kind,value:r.kind==='pct'?r.pct:r.amt}:{kind:'none',value:0});
+const npTxt=r=>{const a=r.article;if(!CH[a]&&OP[a]===undefined)return'';const c=effc(r);if(c.kind==='none')return'→ без знижки, '+money(fullOf(r));if(invalid(r,c.kind,c.value))return'<span style="color:var(--bad)">'+(c.kind==='pct'?'від 1 до 99 %':'менше за '+money(fullOf(r)))+'</span>';return'→ <b>'+money(newPrice(r,c.kind,c.value))+'</b>'};
 const POPS=[
  {id:'typ',l:'Тип',text:()=>!F.types.length?'усі':F.types.length<=2?F.types.join(', '):plural(F.types.length,'тип','типи','типів'),on:()=>!!F.types.length,
   menu:()=>'<input class="ms" placeholder="знайти тип…"><div class="mb"><button class="clear" data-act="tall">усі типи</button></div><hr>'+TYPES.map(x=>'<label class="mi"><input type="checkbox" data-ty="'+esc(x.name)+'"'+(F.types.includes(x.name)?' checked':'')+'> <span>'+esc(x.name)+'</span><span class="n">'+x.count+' арт.</span></label>').join('')},
@@ -344,9 +466,9 @@ const POPS=[
   menu:()=>{const all=F.wh==='all',ids=new Set(all?[]:whIds());return '<input class="ms" placeholder="знайти склад…"><label class="mi"><input type="checkbox" data-whall="1"'+(all?' checked':'')+'> <span>усі склади разом</span><span class="n">сума по всіх</span></label><div class="mb"><button class="clear" data-act="whsale">лише склади продажу</button><button class="clear" data-act="whdef">лише '+esc(whName(DEFWH))+'</button></div><hr><div class="mh">склад KeyCRM · артикулів у наявності</div>'+WH.map(w=>'<label class="mi"><input type="checkbox" data-wh="'+w.id+'"'+(ids.has(String(w.id))?' checked':'')+(all?' disabled':'')+'> <span>'+esc(w.name)+'</span><span class="n">'+w.skus+'</span></label>').join('')+(WH.length?'':'<div class="mb">Склади KeyCRM недоступні</div>')}},
  {id:'stock',l:'Залишок',text:()=>F.qmin===''&&F.qmax===''?'будь-який':(F.qmin!==''&&F.qmax!==''?F.qmin+'–'+F.qmax:F.qmin!==''?'від '+F.qmin:'до '+F.qmax)+' шт.',on:()=>F.qmin!==''||F.qmax!=='',
   menu:()=>{const P=[['','','будь-який'],['0','0','0 — немає'],['1','5','1–5'],['6','20','6–20'],['21','','понад 20']];return P.map(([a,b,l])=>'<label class="mi"><input type="radio" name="rst" data-rng="'+a+'|'+b+'"'+(F.qmin===a&&F.qmax===b?' checked':'')+'> <span>'+l+'</span></label>').join('')+'<hr><div class="mb">від <input class="v" data-r="qmin" value="'+esc(F.qmin)+'" placeholder="0" inputmode="numeric"> до <input class="v" data-r="qmax" value="'+esc(F.qmax)+'" placeholder="∞" inputmode="numeric"> шт. на вибраних складах</div>'}},
- {id:'price',l:'Ціна',text:()=>F.pmin===''&&F.pmax===''?'будь-яка':(F.pmin!==''&&F.pmax!==''?F.pmin+'–'+F.pmax:F.pmin!==''?'від '+F.pmin:'до '+F.pmax)+' грн',on:()=>F.pmin!==''||F.pmax!=='',
-  menu:()=>{const P=[['','','будь-яка'],['','999','до 1 000 грн'],['1000','2499','1 000–2 499'],['2500','4999','2 500–4 999'],['5000','','від 5 000']];return P.map(([a,b,l])=>'<label class="mi"><input type="radio" name="rpr" data-prng="'+a+'|'+b+'"'+(F.pmin===a&&F.pmax===b?' checked':'')+'> <span>'+l+'</span></label>').join('')+'<hr><div class="mb">від <input class="v" data-r="pmin" value="'+esc(F.pmin)+'" placeholder="0" inputmode="numeric"> до <input class="v" data-r="pmax" value="'+esc(F.pmax)+'" placeholder="∞" inputmode="numeric"> грн повної ціни</div>'}},
- {id:'disc',l:'Знижка',opts:[['any','усі'],['yes','зі знижкою'],['no','без знижки'],['pct','у відсотках'],['amt','у гривнях']],def:'any'},
+ {id:'price',l:'Ціна',text:()=>F.pmin===''&&F.pmax===''?'будь-яка':(F.pmin!==''&&F.pmax!==''?F.pmin+'–'+F.pmax:F.pmin!==''?'від '+F.pmin:'до '+F.pmax)+' '+U,on:()=>F.pmin!==''||F.pmax!=='',
+  menu:()=>{const P=SH?[['','','будь-яка'],['','29','до $30'],['30','69','$30–69'],['70','139','$70–139'],['140','','від $140']]:[['','','будь-яка'],['','999','до 1 000 грн'],['1000','2499','1 000–2 499'],['2500','4999','2 500–4 999'],['5000','','від 5 000']];return P.map(([a,b,l])=>'<label class="mi"><input type="radio" name="rpr" data-prng="'+a+'|'+b+'"'+(F.pmin===a&&F.pmax===b?' checked':'')+'> <span>'+l+'</span></label>').join('')+'<hr><div class="mb">від <input class="v" data-r="pmin" value="'+esc(F.pmin)+'" placeholder="0" inputmode="numeric"> до <input class="v" data-r="pmax" value="'+esc(F.pmax)+'" placeholder="∞" inputmode="numeric"> '+U+' повної ціни</div>'}},
+ {id:'disc',l:'Знижка',opts:[['any','усі'],['yes','зі знижкою'],['no','без знижки'],['pct','у відсотках'],['amt',SH?'у доларах':'у гривнях']],def:'any'},
  {id:'avail',l:'На сайті',opts:[['any','усі'],['in','в наявності'],['out','немає в наявності'],['hidden','приховані'],['ghost','в наявності на сайті, але 0 на вибраних складах']],def:'any'},
  {id:'pg',l:'Добірка',text:()=>PAGE()?((PAGES.find(p=>p.id===PAGE())||{}).title||'')+(F.onlyp?' · лише з неї':''):'немає',on:()=>!!PAGE(),mode:1,
   menu:()=>'<label class="mi"><input type="radio" name="rpg" data-pg=""'+(!PAGE()?' checked':'')+'> <span>— без добірки</span></label>'+(PAGE()?'<label class="mi"><input type="checkbox" data-onlyp="1"'+(F.onlyp?' checked':'')+'> <span>показувати лише товари добірки</span></label>':'')+'<hr>'+PAGES.map(p=>'<label class="mi"><input type="radio" name="rpg" data-pg="'+p.id+'"'+(p.id===PAGE()?' checked':'')+'> <span>'+esc(p.title)+'</span><span class="n">'+p.count+' арт.</span></label>').join('')+'<div class="mb">Добірка — сторінка-розділ сайту (SALE, Чорна п’ятниця…). Галочка в рядку додає товар на неї.</div>'},
@@ -354,13 +476,14 @@ const POPS=[
   menu:()=>{const d=window.__drafts||[];return '<label class="mi"><input type="radio" name="rdr" data-draft=""'+(!DRAFT?' checked':'')+'> <span>— без чернетки</span></label><hr>'+(d.length?d.map(x=>'<label class="mi"><input type="radio" name="rdr" data-draft="'+esc(x.id)+'"'+(DRAFT&&DRAFT.id===x.id?' checked':'')+'> <span>'+esc(x.name)+'</span><span class="n">'+(x.items.length?x.items.length+' зн.':'')+(x.pages?(x.items.length?' · ':'')+'«'+esc(x.pages.page_title||x.pages.page)+'» +'+x.pages.add.length+'/−'+x.pages.remove.length:'')+' · '+esc((x.updated||'').slice(5,16))+'</span></label>').join(''):'<div class="mb">Чернеток ще немає — внесіть зміни й натисніть «Зберегти як чернетку».</div>')+'<div class="mb">Вибір підставляє знижки й добірку чернетки в таблицю; записуються вони кнопкою «Застосувати».</div>'}},
  {id:'grp',l:'Групувати',g:1,opts:[['cat','за типом товару'],['col','за колекцією'],['stock','за залишком'],['disc','за знижкою'],['price','за ціною'],['avail','за наявністю на сайті'],['none','без груп']],def:'cat'},
  {id:'sort',l:'Сортувати',g:1,opts:[['cat','як у каталозі'],['name','за назвою'],['pricedn','ціна ↓'],['priceup','ціна ↑'],['stockdn','залишок ↓'],['stockup','залишок ↑'],['discdn','знижка ↓']],def:'cat'}];
+if(SH){for(const id of ['pg','draft']){const i=POPS.findIndex(p=>p.id===id);if(i>=0)POPS.splice(i,1)}}
 for(const p of POPS)if(p.opts){p.text=()=>(p.opts.find(o=>o[0]===F[p.id])||p.opts[0])[1];p.on=()=>!p.g&&F[p.id]!==p.def;p.menu=()=>p.opts.map(([v,l])=>'<label class="mi"><input type="radio" name="r'+p.id+'" data-opt="'+p.id+'" value="'+v+'"'+(F[p.id]===v?' checked':'')+'> <span>'+esc(l)+'</span></label>').join('');}
 const pill=p=>'<details class="pop'+(p.g?' g r':'')+(p.mode?' mode':'')+(p.id==='typ'||p.id==='wh'||p.id==='pg'||p.id==='draft'?' w':'')+'" data-pop="'+p.id+'"><summary>'+(p.g?'':p.l+': ')+'<b></b></summary><div class="menu"></div></details>';
 $('pops').innerHTML=POPS.filter(p=>!p.g).map(pill).join('');$('gpops').innerHTML=POPS.filter(p=>p.g).map(pill).join('');
 function bind(){$('q').value=F.q;$('qx').hidden=!F.q;$('qk').hidden=!!F.q;menus();}
 function menus(){for(const p of POPS){const d=document.querySelector('[data-pop="'+p.id+'"]');d.querySelector('b').textContent=(p.g?p.l+': ':'')+p.text();d.classList.toggle('on',!!p.on());d.querySelector('.menu').innerHTML=p.menu();}}
 function set(k,v){F[k]=v;saveF();menus();render();}
-async function load(keepMsg){ $('load').hidden=false;$('groups').innerHTML='';CH={};upd(keepMsg);
+async function load(keepMsg){ $('load').hidden=false;$('groups').innerHTML='';CH={};OP={};upd(keepMsg);
  const r=await api('/api/discounts',{cache:'no-store'});const d=await r.json();$('load').hidden=true;
  if(!d.ok){$('groups').innerHTML='<div class="empty"><span class="msg bad">'+esc(d.error||'Помилка')+'</span> <button class="ghost sm" onclick="load()">Спробувати ще раз</button></div>';return}
  ROWS=d.rows;ROWS.forEach((r,i)=>{r.i=i;r.hay=[r.name,r.article,r.parent,r.category,...(r.collections||[]),r.crm_sku||''].join(' ').toLowerCase();});
@@ -368,10 +491,10 @@ async function load(keepMsg){ $('load').hidden=false;$('groups').innerHTML='';CH
  if(F.wh!=='all'){const ok=new Set(WH.map(w=>String(w.id)));F.wh=(F.wh||[DEFWH]).map(String).filter(x=>ok.has(x));if(!F.wh.length)F.wh=[DEFWH];}
  const tc={};for(const r of ROWS)tc[r.category]=(tc[r.category]||0)+1;TYPES=Object.keys(tc).sort((a,b)=>a.localeCompare(b,'uk')).map(n=>({name:n,count:tc[n]}));F.types=F.types.filter(t=>tc[t]);
  if(!PAGES.find(p=>String(p.id)===String(F.pg)))F.pg='';PG={};
- $('at').textContent='каталог на '+d.at+(d.stock_at?' · залишки KeyCRM на '+d.stock_at:' · залишки недоступні');$('at').title='курс USD '+d.rate;bind();menus();saveF();render();}
+ $('at').textContent='каталог на '+d.at+(d.stock_at?' · залишки KeyCRM на '+d.stock_at:' · залишки недоступні');$('at').title='курс USD '+d.rate;if(SH){const np=ROWS.filter(r=>r.pending).length;$('at').textContent+=' · курс '+d.rate+' грн за $'+(np?' · '+np+' арт. у Shopify ще з іншою ціною — вирівняє синхронізація':'')}bind();menus();saveF();render();}
 function render(){
  const tk=toks(F.q),qmin=F.qmin===''?null:parseFloat(F.qmin),qmax=F.qmax===''?null:parseFloat(F.qmax),pmin=F.pmin===''?null:parseFloat(F.pmin),pmax=F.pmax===''?null:parseFloat(F.pmax),op=F.onlyp&&PAGE(),types=new Set(F.types);const groups={};let shown=0,nd=0,stq=0,anyst=false;
- for(const r of ROWS){ if(ONLYC){if(!CH[r.article]&&PG[r.article]===undefined)continue;}else{ if(tk.length&&!tk.every(t=>r.hay.includes(t)))continue; if(types.size&&!types.has(r.category))continue;
+ for(const r of ROWS){ if(ONLYC){if(!CH[r.article]&&PG[r.article]===undefined&&OP[r.article]===undefined)continue;}else{ if(tk.length&&!tk.every(t=>r.hay.includes(t)))continue; if(types.size&&!types.has(r.category))continue;
   if(F.disc==='yes'&&!r.kind&&!CH[r.article])continue; if(F.disc==='no'&&(r.kind||CH[r.article]))continue; if(F.disc==='pct'&&r.kind!=='pct')continue; if(F.disc==='amt'&&r.kind!=='amt')continue;
   if(F.avail==='in'&&!(r.shown&&r.presence==='In stock'))continue; if(F.avail==='out'&&!(r.shown&&r.presence!=='In stock'))continue; if(F.avail==='hidden'&&r.shown)continue; if(F.avail==='ghost'&&!(r.shown&&r.presence==='In stock'&&r.stock&&ST(r)<=0))continue;
   if(pmin!==null&&r.full<pmin)continue; if(pmax!==null&&r.full>pmax)continue;
@@ -384,14 +507,14 @@ function render(){
  const wtitle=esc(whLabel());
  $('groups').innerHTML=keys.map(g=>{const rs=groups[g].slice().sort(cmp);const gd=rs.filter(r=>r.kind).length;const gst=rs.some(r=>ST(r)!==null);
   const stg=rs.reduce((a,r)=>a+(once(r)?(ST(r)||0):0),0);const ndup=rs.filter(r=>!once(r)).length;return '<details data-g="'+esc(g)+'"'+(open.has(g)||act||keys.length===1?' open':'')+'><summary>'+esc(g)+' <span class="n">'+rs.length+' арт.'+(gst?' · на складі '+num(stg)+' шт.'+(ndup?' <span title="парні артикули (44-xx і P-44-xx) мають один склад і пораховані в іншій групі">без '+plural(ndup,'дубля','дублів','дублів')+'</span>':''):'')+'</span>'+(gd?'<span class="d">зі знижкою: '+gd+'</span>':'')+'</summary>'
-  +'<div class="gfill">усій групі: <select class="k" data-gk="'+esc(g)+'"><option value="pct">%</option><option value="amt">грн</option></select><input class="v" data-gv="'+esc(g)+'" placeholder="0"><button class="ghost sm" data-gset="'+esc(g)+'">застосувати до групи</button><button class="clear" data-gclr="'+esc(g)+'">зняти всі знижки групи</button>'+(PAGE()?' · <button class="ghost sm" data-gpa="'+esc(g)+'">усі в добірку</button><button class="clear" data-gpr="'+esc(g)+'">прибрати всі з добірки</button>':'')+'</div>'
-  +'<table><colgroup><col class="c-pic">'+(PAGE()?'<col class="c-pg">':'')+'<col class="c-art"><col><col class="c-pr"><col class="c-st"><col class="c-cur"><col class="c-nd"><col class="c-x"></colgroup><tr><th></th>'+(PAGE()?'<th title="'+esc((PAGES.find(p=>p.id===PAGE())||{}).title||'')+'">Добірка</th>':'')+'<th>Артикул</th><th>Товар</th><th class="num">Повна ціна</th><th class="num" title="За даними KeyCRM: '+wtitle+'">Залишок</th><th class="num">Ціна зараз</th><th>Знижка</th><th></th></tr>'
+  +'<div class="gfill">усій групі: <select class="k" data-gk="'+esc(g)+'"><option value="pct">%</option><option value="amt">'+U+'</option></select><input class="v" data-gv="'+esc(g)+'" placeholder="0"><button class="ghost sm" data-gset="'+esc(g)+'">застосувати до групи</button><button class="clear" data-gclr="'+esc(g)+'">зняти всі знижки групи</button>'+(PAGE()?' · <button class="ghost sm" data-gpa="'+esc(g)+'">усі в добірку</button><button class="clear" data-gpr="'+esc(g)+'">прибрати всі з добірки</button>':'')+'</div>'
+  +'<table><colgroup><col class="c-pic">'+(PAGE()?'<col class="c-pg">':'')+'<col class="c-art"><col><col class="c-pr">'+(SH?'<col class="c-own">':'')+'<col class="c-st"><col class="c-cur"><col class="c-nd"><col class="c-x"></colgroup><tr><th></th>'+(PAGE()?'<th title="'+esc((PAGES.find(p=>p.id===PAGE())||{}).title||'')+'">Добірка</th>':'')+'<th>Артикул</th><th>Товар</th><th class="num">Повна ціна</th>'+(SH?'<th class="num" title="Порожньо — ціна йде з Хорошопу за курсом">Своя ціна, $</th>':'')+'<th class="num" title="За даними KeyCRM: '+wtitle+'">Залишок</th><th class="num">Ціна зараз</th><th>Знижка</th><th></th></tr>'
   +rs.map(r=>{const c=CH[r.article];const kind=c?c.kind:(r.kind||'pct');const val=c?c.value:(r.kind==='pct'?r.pct:(r.kind==='amt'?r.amt:''));const st=ST(r),rsv=RS(r);
    const pgc=PAGE()?('<td class="pgc">'+(r.main_page===PAGE()?'<input type="checkbox" checked disabled title="основна категорія товару">':'<input type="checkbox" data-p="'+esc(r.article)+'"'+(inPage(r)?' checked':'')+'>')+'</td>'):'';
-   const br=r.stock?Object.entries(r.stock).filter(([id,x])=>x[0]||x[1]).map(([id,x])=>whName(id)+': '+num(x[0])+(x[1]?' (рез. '+num(x[1])+')':'')).join('\n'):'';const dup=r.same_sku&&r.same_sku.length?'<div class="dup">той самий склад, що '+esc(r.same_sku.join(', '))+'</div>':'';const bad=c&&c.kind!=='none'&&invalid(r,c.kind,c.value);const np=c?(c.kind==='none'?'→ без знижки, '+money(r.full):(bad?'<span style="color:var(--bad)">'+(c.kind==='pct'?'від 1 до 99 %':'менше за '+money(r.full))+'</span>':'→ <b>'+money(newPrice(r,c.kind,c.value))+'</b>')):'';
-   return '<tr data-a="'+esc(r.article)+'"'+(c||PG[r.article]!==undefined?' class="changed"':'')+'><td class="pic">'+(r.thumb?'<img data-src="'+esc(r.thumb)+'" data-f="'+esc(r.pic)+'" alt="" onerror="if(!this.dataset.o){this.dataset.o=1;this.src=this.dataset.f}">':'<span></span>')+'</td>'+pgc+'<td class="art">'+hl(r.article,tk)+(r.shown?'':' <span class="hid">прихований</span>')+'</td><td class="name">'+(r.link?'<a href="'+esc(r.link)+'" target="_blank" rel="noopener">'+hl(r.name,tk)+'</a>':hl(r.name,tk))+(r.presence!=='In stock'?' <span class="hid">немає в наявності</span>':'')+(sub(r,tk)?'<span class="cat">'+sub(r,tk)+'</span>':'')+'</td>'
-   +'<td class="num">'+money(r.full)+'</td><td class="num stock'+(st===null?' hid':(st<=0?' zero':''))+'" title="'+esc(br||(st===null?'немає в обліку KeyCRM':'0 на всіх складах'))+'">'+(st===null?'—':(num(st)+(rsv?' <span class="hid">(рез. '+num(rsv)+')</span>':'')))+(br?'<div class="brk">'+esc(br)+'</div>':'')+dup+'</td><td class="num cur">'+(r.kind?'<b>'+money(r.now)+'</b> <s>'+money(r.full)+'</s> <span class="hid">'+(r.kind==='pct'?'−'+r.pct+'%':'−'+money(r.amt))+'</span>':'—')+'</td>'
-   +'<td class="nd"><input class="v'+(bad?' err':'')+'" data-v="'+esc(r.article)+'" value="'+esc(val)+'" placeholder="0"> <select class="k" data-k="'+esc(r.article)+'"><option value="pct"'+(kind==='pct'?' selected':'')+'>%</option><option value="amt"'+(kind==='amt'?' selected':'')+'>грн</option></select> <span class="np" data-np="'+esc(r.article)+'">'+np+'</span></td>'
+   const br=r.stock?Object.entries(r.stock).filter(([id,x])=>x[0]||x[1]).map(([id,x])=>whName(id)+': '+num(x[0])+(x[1]?' (рез. '+num(x[1])+')':'')).join('\n'):'';const dup=r.same_sku&&r.same_sku.length?'<div class="dup">той самий склад, що '+esc(r.same_sku.join(', '))+'</div>':'';const bad=c&&c.kind!=='none'&&invalid(r,c.kind,c.value);const np=npTxt(r);const opv=OP[r.article]===undefined?(r.own||''):(OP[r.article]===null?'':OP[r.article]);
+   return '<tr data-a="'+esc(r.article)+'"'+(c||PG[r.article]!==undefined||OP[r.article]!==undefined?' class="changed"':'')+'><td class="pic">'+(r.thumb?'<img data-src="'+esc(r.thumb)+'" data-f="'+esc(r.pic)+'" alt="" onerror="if(!this.dataset.o){this.dataset.o=1;this.src=this.dataset.f}">':'<span></span>')+'</td>'+pgc+'<td class="art">'+hl(r.article,tk)+(r.shown?'':' <span class="hid">прихований</span>')+'</td><td class="name">'+(r.link?'<a href="'+esc(r.link)+'" target="_blank" rel="noopener">'+hl(r.name,tk)+'</a>':hl(r.name,tk))+(r.presence!=='In stock'?' <span class="hid">немає в наявності</span>':'')+(sub(r,tk)?'<span class="cat">'+sub(r,tk)+'</span>':'')+'</td>'
+   +'<td class="num">'+money(r.full)+(SH?'<span class="hid uh">'+uah(r.hs.full)+'</span>'+(r.pending?'<span class="pend" title="У Shopify зараз '+money(r.live[0])+(r.live[1]>r.live[0]?' (повна '+money(r.live[1])+')':'')+'">у Shopify ще '+money(r.live[0])+'</span>':''):'')+'</td>'+(SH?'<td class="num own"><input class="v" data-op="'+esc(r.article)+'" value="'+esc(opv)+'" placeholder="'+r.base+'" inputmode="numeric"></td>':'')+'<td class="num stock'+(st===null?' hid':(st<=0?' zero':''))+'" title="'+esc(br||(st===null?'немає в обліку KeyCRM':'0 на всіх складах'))+'">'+(st===null?'—':(num(st)+(rsv?' <span class="hid">(рез. '+num(rsv)+')</span>':'')))+(br?'<div class="brk">'+esc(br)+'</div>':'')+dup+'</td><td class="num cur">'+(r.kind?'<b>'+money(r.now)+'</b> <s>'+money(r.full)+'</s> <span class="hid">'+(r.kind==='pct'?'−'+r.pct+'%':'−'+money(r.amt))+'</span>':'—')+'</td>'
+   +'<td class="nd"><input class="v'+(bad?' err':'')+'" data-v="'+esc(r.article)+'" value="'+esc(val)+'" placeholder="0"> <select class="k" data-k="'+esc(r.article)+'"><option value="pct"'+(kind==='pct'?' selected':'')+'>%</option><option value="amt"'+(kind==='amt'?' selected':'')+'>'+U+'</option></select> <span class="np" data-np="'+esc(r.article)+'">'+np+'</span></td>'
    +'<td>'+(r.kind||c?'<button class="clear" data-clr="'+esc(r.article)+'" title="зняти знижку">зняти</button>':'')+'</td></tr>'}).join('')+'</table></details>'}).join('')||(ROWS.length?'<div class="empty">Нічого не знайдено'+(tk.length?' за «'+esc(F.q)+'»':'')+'. <button class="clear" id="reset2">Скинути фільтри</button></div>':'');
  document.querySelectorAll('details[data-g][open]').forEach(showPics);
 }
@@ -399,8 +522,8 @@ function setChange(a,kind,value){const r=ROWS.find(x=>x.article===a);if(!r)retur
  const same=(v===0&&!r.kind)||(kind==='pct'&&r.kind==='pct'&&v===r.pct)||(kind==='amt'&&r.kind==='amt'&&v===r.amt);
  if(same)delete CH[a];else CH[a]={kind:v?kind:'none',value:v};upd();}
 let DRAFT=null;
-const nbad=()=>Object.entries(CH).filter(([a,c])=>{const r=ROWS.find(x=>x.article===a);return r&&c.kind!=='none'&&invalid(r,c.kind,c.value)}).length;
-function upd(keep){const n=Object.keys(CH).length,pa=Object.values(PG).filter(v=>v).length,pr=Object.values(PG).filter(v=>!v).length,nb=nbad();$('cnt').textContent=(n?'Змін знижок: '+n:'Змін немає')+(pa||pr?' · добірка: +'+pa+' / −'+pr:'')+(nb?' · помилкових значень: '+nb:'')+(DRAFT?' · чернетка «'+DRAFT.name+'»':'');$('cnt').style.color=nb?'var(--bad)':'';$('apply').disabled=!(n||pa||pr)||nb>0;$('savedraft').disabled=!(n||pa||pr)||nb>0;if(!keep)$('msg').textContent='';}
+const nbad=()=>[...new Set([...Object.keys(CH),...Object.keys(OP)])].filter(a=>{const r=ROWS.find(x=>x.article===a);if(!r)return false;const c=effc(r);return c.kind!=='none'&&invalid(r,c.kind,c.value)}).length;
+function upd(keep){const no=Object.keys(OP).length,n=Object.keys(CH).length,pa=Object.values(PG).filter(v=>v).length,pr=Object.values(PG).filter(v=>!v).length,nb=nbad();$('cnt').textContent=(n||no?[n?'Змін знижок: '+n:'',no?'змін цін: '+no:''].filter(Boolean).join(' · '):'Змін немає')+(pa||pr?' · добірка: +'+pa+' / −'+pr:'')+(nb?' · помилкових значень: '+nb:'')+(DRAFT?' · чернетка «'+DRAFT.name+'»':'');$('cnt').style.color=nb?'var(--bad)':'';$('apply').disabled=!(n||no||pa||pr)||nb>0;$('savedraft').disabled=!(n||pa||pr)||nb>0;if(!keep)$('msg').textContent='';}
 const fmtItem=i=>i.kind==='pct'?('−'+i.value+'%'):i.kind==='amt'?('−'+money(i.value)):'зняти';
 async function loadDrafts(list){const d=list||(await (await api('/api/discounts/drafts',{cache:'no-store'})).json()).drafts||[];$('draftn').textContent=d.length?('· '+d.length):'';
  $('drafts').innerHTML=d.map(x=>'<div class="le"><div class="h"><b>'+esc(x.name)+'</b><span class="hid">'+(x.items.length?x.items.length+' арт. зі знижкою':'без змін знижок')+(x.pages?' · добірка «'+esc(x.pages.page_title||x.pages.page)+'»: +'+x.pages.add.length+' / −'+x.pages.remove.length:'')+' · '+esc(x.updated)+'</span><span style="margin-left:auto;display:flex;gap:6px"><button class="ghost sm" data-dl="'+esc(x.id)+'">Завантажити</button><button class="go" style="padding:6px 14px;font-size:13px" data-da="'+esc(x.id)+'">Застосувати…</button><button class="clear" data-dd="'+esc(x.id)+'">видалити</button></span></div><ul>'+x.items.slice(0,30).map(i=>{const r=ROWS.find(r=>r.article===i.article);return '<li><b>'+esc(i.article)+'</b> '+esc(r?r.name:'(немає в каталозі)')+': '+esc(fmtItem(i))+'</li>'}).join('')+(x.items.length>30?'<li>… ще '+(x.items.length-30)+'</li>':'')+(x.pages&&x.pages.add.length?'<li>на сторінку «'+esc(x.pages.page_title)+'»: '+esc(x.pages.add.slice(0,25).join(', '))+(x.pages.add.length>25?' … ще '+(x.pages.add.length-25):'')+'</li>':'')+(x.pages&&x.pages.remove.length?'<li>зі сторінки «'+esc(x.pages.page_title)+'»: '+esc(x.pages.remove.slice(0,25).join(', '))+(x.pages.remove.length>25?' … ще '+(x.pages.remove.length-25):'')+'</li>':'')+'</ul></div>').join('')||'<div class="le hid">Чернеток ще немає. Внесіть зміни й натисніть «Зберегти як чернетку».</div>';
@@ -417,8 +540,9 @@ document.addEventListener('click',async e=>{const t=e.target;const list=window._
  if(t.dataset.da!==undefined){const x=list.find(d=>d.id===t.dataset.da);if(!x)return;loadDraft(x);if(Object.keys(CH).length||Object.keys(PG).length)$('apply').click();}
  if(t.dataset.dd!==undefined){const x=list.find(d=>d.id===t.dataset.dd);if(!x||!confirm('Видалити чернетку «'+x.name+'»?'))return;const r=await api('/api/discounts/drafts/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id})});const d=await r.json();if(DRAFT&&DRAFT.id===x.id)DRAFT=null;upd(true);loadDrafts(d.drafts);menus();}
 });
-function paintRow(a){const tr=document.querySelector('tr[data-a="'+CSS.escape(a)+'"]');if(!tr)return;const r=ROWS.find(x=>x.article===a),c=CH[a];tr.classList.toggle('changed',!!c||PG[a]!==undefined);const inp=tr.querySelector('[data-v]'),np=tr.querySelector('[data-np]');const bad=c&&c.kind!=='none'&&invalid(r,c.kind,c.value);inp.classList.toggle('err',!!bad);np.innerHTML=c?(c.kind==='none'?'→ без знижки, '+money(r.full):(bad?'<span style="color:var(--bad)">'+(c.kind==='pct'?'від 1 до 99 %':'менше за '+money(r.full))+'</span>':'→ <b>'+money(newPrice(r,c.kind,c.value))+'</b>')):'';}
-document.addEventListener('input',e=>{const t=e.target;if(t.dataset.v!==undefined){const a=t.dataset.v;setChange(a,document.querySelector('[data-k="'+CSS.escape(a)+'"]').value,t.value);paintRow(a);}});
+function paintRow(a){const tr=document.querySelector('tr[data-a="'+CSS.escape(a)+'"]');if(!tr)return;const r=ROWS.find(x=>x.article===a),c=CH[a];tr.classList.toggle('changed',!!c||PG[a]!==undefined||OP[a]!==undefined);const inp=tr.querySelector('[data-v]'),np=tr.querySelector('[data-np]');const e=effc(r),bad=e.kind!=='none'&&invalid(r,e.kind,e.value);inp.classList.toggle('err',!!bad);np.innerHTML=npTxt(r);}
+function setOwn(a,value){const r=ROWS.find(x=>x.article===a);if(!r)return;const v=Math.round(parseFloat(String(value).replace(',','.'))||0);if((v||null)===(r.own||null))delete OP[a];else OP[a]=v||null;upd();}
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.op!==undefined){setOwn(t.dataset.op,t.value);paintRow(t.dataset.op);return;}if(t.dataset.v!==undefined){const a=t.dataset.v;setChange(a,document.querySelector('[data-k="'+CSS.escape(a)+'"]').value,t.value);paintRow(a);}});
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.p!==undefined){setPage(t.dataset.p,t.checked);t.closest('tr').classList.toggle('changed',PG[t.dataset.p]!==undefined||!!CH[t.dataset.p]);return;}if(t.dataset.k!==undefined){const a=t.dataset.k;const v=document.querySelector('[data-v="'+CSS.escape(a)+'"]').value;if(v)setChange(a,t.value,v);paintRow(a);}
  if(t.dataset.ty!==undefined){const s=new Set(F.types);t.checked?s.add(t.dataset.ty):s.delete(t.dataset.ty);set('types',TYPES.map(x=>x.name).filter(n=>s.has(n)));}
  if(t.dataset.whall!==undefined)set('wh',t.checked?'all':[DEFWH]);
@@ -443,7 +567,7 @@ document.addEventListener('click',e=>{const t=e.target;
  if(t.dataset.act==='whsale')set('wh',WH.filter(w=>!/швея|реклама/i.test(w.name)).map(w=>String(w.id)));
  if(t.dataset.act==='whdef')set('wh',[DEFWH]);
  if(t.id==='clrall'){const rows=ROWS.filter(r=>r.kind&&visible(r));if(!confirm('Зняти знижку з '+rows.length+' показаних товарів? Запишеться лише після «Застосувати».'))return;for(const r of rows)CH[r.article]={kind:'none',value:0};upd();render();}
- if(t.id==='cnt'||t.id==='onlyc'){if(t.id==='cnt'&&!Object.keys(CH).length&&!Object.keys(PG).length)return;ONLYC=t.id==='cnt'?!ONLYC:false;render();}
+ if(t.id==='cnt'||t.id==='onlyc'){if(t.id==='cnt'&&!nchg())return;ONLYC=t.id==='cnt'?!ONLYC:false;render();}
  const sc=t.closest&&t.closest('td.stock');if(sc&&sc.querySelector('.brk'))sc.classList.toggle('open');
  if(t.id==='reset'||t.id==='reset2'){F.q='';F.types=[];F.disc='any';F.avail='any';F.qmin='';F.qmax='';F.pmin='';F.pmax='';F.onlyp=false;F.wh=[DEFWH];ONLYC=false;bind();saveF();render();}
  if(!e.target.closest('.pop'))document.querySelectorAll('.pop[open]').forEach(d=>d.open=false);else{const p=e.target.closest('.pop');document.querySelectorAll('.pop[open]').forEach(d=>{if(d!==p)d.open=false});}
@@ -455,40 +579,43 @@ let qt;$('q').oninput=()=>{F.q=$('q').value;$('qx').hidden=!F.q;$('qk').hidden=!
 $('qx').onclick=()=>{F.q='';bind();saveF();render();$('q').focus();};
 $('q').onkeydown=e=>{if(e.key==='Escape'){F.q='';bind();saveF();render();}};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.pop[open]').forEach(d=>d.open=false);if(e.key==='/'&&!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)){e.preventDefault();$('q').focus();$('q').select();}});
-const nchg=()=>new Set([...Object.keys(CH),...Object.keys(PG)]).size;
+const nchg=()=>new Set([...Object.keys(CH),...Object.keys(PG),...Object.keys(OP)]).size;
 $('reload').onclick=()=>{const n=nchg();if(n&&!confirm('Є '+n+' незбережених змін. Оновити каталог і скинути їх?'))return;load();};
-window.addEventListener('beforeunload',e=>{if(Object.keys(CH).length||Object.keys(PG).length){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(Object.keys(CH).length||Object.keys(PG).length||Object.keys(OP).length){e.preventDefault();e.returnValue='';}});
 const fmt=s=>s.alt_parent&&s.price===undefined?('розділи: '+(s.alt_parent.length?s.alt_parent.join(', '):'—')):(s.discount?('−'+s.discount+'% від '+money(s.price)):(s.price_old>s.price?(money(s.price)+' (повна '+money(s.price_old)+')'):money(s.price)));
 const fmtPg=i=>i.after&&i.after.op?(i.after.op==='add'?'додано на сторінку «'+esc(i.after.page_title)+'»':i.after.op==='remove'?'прибрано зі сторінки «'+esc(i.after.page_title)+'»':'повернуто розділи'+(i.after.page_title?' («'+esc(i.after.page_title)+'»)':'')):null;
 async function loadLog(){const r=await api('/api/discounts/log',{cache:'no-store'});const d=await r.json();if(!d.ok)return;$('logn').textContent=d.entries.length?('· '+d.entries.length):'';
  $('log').innerHTML=d.entries.map(e=>{const who=(e.who&&e.who.ip)?' · '+e.who.ip:'';const items=e.items.slice(0,40).map(i=>'<li><b>'+esc(i.article)+'</b> '+esc(i.name||'')+(fmtPg(i)?': '+fmtPg(i):(i.before&&i.after?': '+esc(fmt(i.before))+' → '+esc(fmt(i.after)):''))+(i.result&&!/оновлен|обновлен/i.test(i.result)?' <span style="color:var(--bad)">'+esc(i.result)+'</span>':'')+'</li>').join('')+(e.items.length>40?'<li>… ще '+(e.items.length-40)+'</li>':'');
  return '<div class="le'+(e.rolled_back_by?' undone':'')+'"><div class="h"><b>'+esc(e.at)+'</b><span class="k'+(e.kind==='rollback'?' rb':'')+'">'+(e.kind==='rollback'?'відкат запису '+esc(e.rollback_of):'зміна')+'</span><span class="hid">'+e.applied+' арт.'+(e.page?' · добірка «'+esc(e.page)+'»':'')+esc(who)+'</span>'+(e.rolled_back_by?'<span class="hid">відкочено</span>':(e.kind==='apply'?'<button class="ghost sm" data-rb="'+esc(e.id)+'">Відкотити</button>':'<button class="ghost sm" data-rb="'+esc(e.id)+'">Відкотити відкат</button>'))+'</div><ul>'+items+'</ul></div>'}).join('')||'<div class="le hid">Змін ще не було.</div>';}
-document.addEventListener('click',async e=>{const t=e.target;if(t.dataset.rb===undefined)return;if(!confirm('Повернути значення, які були до цієї зміни? Ціни на сайті зміняться одразу.'))return;t.disabled=true;
- const r=await api('/api/discounts/rollback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:t.dataset.rb})});const d=await r.json();
+document.addEventListener('click',async e=>{const t=e.target;if(t.dataset.rb===undefined)return;if(!confirm('Повернути значення, які були до цієї зміни? Ціни в '+(SH?'Shopify':'Хорошопі')+' зміняться одразу.'))return;t.disabled=true;
+ const r=await api('/api/discounts/rollback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:t.dataset.rb,store:STORE})});const d=await r.json();
  $('msg').textContent=d.ok?('Відкочено: '+d.applied+' арт.'):(d.error||'Помилка');$('msg').className='msg '+(d.ok?'ok':'bad');await loadLog();await load(true);});
 loadLog();
 const rowOf=a=>ROWS.find(x=>x.article===a)||{name:'',full:0};
 const curTxt=r=>r.kind?money(r.now)+' ('+(r.kind==='pct'?'−'+r.pct+' %':'−'+money(r.amt))+')':money(r.full);
 const newTxt=(r,c)=>c.kind==='none'?money(r.full)+' (без знижки)':money(newPrice(r,c.kind,c.value))+' ('+(c.kind==='pct'?'−'+c.value+' %':'−'+money(c.value))+')';
-$('apply').onclick=()=>{const items=Object.entries(CH).map(([article,c])=>({article,kind:c.kind,value:c.value}));
+$('apply').onclick=()=>{const items=Object.entries(CH).map(([article,c])=>({article,kind:c.kind,value:c.value}));const prices=Object.entries(OP).map(([article,price])=>({article,price}));
  const pages={page:PAGE(),add:Object.entries(PG).filter(([a,v])=>v).map(([a])=>a),remove:Object.entries(PG).filter(([a,v])=>!v).map(([a])=>a)};const np=pages.add.length+pages.remove.length;const pt=(PAGES.find(p=>p.id===PAGE())||{}).title||'';
- const hid=[...new Set([...Object.keys(CH),...Object.keys(PG)])].filter(a=>!visible(a)).length;
- let h='';if(items.length){h+='<div class="sec">Знижки: '+items.length+'</div><table>'+items.slice(0,40).map(i=>{const r=rowOf(i.article);return '<tr><td class="art">'+esc(i.article)+'</td><td>'+esc(r.name)+'</td><td class="num"><s class="hid">'+curTxt(r)+'</s></td><td class="num"><b>'+newTxt(r,CH[i.article])+'</b></td></tr>'}).join('')+(items.length>40?'<tr><td colspan="4" class="hid">… ще '+(items.length-40)+'</td></tr>':'')+'</table>';}
+ const hid=[...new Set([...Object.keys(CH),...Object.keys(PG),...Object.keys(OP)])].filter(a=>!visible(a)).length;
+ let h='';if(prices.length){h+='<div class="sec">Свої ціни Shopify: '+prices.length+'</div><table>'+prices.slice(0,40).map(i=>{const r=rowOf(i.article),c=effc(r);return '<tr><td class="art">'+esc(i.article)+'</td><td>'+esc(r.name)+'</td><td class="num"><s class="hid">'+money(r.full)+'</s></td><td class="num"><b>'+(i.price===null?money(r.base)+' (з Хорошопу)':money(i.price))+'</b>'+(c.kind!=='none'&&!CH[i.article]?' → '+money(newPrice(r,c.kind,c.value))+' зі знижкою':'')+'</td></tr>'}).join('')+(prices.length>40?'<tr><td colspan="4" class="hid">… ще '+(prices.length-40)+'</td></tr>':'')+'</table>';}if(items.length){h+='<div class="sec">Знижки: '+items.length+'</div><table>'+items.slice(0,40).map(i=>{const r=rowOf(i.article);return '<tr><td class="art">'+esc(i.article)+'</td><td>'+esc(r.name)+'</td><td class="num"><s class="hid">'+curTxt(r)+'</s></td><td class="num"><b>'+newTxt(r,CH[i.article])+'</b></td></tr>'}).join('')+(items.length>40?'<tr><td colspan="4" class="hid">… ще '+(items.length-40)+'</td></tr>':'')+'</table>';}
  if(pages.add.length)h+='<div class="sec">Додати на сторінку «'+esc(pt)+'»: '+pages.add.length+'</div><div class="hid">'+pages.add.slice(0,60).map(a=>esc(a)+' '+esc(rowOf(a).name)).join(' · ')+(pages.add.length>60?' · …':'')+'</div>';
  if(pages.remove.length)h+='<div class="sec">Прибрати зі сторінки «'+esc(pt)+'»: '+pages.remove.length+'</div><div class="hid">'+pages.remove.slice(0,60).map(a=>esc(a)+' '+esc(rowOf(a).name)).join(' · ')+(pages.remove.length>60?' · …':'')+'</div>';
  if(hid)h+='<p class="hid">'+hid+' із цих рядків зараз приховано фільтрами — вони теж запишуться.</p>';
- h+='<p class="hid">Сайт obiimy.world зміниться одразу; Shopify — після синхронізації. Запис можна відкотити з журналу.</p>';
- $('dlgh').textContent='Записати в Хорошоп: '+items.length+' змін знижок'+(np?', '+np+' змін добірки':'');$('dlgb').innerHTML=h;$('dlg').showModal();
- $('dlgalt').hidden=true;$('dlgok').textContent='Записати';$('dlgok').onclick=()=>{$('dlg').close();doApply(items,pages);};$('dlgx').onclick=()=>$('dlg').close();};
+ h+=SH?'<p class="hid">Магазин shop.obiimy.world зміниться одразу; Хорошоп не зачіпається. Запис можна відкотити з журналу.</p>':'<p class="hid">Сайт obiimy.world зміниться одразу; Shopify не зачіпається — у нього свої знижки. Запис можна відкотити з журналу.</p>';
+ $('dlgh').textContent='Записати в '+SNAME+': '+items.length+' змін знижок'+(prices.length?', '+prices.length+' змін цін':'')+(np?', '+np+' змін добірки':'');$('dlgb').innerHTML=h;$('dlg').showModal();
+ $('dlgalt').hidden=true;$('dlgok').textContent='Записати';$('dlgok').onclick=()=>{$('dlg').close();doApply(items,pages,prices);};$('dlgx').onclick=()=>$('dlg').close();};
 function ask(title,html,btns){$('dlgh').textContent=title;$('dlgb').innerHTML=html;$('dlgok').textContent=btns[0][0];$('dlgok').onclick=()=>{$('dlg').close();btns[0][1]();};const alt=$('dlgalt');alt.hidden=!btns[1];if(btns[1]){alt.textContent=btns[1][0];alt.onclick=()=>{$('dlg').close();btns[1][1]();};}$('dlgx').onclick=()=>$('dlg').close();$('dlg').showModal();}
 const visibleA=a=>!!document.querySelector('tr[data-a="'+CSS.escape(a)+'"]');
-async function doApply(items,pages){
+async function doApply(items,pages,prices){
  $('apply').disabled=true;$('msg').textContent='Записую…';$('msg').className='msg';
- const r=await api('/api/discounts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items,pages})});const d=await r.json();
+ const r=await api('/api/discounts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items,pages,prices:prices||[],store:STORE})});const d=await r.json();
  if(!d.ok){$('msg').textContent=d.error||'Помилка';$('msg').className='msg bad';$('apply').disabled=false;return}
- PG={};
- const bad=d.plan.filter(p=>p.error||!/оновлен|обновлен/i.test(p.result||''));$('msg').textContent=bad.length?('Записано '+(d.applied-bad.length)+', з помилками '+bad.length+': '+bad.map(p=>p.article+' — '+(p.error||p.result)).join('; ')):('Записано: '+d.applied+'. Щоб оновити Shopify, запустіть синхронізацію.');$('msg').className='msg '+(bad.length?'bad':'ok');
- DRAFT=null;await load(true);await loadLog();await loadDrafts();menus();}
+ PG={};OP={};
+ const bad=d.plan.filter(p=>p.error||!/оновлен|обновлен/i.test(p.result||''));$('msg').textContent=bad.length?('Записано '+(d.applied-bad.length)+', з помилками '+bad.length+': '+bad.map(p=>p.article+' — '+(p.error||p.result)).join('; ')):('Записано в '+SNAME+': '+d.applied+'.');$('msg').className='msg '+(bad.length?'bad':'ok');
+ DRAFT=null;await load(true);await loadLog();if(!SH)await loadDrafts();menus();}
 if(KEY){for(const id of ['lnk','lnk2','lnk3']){const l=document.getElementById(id);if(l)l.href+='?key='+encodeURIComponent(KEY);}}
-bind();load().then(()=>loadDrafts());
+{const u=s=>{const q=new URLSearchParams(location.search);if(s==='shopify')q.set('store','shopify');else q.delete('store');const t=q.toString();return location.pathname+(t?'?'+t:'')};document.querySelectorAll('#stores a').forEach(a=>{a.href=u(a.dataset.store);a.classList.toggle('on',a.dataset.store===STORE)});
+ $('ttl').textContent=SH?'Знижки й ціни Shopify':'Знижки';document.title=SH?'Знижки й ціни Shopify':'Знижки';$('reload').textContent=SH?'Оновити з Shopify':'Оновити з Хорошопу';$('q').placeholder='Пошук: назва, артикул, категорія, колекція…';
+ if(SH){document.querySelector('#load .hid').textContent='Завантажую каталог Хорошопу, ціни Shopify й залишки з KeyCRM…';$('howh').hidden=true;$('hows').hidden=false;}}
+bind();load().then(()=>{if(!SH)loadDrafts()});
 </script></body></html>"""

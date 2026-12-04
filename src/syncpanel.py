@@ -98,7 +98,7 @@ details{margin-top:24px}summary{cursor:pointer;color:var(--muted);font-size:15px
 ul.sum{margin:12px 0 0;padding-left:18px;font-size:14px;color:var(--ink)}.warn{color:var(--bad);font-size:14px;margin-top:10px}
 </style></head><body><main>
 <h1>Синхронізація з Shopify</h1>
-<p class="sub">Каталог obiimy.world (Хорошоп) → shop.obiimy.world: ціни, нові товари, наявність, колекції. Назви й описи наявних товарів не змінюються. Знижки на сайті — на сторінці <a href="/discounts" id="lnk">Знижки</a>.</p>
+<p class="sub">Каталог obiimy.world (Хорошоп) → shop.obiimy.world: повні ціни (гривні за курсом сайту), нові товари, наявність, колекції. Назви й описи наявних товарів не змінюються. <b>Знижки Хорошопу в Shopify не переносяться</b>: у Shopify свої знижки, свої ціни й промосторінки — вони задаються на сторінці <a href="/discounts" id="lnk">Знижки</a> (вкладка Shopify), і синхронізація їх не скидає. Товари, позначені «лише Хорошоп» або «лише Shopify», синхронізація не чіпає.</p>
 <div class="card">
  <div class="row">
   <div class="last">Остання синхронізація<b id="last">—</b></div>

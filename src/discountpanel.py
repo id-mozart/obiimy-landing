@@ -684,7 +684,7 @@ async function load(keepMsg){ $('load').hidden=false;$('groups').innerHTML='';CH
  if(F.wh!=='all'){const ok=new Set(WH.map(w=>String(w.id)));F.wh=(F.wh||[DEFWH]).map(String).filter(x=>ok.has(x));if(!F.wh.length)F.wh=[DEFWH];}
  const tc={};for(const r of ROWS)tc[r.category]=(tc[r.category]||0)+1;TYPES=Object.keys(tc).sort((a,b)=>a.localeCompare(b,'uk')).map(n=>({name:n,count:tc[n]}));F.types=F.types.filter(t=>tc[t]);
  if(!PAGES.find(p=>String(p.id)===String(F.pg)))F.pg='';PG={};
- $('at').textContent='каталог на '+d.at+(d.stock_at?' · залишки KeyCRM на '+d.stock_at:' · залишки недоступні');$('at').title='курс USD '+d.rate;if(SH){const np=ROWS.filter(r=>r.pending).length;$('at').textContent+=' · курс '+d.rate+' грн за $'+(np?' · '+np+' арт. у Shopify ще з іншою ціною — вирівняє синхронізація':'')}bind();menus();saveF();render();}
+ $('at').textContent='каталог на '+d.at+(d.stock_at?' · залишки KeyCRM на '+d.stock_at:' · залишки недоступні');$('at').title='курс USD '+d.rate;if(SH){const np=ROWS.filter(r=>r.pending).length;$('at').textContent+=(np?' · '+np+' арт. у Shopify ще з іншою ціною — вирівняє синхронізація':'')}bind();menus();saveF();render();}
 function render(){
  const tk=toks(F.q),qmin=F.qmin===''?null:parseFloat(F.qmin),qmax=F.qmax===''?null:parseFloat(F.qmax),pmin=F.pmin===''?null:parseFloat(F.pmin),pmax=F.pmax===''?null:parseFloat(F.pmax),op=F.onlyp&&PAGE(),types=new Set(F.types);const groups={};let shown=0,nd=0,stq=0,anyst=false;
  for(const r of ROWS){ if(ONLYC){if(!CH[r.article]&&PG[r.article]===undefined&&OP[r.article]===undefined&&SC[r.article]===undefined)continue;}else{ if(tk.length&&!tk.every(t=>r.hay.includes(t)))continue; if(types.size&&!types.has(r.category))continue;

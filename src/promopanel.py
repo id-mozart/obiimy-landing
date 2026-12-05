@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""«Промокоди» — promo codes of the Shopify store, managed from the marketing service (05.12.2026, «на шопіфай потрібно реалізувати
+функціонал промокодів: 15 % на першу покупку, по одному на покупця; адмінку краще також винести в маркетинг»).
+
+A promo code is a Shopify code discount (discountCodeBasicCreate, API 2026-07: the buyers it is for go into `context`, not into the
+older `customerSelection`). The page lists the store's code discounts, makes a new one (a percentage off the whole order), and
+switches one off or on again; nothing is deleted from here.
+
+«По одному на покупця» is Shopify's own `appliesOncePerCustomer` (it knows the buyer by the e-mail of the order).
+«Лише перша покупка» is stricter and optional: the code is limited to the customer segment «number_of_orders = 0». Shopify can only
+check that for a buyer it already knows (a subscriber, an account) — a visitor who has never left an e-mail is not in any segment,
+so with this box ticked a brand-new guest gets «код не діє». That is why the box is off by default and says so.
+
+The app needs the scopes read_discounts + write_discounts (and read_customers + write_customers for the segment). Until the owner
+adds them to the app version and approves «Update data access», every call here answers with a line that says exactly that.
+Mounted by src/deck-editor.py: GET /promo, GET|POST /api/promo, POST /api/promo/toggle."""
+import json, pathlib, re, sys, time
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src")); import horoshop as H
+SHOP = "https://shop.obiimy.world"
+SEGMENT_NAME = "Без замовлень (перша покупка)"; SEGMENT_QUERY = "number_of_orders = 0"
+LOG = ROOT / "data" / "horoshop" / "promo-log.jsonl"
+
+def _why(e):
+    """A Shopify error as a line for the manager."""
+    t = str(e)
+    if "ACCESS_DENIED" in t or "Access denied" in t:
+        need = "read_customers, write_customers" if ("segment" in t.lower() or "customer" in t.lower()) and "discount" not in t.lower() else "read_discounts, write_discounts"
+        return ("Застосунок Shopify ще не має прав " + need + ". Додайте їх у новій версії застосунку в Dev Dashboard, випустіть версію, "
+                "пройдіть посилання «Test app» і підтвердьте «Update data access» у магазині — після цього сторінка запрацює без змін у коді.")
+    m = re.search(r'"message":\s*"([^"]+)"', t)
+    return "Shopify: " + (m.group(1) if m else t[:240])
+
+def _row(n):
+    d = n.get("codeDiscount") or {}
+    if d.get("__typename") != "DiscountCodeBasic": return None
+    v = (d.get("customerGets") or {}).get("value") or {}; ctx = d.get("context") or {}
+    codes = [c["code"] for c in ((d.get("codes") or {}).get("nodes") or [])]
+    pct = v.get("percentage"); amt = (v.get("amount") or {})
+    return dict(id=n["id"], title=d.get("title") or "", code=(codes[0] if codes else ""), codes=len(codes), status=d.get("status"),
+                percent=(round(pct * 100, 2) if pct is not None else None), amount=(float(amt["amount"]) if amt.get("amount") else None), currency=amt.get("currencyCode"),
+                once=bool(d.get("appliesOncePerCustomer")), limit=d.get("usageLimit"), used=d.get("asyncUsageCount") or 0,
+                starts=(d.get("startsAt") or "")[:10], ends=(d.get("endsAt") or "")[:10], segments=[s["name"] for s in ctx.get("segments") or []],
+                first_only=any(s.get("query", "").replace(" ", "") == SEGMENT_QUERY.replace(" ", "") for s in ctx.get("segments") or []),
+                url=(SHOP + "/discount/" + codes[0]) if codes else "")
+
+def codes():
+    """GET /api/promo → the store's code discounts, newest first."""
+    try:
+        d = H._shop().gql("""{ codeDiscountNodes(first: 100, reverse: true) { nodes { id codeDiscount { __typename ... on DiscountCodeBasic {
+              title status startsAt endsAt appliesOncePerCustomer usageLimit asyncUsageCount codes(first: 3) { nodes { code } }
+              customerGets { value { ... on DiscountPercentage { percentage } ... on DiscountAmount { amount { amount currencyCode } } } }
+              context { __typename ... on DiscountCustomerSegments { segments { id name query } } } } } } } }""")
+    except Exception as e: return dict(ok=False, error=_why(e))
+    rows = [r for r in (_row(n) for n in d["codeDiscountNodes"]["nodes"]) if r]
+    return dict(ok=True, at=time.strftime("%d.%m, %H:%M"), rows=rows, shop=SHOP)
+
+def _segment(shop):
+    """The id of the «no orders yet» customer segment; made on first use."""
+    for s in shop.gql("{ segments(first: 100) { nodes { id name query } } }")["segments"]["nodes"]:
+        if (s.get("query") or "").replace(" ", "") == SEGMENT_QUERY.replace(" ", ""): return s["id"]
+    r = shop.gql("mutation($n: String!, $q: String!) { segmentCreate(name: $n, query: $q) { segment { id } userErrors { field message } } }", {"n": SEGMENT_NAME, "q": SEGMENT_QUERY})["segmentCreate"]
+    if r["userErrors"]: raise RuntimeError("; ".join(e["message"] for e in r["userErrors"]))
+    return r["segment"]["id"]
+
+def _log(entry):
+    try:
+        LOG.parent.mkdir(parents=True, exist_ok=True)
+        with open(LOG, "a", encoding="utf-8") as f: f.write(json.dumps(dict(entry, at=time.strftime("%Y-%m-%d %H:%M:%S")), ensure_ascii=False) + "\n")
+    except OSError: pass
+
+def create(body, who=None):
+    """POST /api/promo {code, percent, once, first_only, limit, ends} → a new percentage code on the whole order, active from now."""
+    code = re.sub(r"\s+", "", str(body.get("code") or "")).upper()
+    if not re.fullmatch(r"[A-Z0-9_-]{3,30}", code): return dict(ok=False, error="Код — від 3 до 30 латинських літер, цифр, «-» або «_», без пробілів.")
+    try: pct = float(str(body.get("percent") or 0).replace(",", "."))
+    except ValueError: pct = 0
+    if not 1 <= pct <= 90: return dict(ok=False, error="Знижка — від 1 до 90 %.")
+    limit = None
+    if str(body.get("limit") or "").strip():
+        try: limit = int(body["limit"]); assert limit > 0
+        except (ValueError, AssertionError): return dict(ok=False, error="Загальний ліміт використань — ціле число більше нуля або порожньо.")
+    ends = str(body.get("ends") or "").strip()
+    if ends and not re.fullmatch(r"\d{4}-\d\d-\d\d", ends): return dict(ok=False, error="Дата завершення — у форматі РРРР-ММ-ДД або порожньо.")
+    once = bool(body.get("once", True)); first = bool(body.get("first_only"))
+    try:
+        shop = H._shop()
+        inp = {"title": "%s — −%g%%%s" % (code, pct, ", перша покупка" if first else ""), "code": code, "startsAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+               "appliesOncePerCustomer": once, "customerGets": {"value": {"percentage": round(pct / 100, 4)}, "items": {"all": True}},
+               "context": ({"customerSegments": {"add": [_segment(shop)]}} if first else {"all": "ALL"})}
+        if limit: inp["usageLimit"] = limit
+        if ends: inp["endsAt"] = ends + "T23:59:59Z"
+        r = shop.gql("""mutation($d: DiscountCodeBasicInput!) { discountCodeBasicCreate(basicCodeDiscount: $d) {
+              codeDiscountNode { id } userErrors { field code message } } }""", {"d": inp})["discountCodeBasicCreate"]
+    except Exception as e: return dict(ok=False, error=_why(e))
+    if r["userErrors"]: return dict(ok=False, error="Shopify: " + "; ".join(e["message"] for e in r["userErrors"]))
+    _log(dict(kind="create", code=code, percent=pct, once=once, first_only=first, limit=limit, ends=ends or None, who=who or {}))
+    return dict(ok=True, id=r["codeDiscountNode"]["id"], code=code, url=SHOP + "/discount/" + code)
+
+def toggle(body, who=None):
+    """POST /api/promo/toggle {id, on} → the code switched off (deactivated) or on again. Nothing is deleted."""
+    did = str(body.get("id") or ""); on = bool(body.get("on"))
+    if not did.startswith("gid://shopify/DiscountCodeNode/"): return dict(ok=False, error="Немає такого промокоду.")
+    m = "discountCodeActivate" if on else "discountCodeDeactivate"
+    try: r = H._shop().gql("mutation($id: ID!) { %s(id: $id) { userErrors { field message } } }" % m, {"id": did})[m]
+    except Exception as e: return dict(ok=False, error=_why(e))
+    if r["userErrors"]: return dict(ok=False, error="Shopify: " + "; ".join(e["message"] for e in r["userErrors"]))
+    _log(dict(kind="on" if on else "off", id=did, who=who or {}))
+    return dict(ok=True)
+
+PAGE = r"""<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Промокоди Shopify</title>
+<style>
+:root{--ink:#141110;--muted:#6b645c;--line:#e6e0d6;--paper:#f7f3ec;--yel:#f4c430;--ok:#1f7a3a;--bad:#b3261e}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:28px 20px 60px}h1{font-weight:500;font-size:26px;margin:0}h2{font-weight:500;font-size:18px;margin:0 0 12px}
+.hd{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.hd .sp{flex:1}.sub{color:var(--muted);margin:0 0 18px;font-size:14px;max-width:760px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:0 0 16px}
+.form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 16px;align-items:end}label.f{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+label.f input{display:block;width:100%;margin-top:5px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:16px;color:var(--ink);background:#fff;text-transform:none;letter-spacing:0}
+label.f input:focus{outline:2px solid var(--yel);border-color:transparent}label.c{grid-column:1/-1;display:flex;gap:10px;align-items:flex-start;font-size:14.5px;cursor:pointer}label.c input{width:20px;height:20px;margin:2px 0 0;accent-color:#141110;flex:none}label.c small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.acts{grid-column:1/-1;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+button{font:inherit;cursor:pointer}button.go{appearance:none;border:0;border-radius:999px;background:var(--yel);color:var(--ink);font-weight:500;padding:12px 24px;min-height:44px}button.go:disabled{background:#d9d3c8;color:#8a8378;cursor:default}
+button.ghost{appearance:none;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);padding:8px 14px;min-height:40px;font-size:14px}
+.msg{font-size:14px}.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}
+.row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.5fr) minmax(0,.8fr) auto;gap:8px 18px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}.row:first-of-type{border-top:0}
+.code{font:600 17px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.02em}.code small{display:block;font:400 12.5px/1.3 -apple-system,"Segoe UI",Roboto,sans-serif;color:var(--muted);letter-spacing:0;margin-top:3px;overflow-wrap:anywhere}
+.what b{font-weight:500}.what span{display:block;color:var(--muted);font-size:13px}.what .st{display:inline-block;margin-left:6px}.st{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12.5px;background:#eef6ef;color:var(--ok)}.st.off{background:#f1ece3;color:var(--muted)}.st.sch{background:#fff3c4;color:#6b5600}
+.used{font-size:13.5px;color:var(--muted)}.used b{color:var(--ink);font-weight:500;font-size:15px}.btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.empty{padding:22px 0;color:var(--muted)}.warn{border-color:#ecc9c5;background:#fdf6f5;color:var(--bad)}.warn p{margin:0}
+details.how{color:var(--muted);font-size:14px}details.how summary{cursor:pointer;min-height:40px;display:flex;align-items:center}details.how p{margin:0 0 10px;max-width:780px}
+dialog{border:0;border-radius:16px;padding:0;max-width:520px;width:calc(100vw - 32px);box-shadow:0 24px 64px rgba(0,0,0,.25)}dialog::backdrop{background:rgba(20,17,16,.45)}.dh{padding:18px 22px 6px;font-size:18px;font-weight:500}.db{padding:0 22px;font-size:14.5px}.db p{margin:8px 0}.da{display:flex;gap:10px;justify-content:flex-end;padding:14px 22px 18px}
+@media(max-width:820px){.form{grid-template-columns:repeat(2,minmax(0,1fr))}.row{grid-template-columns:minmax(0,1fr) auto}.row .what{grid-column:1/-1;grid-row:2}.row .used{grid-column:1;grid-row:3}.row .btns{grid-column:2;grid-row:1/4;flex-direction:column;align-items:stretch}}
+@media(max-width:480px){main{padding:16px 12px 48px}h1{font-size:22px}.card{padding:14px}.form{grid-template-columns:minmax(0,1fr)}.acts .go{flex:1}.row .btns{grid-column:1/-1;grid-row:auto;flex-direction:row;justify-content:flex-start}}
+</style></head><body><main>
+<div class="hd"><h1>Промокоди Shopify</h1><span class="sp"></span><button class="ghost" id="reload">Оновити</button></div>
+<p class="sub">Промокоди магазину shop.obiimy.world: покупець вводить код на оформленні замовлення або переходить за посиланням, і знижка застосовується до всього кошика. На obiimy.world (Хорошоп) ці коди не діють.</p>
+<div class="card warn" id="err" hidden><p></p></div>
+<section class="card"><h2>Новий промокод</h2>
+ <div class="form">
+  <label class="f">Код<input id="code" value="WELCOME15" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="30"></label>
+  <label class="f">Знижка, %<input id="pct" value="15" inputmode="decimal"></label>
+  <label class="f">Загальний ліміт використань<input id="lim" placeholder="без ліміту" inputmode="numeric"></label>
+  <label class="f">Діє до<input id="ends" type="date"></label>
+  <label class="c"><input type="checkbox" id="once" checked><span>По одному на покупця<small>Один покупець (його впізнають за e-mail замовлення) може скористатися кодом один раз.</small></span></label>
+  <label class="c"><input type="checkbox" id="first"><span>Лише для тих, хто ще нічого не купував<small>Суворіша умова: код діє тільки для покупців без жодного замовлення. Shopify може це перевірити лише для тих, кого вже знає (підписник розсилки, акаунт); новому гостю, який ще не залишав e-mail, код не подіє. Для вітального коду зазвичай вистачає «по одному на покупця».</small></span></label>
+  <div class="acts"><button class="go" id="make">Створити промокод</button><span class="msg" id="msg"></span></div>
+ </div>
+</section>
+<section class="card"><h2>Промокоди магазину <span class="used" id="at"></span></h2><div id="list"><div class="empty">Завантажую…</div></div></section>
+<details class="how"><summary>Як це працює</summary>
+ <p>Промокод — це знижка-код Shopify у відсотках на все замовлення. «Створити» одразу вмикає код у магазині. «Вимкнути» зупиняє код (його можна ввімкнути знову); звідси нічого не видаляється. Посилання виду shop.obiimy.world/discount/КОД застосовує код автоматично — його зручно ставити в розсилку чи рекламу.</p>
+ <p>Знижки на окремі товари й промосторінки задаються на сторінці <a href="/discounts?store=shopify" id="lnk">Знижки</a>. Промокод діє поверх ціни товару; чи поєднується він з іншими знижками, задається в адмінці Shopify.</p>
+</details>
+</main>
+<dialog id="dlg"><div class="dh" id="dlgh"></div><div class="db" id="dlgb"></div><div class="da"><button class="ghost" id="dlgx">Скасувати</button><button class="go" id="dlgok">Так</button></div></dialog>
+<script>
+const KEY=new URLSearchParams(location.search).get('key')||'';const api=(u,o={})=>fetch(u+(u.includes('?')?'&':'?')+'key='+encodeURIComponent(KEY),o);
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[<>&"]/g,m=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[m]));
+const post=(u,b)=>api(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());
+const dm=s=>s?s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(0,4):'';
+const ST={ACTIVE:['діє',''],EXPIRED:['вимкнено або завершився','off'],SCHEDULED:['заплановано','sch']};
+let ROWS=[];
+function ask(title,html,ok,fn){$('dlgh').textContent=title;$('dlgb').innerHTML=html;$('dlgok').textContent=ok;$('dlgok').onclick=()=>{$('dlg').close();fn()};$('dlgx').onclick=()=>$('dlg').close();$('dlg').showModal();}
+function fail(t){$('err').hidden=!t;$('err').querySelector('p').textContent=t||'';}
+async function load(){ $('list').innerHTML='<div class="empty">Завантажую…</div>';let d;try{d=await (await api('/api/promo',{cache:'no-store'})).json()}catch(e){d={ok:false,error:'Сервіс не відповідає.'}}
+ if(!d.ok){fail(d.error||'Помилка');$('list').innerHTML='<div class="empty">Список недоступний.</div>';$('make').disabled=/прав /.test(d.error||'');return}
+ fail('');$('make').disabled=false;ROWS=d.rows;$('at').textContent='· '+ROWS.length+' · на '+d.at;
+ $('list').innerHTML=ROWS.map(r=>{const st=ST[r.status]||[r.status,'off'];const val=r.percent!=null?'−'+r.percent+'%':(r.amount!=null?'−'+r.amount+' '+(r.currency||''):'');
+  const cond=[r.once?'по одному на покупця':'без обмеження на покупця',r.first_only?'лише перша покупка':(r.segments.length?'сегмент: '+r.segments.join(', '):''),r.limit?'ліміт '+r.limit:'',r.ends?'до '+dm(r.ends):'безстроково'].filter(Boolean).join(' · ');
+  return '<div class="row"><div class="code">'+esc(r.code||r.title)+'<small>'+esc(r.url.replace('https://',''))+'</small></div><div class="what"><b>'+esc(val)+' на все замовлення</b> <span class="st '+st[1]+'">'+st[0]+'</span><span>'+esc(cond)+'</span></div><div class="used"><b>'+r.used+'</b> використань'+(r.starts?'<br>з '+dm(r.starts):'')+'</div><div class="btns">'+(r.url?'<button class="ghost" data-copy="'+esc(r.url)+'">Копіювати посилання</button>':'')+'<button class="ghost" data-tg="'+esc(r.id)+'" data-on="'+(r.status==='ACTIVE'?0:1)+'">'+(r.status==='ACTIVE'?'Вимкнути':'Увімкнути')+'</button></div></div>'}).join('')||'<div class="empty">Промокодів ще немає. Створіть перший у формі вище.</div>';}
+$('reload').onclick=load;
+$('code').oninput=()=>{$('code').value=$('code').value.toUpperCase().replace(/\s+/g,'')};
+$('make').onclick=()=>{const b={code:$('code').value.trim(),percent:$('pct').value,once:$('once').checked,first_only:$('first').checked,limit:$('lim').value.trim(),ends:$('ends').value};
+ if(ROWS.some(r=>r.code.toUpperCase()===b.code.toUpperCase())){$('msg').textContent='Такий код уже є в магазині.';$('msg').className='msg bad';return}
+ ask('Створити промокод '+b.code+'?','<p><b>−'+esc(b.percent)+'%</b> на все замовлення в shop.obiimy.world.</p><p>'+(b.once?'По одному на покупця.':'Без обмеження на покупця.')+(b.first_only?' Лише для покупців без замовлень.':'')+(b.limit?' Загальний ліміт: '+esc(b.limit)+'.':'')+(b.ends?' Діє до '+dm(b.ends)+'.':' Безстроково.')+'</p><p>Код запрацює в магазині одразу.</p>','Створити',async()=>{
+  $('make').disabled=true;$('msg').textContent='Створюю…';$('msg').className='msg';const d=await post('/api/promo',b).catch(()=>({ok:false,error:'Сервіс не відповідає.'}));$('make').disabled=false;
+  if(!d.ok){$('msg').textContent=d.error||'Помилка';$('msg').className='msg bad';return}
+  $('msg').innerHTML='Промокод <b>'+esc(d.code)+'</b> створено: <a href="'+esc(d.url)+'" target="_blank" rel="noopener">'+esc(d.url)+'</a>';$('msg').className='msg ok';load();});};
+document.addEventListener('click',async e=>{const t=e.target;
+ if(t.dataset.copy){try{await navigator.clipboard.writeText(t.dataset.copy);const o=t.textContent;t.textContent='Скопійовано';setTimeout(()=>t.textContent=o,1500)}catch(x){prompt('Посилання',t.dataset.copy)}}
+ if(t.dataset.tg){const on=t.dataset.on==='1',r=ROWS.find(x=>x.id===t.dataset.tg);ask((on?'Увімкнути':'Вимкнути')+' промокод '+(r?r.code:'')+'?','<p>'+(on?'Код знову діятиме в магазині.':'Код перестане діяти одразу. Його можна ввімкнути знову.')+'</p>',on?'Увімкнути':'Вимкнути',async()=>{t.disabled=true;const d=await post('/api/promo/toggle',{id:t.dataset.tg,on}).catch(()=>({ok:false,error:'Сервіс не відповідає.'}));if(!d.ok){fail(d.error||'Помилка');t.disabled=false;return}load();});}});
+if(KEY){const l=$('lnk');if(l)l.href+='&key='+encodeURIComponent(KEY);}
+load();
+</script></body></html>"""

@@ -5,15 +5,15 @@ header right after <body>; the menu links carry ?key=… when the page was opene
 /sync stay reachable from /portrait and back. The logo is the repo file brand/logo-ink.svg, served by the editor as /brand/logo-ink.svg.
 
 05.12.2026 («улучши навигацию и весь интерфейс… на планшете и мобилке тоже удобно должно быть»): eleven links no longer sit in one line
-that scrolls out of sight. They are sorted into four groups. From 1280 px up the header shows them all in a row, the groups parted by a
+that scrolls out of sight. They are sorted into four groups. From 1400 px up the header shows them all in a row, the groups parted by a
 hairline; below that the header shows the page you are on and a «Меню» button that opens a sheet with the groups and 44 px links —
 the same on a tablet and on a phone. A guest menu of four links or fewer always stays a plain row."""
-NAV = [("discounts", "Знижки", "/discounts"), ("sync", "Синхронізація", "/sync"), ("sets", "Набори", "/sets"),
+NAV = [("discounts", "Знижки", "/discounts"), ("promo", "Промокоди", "/promo"), ("sync", "Синхронізація", "/sync"), ("sets", "Набори", "/sets"),
        ("portrait", "Аудиторія", "/portrait"), ("customers", "Клієнти", "/customers"), ("contacts", "Контакти", "/contacts"), ("partners", "Партнери", "/partners"),
        ("stats", "Статистика", "/stats"),
        ("brand", "Бренд", "/brand"), ("deck", "Презентація", "/deck"), ("creatives", "Креативи", "https://obiimy-landing-production.up.railway.app/creatives")]   # the corporate deck editor (this service’s root) and the creatives gallery on the landing service (15.11)
-GROUPS = [("Товари й ціни", ("discounts", "sync", "sets")), ("Аудиторія й клієнти", ("portrait", "customers", "contacts", "partners")), ("Аналітика", ("stats",)), ("Матеріали", ("brand", "deck", "creatives"))]
-LONG = {"discounts": "Знижки й ціни", "sync": "Синхронізація з Shopify", "sets": "Набори подарунків", "portrait": "Аудиторія: портрет клієнта", "customers": "Клієнти для розсилок", "contacts": "Контакти",
+GROUPS = [("Товари й ціни", ("discounts", "promo", "sync", "sets")), ("Аудиторія й клієнти", ("portrait", "customers", "contacts", "partners")), ("Аналітика", ("stats",)), ("Матеріали", ("brand", "deck", "creatives"))]
+LONG = {"discounts": "Знижки й ціни", "promo": "Промокоди Shopify", "sync": "Синхронізація з Shopify", "sets": "Набори подарунків", "portrait": "Аудиторія: портрет клієнта", "customers": "Клієнти для розсилок", "contacts": "Контакти",
         "partners": "Партнери", "stats": "Статистика сайту", "brand": "Бренд: логотипи, шрифти", "deck": "Презентація для команд", "creatives": "Креативи для реклами ↗"}   # what the sheet says: the short word of the row, spelled out
 CSS = (".mk{position:sticky;top:0;z-index:50;background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,.35));-webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);border-bottom:1px solid rgba(20,17,16,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 10px 30px -14px rgba(20,17,16,.25)}@supports not (backdrop-filter:blur(1px)){.mk{background:rgba(247,243,236,.96)}}"
        ".mk .in{max-width:1560px;margin:0 auto;padding:0 20px;height:52px;display:flex;align-items:center;gap:16px}.mk img{height:19px;width:auto;display:block}.mk .in>a[title]{flex:none}"
@@ -26,7 +26,7 @@ CSS = (".mk{position:sticky;top:0;z-index:50;background:linear-gradient(rgba(255
        ".mk .sh{display:none;position:absolute;left:0;right:0;top:100%;background:#fbf9f5;border-bottom:1px solid #e0d9cd;box-shadow:0 24px 40px -18px rgba(20,17,16,.35);max-height:calc(100vh - 52px);max-height:calc(100dvh - 52px);overflow:auto;-webkit-overflow-scrolling:touch}"
        ".mk .sh .w{max-width:1560px;margin:0 auto;padding:14px 20px 20px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 20px}.mk .sh h4{margin:6px 0 4px;font-size:11.5px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:#6b645c}"
        ".mk .sh a{display:flex;align-items:center;min-height:44px;padding:4px 12px;margin:0 -12px;border-radius:10px;color:#141110;text-decoration:none;font-size:15px;line-height:1.25}.mk .sh a:hover{background:#f1ece3}.mk .sh a.on{background:#141110;color:#fff}"
-       "@media(max-width:1279px){.mk:not(.few) nav{display:none}.mk:not(.few) .mb{display:inline-flex}.mk.open .sh{display:block}.mk.open .bd{display:block}.mk.open{z-index:60;background:#fbf9f5;-webkit-backdrop-filter:none;backdrop-filter:none}.mk.open .in{position:relative;background:#fbf9f5}}"
+       "@media(max-width:1399px){.mk:not(.few) nav{display:none}.mk:not(.few) .mb{display:inline-flex}.mk.open .sh{display:block}.mk.open .bd{display:block}.mk.open{z-index:60;background:#fbf9f5;-webkit-backdrop-filter:none;backdrop-filter:none}.mk.open .in{position:relative;background:#fbf9f5}}"
        "@media(max-width:820px){.mk .sh .w{grid-template-columns:repeat(2,minmax(0,1fr))}}"
        "@media(max-width:700px){.mk .in{height:48px;gap:10px;padding:0 12px}.mk .t{display:none}.mk .sh{max-height:calc(100dvh - 48px)}.mk .sh .w{padding:10px 16px 18px;gap:4px 16px}.mk.few nav a{padding:6px 9px;font-size:13px}}"
        "@media(max-width:420px){.mk .sh .w{grid-template-columns:minmax(0,1fr)}.mk .sh h4{margin-top:12px}}"

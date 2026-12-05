@@ -39,21 +39,21 @@ CSS = """
 .obp__card{position:relative;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);width:min(860px,100%);max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px);background:#fff;border-radius:6px;overflow:hidden;box-shadow:0 30px 80px rgba(18,18,18,.35);opacity:0;transform:translateY(14px);transition:opacity .25s ease,transform .25s ease;outline:0}
 .obp.is-on .obp__bd{opacity:1}.obp.is-on .obp__card{opacity:1;transform:none}
 .obp__img{position:relative;min-height:524px;background:#eee6dc}.obp__img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:34% 30%;display:block}
-.obp__body{display:flex;flex-direction:column;justify-content:flex-start;padding:58px 44px 34px;overflow:auto}
+.obp__body{display:flex;flex-direction:column;justify-content:flex-start;padding:48px 44px 30px;overflow:auto}
 .obp__x{position:absolute;top:8px;right:8px;z-index:2;width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.92);color:#121212;font:400 26px/1 Arial,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .obp__x:hover{background:#f3f3f3}.obp__x:focus-visible,.obp__btn:focus-visible,.obp__no:focus-visible,.obp__code:focus-visible,.obp__fine a:focus-visible,.obp__chip:focus-visible{outline:2px solid #121212;outline-offset:2px}
 .obp__eyebrow{margin:0 0 12px;font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:#7a6a1c}
 .obp__title{margin:0 0 12px;font-family:"OBIIMY Playfair","Playfair Display",Georgia,"Times New Roman",serif;font-weight:400;font-size:36px;line-height:1.14;letter-spacing:0;color:#121212}
-.obp__title{text-wrap:balance}.obp__title i{font-style:italic;white-space:nowrap}.obp__text{margin:0 0 20px;font-size:16px;line-height:1.5;color:#3d3d3d;max-width:36ch}
-.obp__label{display:block;margin:0 0 6px;font-size:13.5px;color:#3d3d3d}
+.obp__title{text-wrap:balance;font-variant-numeric:lining-nums;font-feature-settings:'lnum' 1}.obp__done .obp__title{font-size:44px}.obp__fine span{display:block}.obp__title i{font-style:italic;white-space:nowrap}.obp__text{margin:0 0 22px;font-size:15.5px;line-height:1.5;color:#3d3d3d;text-wrap:balance}
+.obp__big{display:flex;align-items:baseline;gap:16px;margin:0 0 22px;line-height:.86;white-space:nowrap}.obp__big b{font-weight:400;font-size:112px;letter-spacing:-.02em;font-variant-numeric:lining-nums;font-feature-settings:'lnum' 1}.obp__big i{font-size:62px}.obp__ask{margin-block:auto}
 .obp__input{display:block;width:100%;height:50px;padding:0 14px;border:1px solid #8c8c8c;border-radius:4px;background:#fff;color:#121212;font:inherit;font-size:16px;-webkit-appearance:none;appearance:none}
 .obp__input::placeholder{color:#6b6b6b}.obp__input:focus{outline:2px solid #121212;outline-offset:1px}.obp__input[aria-invalid=true]{border-color:#b3261e}
-.obp__err{margin:6px 0 0;min-height:18px;font-size:14px;line-height:18px;color:#b3261e}
-.obp__btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;margin:6px 0 0;padding:12px 18px;border:0;border-radius:4px;background:#121212;color:#fff;font:inherit;font-size:16px;font-weight:600;letter-spacing:.04em;text-decoration:none;text-align:center;cursor:pointer;transition:background .15s ease}
+.obp__err{margin:6px 0 0;font-size:14px;line-height:18px;color:#b3261e}.obp__err:empty{display:none}
+.obp__btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;margin:14px 0 0;padding:12px 18px;border:0;border-radius:4px;background:#121212;color:#fff;font:inherit;font-size:16px;font-weight:600;letter-spacing:.04em;text-decoration:none;text-align:center;cursor:pointer;transition:background .15s ease}
 .obp__btn:hover{background:#3a3340;color:#fff}.obp__btn[disabled]{opacity:.6;cursor:default}
-.obp__fine{margin:14px 0 0;font-size:14px;line-height:1.45;color:#4a4a4a}.obp__fine a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.obp__fine{margin:14px 0 0;font-size:13px;line-height:1.45;color:#4a4a4a}.obp__fine a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .obp__no{align-self:flex-start;margin:6px 0 0 -8px;padding:10px 8px;min-height:44px;border:0;background:none;color:#4a4a4a;font:inherit;font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.obp__no:hover{color:#121212}
-.obp__code{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:64px;margin:10px 0 18px;padding:10px 18px;border:1px solid #d8cfc0;border-radius:4px;background:#faf7f2;color:#121212;font:inherit;font-size:24px;font-weight:600;letter-spacing:.14em;cursor:pointer;text-align:left}
+.obp__code{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:74px;margin:10px 0 18px;padding:10px 18px;border:1px solid #d8cfc0;border-radius:4px;background:#faf7f2;color:#121212;font:inherit;font-size:29px;font-weight:600;letter-spacing:.14em;cursor:pointer;text-align:left}
 .obp__code span{font-size:14px;font-weight:400;letter-spacing:0;color:#4a4a4a;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
 .obp__done[hidden],.obp__ask[hidden]{display:none}.obp__done{margin-block:auto}.obp__done .obp__title{margin-bottom:20px}.obp__done .obp__btn{margin-top:0}.obp__sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .obp__chip{position:fixed;left:16px;bottom:16px;z-index:2147482000;display:inline-flex;align-items:stretch;border:1px solid #d8cfc0;border-radius:999px;background:#fff;color:#121212;font-family:var(--font-body-family,Assistant,Arial,sans-serif);font-size:14px;box-shadow:0 10px 30px rgba(18,18,18,.18);overflow:hidden}
@@ -61,7 +61,7 @@ CSS = """
 .obp__chip-x{width:46px;font:400 20px/1 Arial,sans-serif!important;color:#4a4a4a!important;border-left:1px solid #ebe5da!important}.obp__chip button:hover{background:#faf7f2}.obp__chip button:focus-visible{outline:2px solid #121212;outline-offset:-3px}
 @media(max-width:749px){.obp{align-items:flex-end;padding:0}.obp__card{grid-template-columns:minmax(0,1fr);width:100%;max-height:94vh;max-height:94dvh;border-radius:14px 14px 0 0;transform:translateY(40px)}
  .obp__card{grid-template-rows:auto minmax(0,1fr)}.obp__img{min-height:0;height:232px;transition:height .2s ease}.obp__img img{object-position:50% 20%}.obp.is-typing .obp__img{height:0}.obp.is-typing .obp__card{max-height:100%}.obp.is-typing .obp__text{display:none}
- .obp__body{padding:22px 20px calc(16px + env(safe-area-inset-bottom))}.obp__done{margin-block:0}.obp__title{font-size:29px}.obp__text{font-size:15.5px;margin-bottom:14px}.obp__eyebrow{margin-bottom:8px}.obp__chip{left:12px;bottom:12px}}
+ .obp__body{padding:22px 20px calc(16px + env(safe-area-inset-bottom))}.obp__done{margin-block:0}.obp__title,.obp__done .obp__title{font-size:31px}.obp__big{margin-bottom:18px;gap:12px}.obp__big b{font-size:84px}.obp__big i{font-size:48px}.obp__ask{margin-block:0}.obp__text{font-size:15.5px;margin-bottom:14px}.obp__eyebrow{margin-bottom:8px}.obp__chip{left:12px;bottom:12px}}
 @media(max-width:749px) and (max-height:700px){.obp__img{height:150px}}
 @media(max-width:749px) and (max-height:600px){.obp__img{display:none}}
 @media(min-width:750px) and (max-width:1000px){.obp__card{width:min(720px,100%)}}
@@ -140,25 +140,25 @@ def card(liquid, code="WELCOME15", pct="15", img="../../photo/solo/krok-44-2-800
     <div class="obp__img"><img src="{img}" alt="Woman wearing an OBIIMY silk scarf from the SOLO collection, tied at the neck" width="800" height="800" loading="lazy" decoding="async"></div>
     <div class="obp__body">
       <div class="obp__ask">
-        <p class="obp__eyebrow">OBIIMY newsletter</p>
-        <h2 class="obp__title" id="ObPopTitle">A welcome gift: <i>{pct}% off</i></h2>
-        <p class="obp__text">Subscribe to our newsletter and your code will appear right here. It&rsquo;s valid once per customer, on your entire order.</p>
+        <p class="obp__eyebrow">A welcome gift</p>
+        <h2 class="obp__title obp__big" id="ObPopTitle"><b>{pct}%</b> <i>off</i></h2>
+        <p class="obp__text">Subscribe to our newsletter and get your code right away.</p>
         {form_open}
           <input type="hidden" name="contact[tags]" value="newsletter,popup">
-          <label class="obp__label" for="ObPopEmail">Email address</label>
-          <input class="obp__input" id="ObPopEmail" type="email" inputmode="email" enterkeyhint="send" name="contact[email]" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="you@example.com" required {attrs}>
+          <label class="obp__sr" for="ObPopEmail">Email address</label>
+          <input class="obp__input" id="ObPopEmail" type="email" inputmode="email" enterkeyhint="send" name="contact[email]" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Email address" required {attrs}>
           {err}
-          <button class="obp__btn" type="submit">Subscribe and get my code</button>
+          <button class="obp__btn" type="submit">Get my {pct}% off</button>
         {form_close}
-        <p class="obp__fine">By subscribing, you agree to receive marketing emails from OBIIMY. Unsubscribe at any time. See&nbsp;our&nbsp;<a href="{privacy}" target="_blank" rel="noopener">Privacy&nbsp;Policy</a>.</p>
+        <p class="obp__fine">By subscribing, you agree to receive OBIIMY marketing emails. Unsubscribe anytime. <a href="{privacy}" target="_blank" rel="noopener">Privacy&nbsp;Policy</a>. <span>{pct}% off your entire order, once per customer.</span></p>
         <button class="obp__no" type="button" data-close>No, thank you</button>
       </div>
       <div class="obp__done" hidden>
         <p class="obp__eyebrow">Thank you for subscribing</p>
-        <h2 class="obp__title" id="ObPopTitle2">Your <i>{pct}%</i> welcome code</h2>
+        <h2 class="obp__title" id="ObPopTitle2">Your <i>{pct}% off</i> code</h2>
         <button class="obp__code" type="button" data-copy aria-label="Copy the code {code}">{code}<span>Copy</span></button>
         <a class="obp__btn" href="{apply}" data-apply="{apply}">Apply code and keep shopping</a>
-        <p class="obp__fine">Use the button above to apply your code, or enter {code} at checkout. Valid once per customer. You&rsquo;ll find your code in the corner of the page.</p>
+        <p class="obp__fine">You can also enter it at checkout. One use per customer.</p>
         <p class="obp__sr" aria-live="polite"></p>
       </div>
     </div>

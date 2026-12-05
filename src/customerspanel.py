@@ -189,6 +189,7 @@ details.pop{position:relative;margin:0}details.pop summary{list-style:none;curso
 .empty{padding:28px;text-align:center;color:var(--muted)}.msg{font-size:13.5px}.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}.prog{height:6px;background:#efe9df;border-radius:999px;overflow:hidden;width:220px}.prog i{display:block;height:100%;background:var(--yel);width:0;transition:width .4s}
 .how{font-size:13.5px;color:var(--muted);margin:0 0 12px}
 @media(max-width:700px){main{padding:16px 12px 40px}.menu{position:fixed;left:12px;right:12px;min-width:0}}
+@media(max-width:1000px){#t th:first-child,#t td:first-child{position:sticky;left:0;background:#fff;box-shadow:6px 0 8px -6px rgba(20,17,16,.18);white-space:normal;min-width:130px;max-width:160px}.card{position:relative}.swipe{display:block!important}}.swipe{display:none;color:var(--muted);font-size:12.5px;margin:0 0 6px}
 </style></head><body><main>
 <div class="hd"><h1>Клієнти</h1><span class="hid" id="at"></span><span class="sp"></span><button class="ghost" id="copy">Скопіювати email</button><button class="ghost" id="csv">Завантажити CSV</button><button class="ghost" id="reload">Оновити з KeyCRM</button></div>
 <p class="how">Усі покупці з KeyCRM, один рядок на клієнта (за email; без email — за телефоном). Сума в гривнях; замовлення Etsy і Shopify у доларах переведено за курсом <span id="rate"></span> і позначені «≈». Скасовані й задвоєні замовлення не рахуються. CSV і «Скопіювати email» беруть те, що відфільтровано на екрані. Дані персональні: сторінка за ключем, нікуди не пересилати без потреби.</p>
@@ -197,7 +198,7 @@ details.pop{position:relative;margin:0}details.pop summary{list-style:none;curso
  <div class="row" id="pops"></div>
  <div class="row"><span class="sum" id="sum"></span><span class="sp"></span><span class="msg" id="msg"></span><span class="prog" id="prog" hidden><i></i></span></div>
 </section>
-<div class="card"><table id="t"></table></div>
+<p class="swipe">Таблиця гортається вбік: замовлення, сума й дати — праворуч →</p><div class="card"><table id="t"></table></div>
 <script>
 const KEY=new URLSearchParams(location.search).get('key')||'';const api=(u,o={})=>fetch(u+(u.includes('?')?'&':'?')+'key='+encodeURIComponent(KEY),o);const $=id=>document.getElementById(id);
 let ROWS=[],SRC={},PART=[],USD=[],SORT={k:'last',d:-1},timer=null;

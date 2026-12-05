@@ -1219,14 +1219,15 @@ class Handler(SimpleHTTPRequestHandler):
         except ValueError: n = -1
         if n < 0 or n > 80 * 1048576: return self.send_json(dict(ok=False, error="Файл слишком большой (больше 80 МБ)."), 413)
         data = self.rfile.read(n)
-        if u.path in ("/api/sync", "/api/promo", "/api/promo/toggle", "/api/discounts", "/api/discounts/rollback", "/api/discounts/pages", "/discounts/pdf", "/api/discounts/drafts", "/api/discounts/drafts/delete", "/api/customers/refresh") and not self.keyed(q): return self.need_key()
+        if u.path in ("/api/sync", "/api/promo", "/api/promo/toggle", "/api/promo/update", "/api/promo/archive", "/api/promo/delete", "/api/discounts", "/api/discounts/rollback", "/api/discounts/pages", "/discounts/pdf", "/api/discounts/drafts", "/api/discounts/drafts/delete", "/api/customers/refresh") and not self.keyed(q): return self.need_key()
         if u.path == "/api/customers/refresh": return self.api(lambda: customerspanel.refresh(full=q.get("full") == "1"))
         if u.path == "/api/sync": return self.api(syncpanel.start)
-        if u.path in ("/api/promo", "/api/promo/toggle"):
+        if u.path in ("/api/promo", "/api/promo/toggle", "/api/promo/update", "/api/promo/archive", "/api/promo/delete"):
             try: body = json.loads(data.decode("utf-8")); assert isinstance(body, dict)
             except (ValueError, AssertionError): return self.send_json(dict(ok=False, error="Запит не розібрати."), 400)
             who = dict(ip=(self.headers.get("X-Forwarded-For") or self.client_address[0] or "").split(",")[0].strip(), ua=(self.headers.get("User-Agent") or "")[:120])
-            return self.api(lambda: promopanel.toggle(body, who) if u.path.endswith("/toggle") else promopanel.create(body, who))
+            fn = {"/api/promo": promopanel.create, "/api/promo/toggle": promopanel.toggle, "/api/promo/update": promopanel.update, "/api/promo/archive": promopanel.archive, "/api/promo/delete": promopanel.delete}[u.path]
+            return self.api(lambda: fn(body, who))
         if u.path == "/discounts/pdf":
             try: body = json.loads(data.decode("utf-8")); assert isinstance(body, dict)
             except (ValueError, AssertionError): return self.send_json(dict(ok=False, error="Запит не розібрати."), 400)

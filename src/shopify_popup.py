@@ -35,7 +35,7 @@ SNIPPET = "obiimy-newsletter-popup"
 
 CSS = """
 .obp[hidden],.obp__chip[hidden],.obp__chip.is-under{display:none}.obp{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:32px;font-family:var(--font-body-family,Assistant,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif);color:#121212;-webkit-font-smoothing:antialiased}
-.obp *{box-sizing:border-box}.obp__bd{position:absolute;inset:0;background:rgba(18,18,18,.55);opacity:0;transition:opacity .25s ease}
+.obp *{box-sizing:border-box}.obp__bd{display:block!important;position:absolute;inset:0;background:rgba(18,18,18,.55);opacity:0;transition:opacity .25s ease}
 .obp__card{position:relative;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);width:min(860px,100%);max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px);background:#fff;border-radius:6px;overflow:hidden;box-shadow:0 30px 80px rgba(18,18,18,.35);opacity:0;transform:translateY(14px);transition:opacity .25s ease,transform .25s ease;outline:0}
 .obp.is-on .obp__bd{opacity:1}.obp.is-on .obp__card{opacity:1;transform:none}
 .obp__img{position:relative;min-height:524px;background:#eee6dc}.obp__img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:34% 30%;display:block}

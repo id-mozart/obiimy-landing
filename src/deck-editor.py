@@ -22,6 +22,7 @@ import discountpanel                                                     # src/d
 import marketingnav                                                      # src/marketingnav.py: the sticky «Маркетинг» header with the menu of the manager pages
 import customerspanel                                                    # src/customerspanel.py: the «Клієнти» page (GET /customers, GET /api/customers, POST /api/customers/refresh)
 import promopanel                                                        # src/promopanel.py: the «Промокоди» page (GET /promo, GET|POST /api/promo, POST /api/promo/toggle)
+import popuppanel                                                        # src/popuppanel.py: the «Попап підписки» page (GET /popup, GET|POST /api/popup, POST /api/popup/install)
 import syncpanel                                                         # src/syncpanel.py: the «Синхронізація з Shopify» page (GET /sync, GET|POST /api/sync)
 import keycrm                                                            # src/keycrm.py: the landing's orders and payments → KeyCRM (KEYCRM_* variables; unset → nothing is sent)
 
@@ -1095,7 +1096,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_response(200); self.send_header("Content-Type", "application/zip"); self.send_header("Content-Length", str(len(data))); self.send_header("Content-Disposition", 'attachment; filename="obiimy-brand.zip"'); self.send_header("Cache-Control", "no-store"); self.end_headers(); return self.wfile.write(data)
         if u.path == "/contacts": return self.send_bytes(marketingnav.wrap(customerspanel.CONTACTS_PAGE, "contacts", guest=not self.keyed(q)).encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/api/contacts": return self.api(customerspanel.contacts)   # open for now (the client, 14.11): the advertisers read it without a login
-        if u.path in ("/sync", "/discounts", "/promo", "/api/promo", "/api/promo/usage", "/customers", "/api/sync", "/api/discounts", "/api/discounts/log", "/api/discounts/drafts", "/api/customers") and not self.keyed(q): return self.need_key()
+        if u.path in ("/sync", "/discounts", "/promo", "/api/promo", "/api/promo/usage", "/popup", "/api/popup", "/customers", "/api/sync", "/api/discounts", "/api/discounts/log", "/api/discounts/drafts", "/api/customers") and not self.keyed(q): return self.need_key()
         if u.path == "/stats/oauth": return self.stats_oauth(q)                 # Google comes back here without the key: the signed `state` stands in for it
         if u.path in ("/stats", "/api/stats", "/api/stats/status", "/stats/connect") and not self.keyed(q): return self.need_key()
         if u.path == "/stats": return self.send_bytes(marketingnav.wrap(statspanel.PAGE, "stats").encode("utf-8"), "text/html; charset=utf-8")
@@ -1113,6 +1114,8 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/api/discounts/log": return self.api(lambda: dict(ok=True, entries=discountpanel.log_entries(store=q.get("store"))))
         if u.path == "/api/discounts/drafts": return self.api(lambda: dict(ok=True, drafts=discountpanel.drafts_list()))
         if u.path == "/promo": return self.send_bytes(marketingnav.wrap(promopanel.PAGE, "promo").encode("utf-8"), "text/html; charset=utf-8")
+        if u.path == "/popup": return self.send_bytes(marketingnav.wrap(popuppanel.PAGE, "popup").encode("utf-8"), "text/html; charset=utf-8")
+        if u.path == "/api/popup": return self.api(popuppanel.state)
         if u.path == "/api/promo": return self.api(promopanel.codes)
         if u.path == "/api/promo/usage": return self.api(lambda: promopanel.usage(q.get("code")))
         if u.path == "/sync": return self.send_bytes(marketingnav.wrap(syncpanel.PAGE, "sync").encode("utf-8"), "text/html; charset=utf-8")
@@ -1219,9 +1222,14 @@ class Handler(SimpleHTTPRequestHandler):
         except ValueError: n = -1
         if n < 0 or n > 80 * 1048576: return self.send_json(dict(ok=False, error="Файл слишком большой (больше 80 МБ)."), 413)
         data = self.rfile.read(n)
-        if u.path in ("/api/sync", "/api/promo", "/api/promo/toggle", "/api/promo/update", "/api/promo/archive", "/api/promo/delete", "/api/discounts", "/api/discounts/rollback", "/api/discounts/pages", "/discounts/pdf", "/api/discounts/drafts", "/api/discounts/drafts/delete", "/api/customers/refresh") and not self.keyed(q): return self.need_key()
+        if u.path in ("/api/sync", "/api/popup", "/api/popup/install", "/api/promo", "/api/promo/toggle", "/api/promo/update", "/api/promo/archive", "/api/promo/delete", "/api/discounts", "/api/discounts/rollback", "/api/discounts/pages", "/discounts/pdf", "/api/discounts/drafts", "/api/discounts/drafts/delete", "/api/customers/refresh") and not self.keyed(q): return self.need_key()
         if u.path == "/api/customers/refresh": return self.api(lambda: customerspanel.refresh(full=q.get("full") == "1"))
         if u.path == "/api/sync": return self.api(syncpanel.start)
+        if u.path in ("/api/popup", "/api/popup/install"):
+            try: body = json.loads(data.decode("utf-8") or "{}"); assert isinstance(body, dict)
+            except (ValueError, AssertionError): return self.send_json(dict(ok=False, error="Запит не розібрати."), 400)
+            who = dict(ip=(self.headers.get("X-Forwarded-For") or self.client_address[0] or "").split(",")[0].strip(), ua=(self.headers.get("User-Agent") or "")[:120])
+            return self.api(lambda: popuppanel.install(body, who) if u.path.endswith("/install") else popuppanel.save(body, who))
         if u.path in ("/api/promo", "/api/promo/toggle", "/api/promo/update", "/api/promo/archive", "/api/promo/delete"):
             try: body = json.loads(data.decode("utf-8")); assert isinstance(body, dict)
             except (ValueError, AssertionError): return self.send_json(dict(ok=False, error="Запит не розібрати."), 400)

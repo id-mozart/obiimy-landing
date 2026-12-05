@@ -156,10 +156,42 @@ def apply_one(pl, sh_by_id, loc):
     with open(LOG, "a", encoding="utf-8") as f: f.write(json.dumps(dict(log, plan=pl), ensure_ascii=False) + "\n")
     return log
 
+def fix_titles(hs, sh, apply):
+    """A product with several variants whose option is still Shopify's placeholder «Title» (values «Default Title», «140x5»…) shows
+    «Default Title» in the size picker of the storefront (the owner, 05.12.2026: ten «Twill and scrunchie» sets). The option becomes
+    «Size» and every value the store's size name of the variant's Horoshop article (33"x2", 55"x2"…). A product any of whose variants
+    has no size on the site is left alone and reported."""
+    by = {r["article"]: r for r in hs if r.get("article")}; plan = []
+    for p in sh:
+        if p["status"] == "ARCHIVED" or len(p["variants"]["nodes"]) < 2 or [o["name"] for o in p["options"]] != ["Title"]: continue
+        want = {}; miss = []
+        for v in p["variants"]["nodes"]:
+            r = by.get(v["sku"] or ""); size = size_name(r) if r else ""
+            if not size or size not in ORDER: miss.append(v["sku"] or v["title"]); continue
+            want[v["title"]] = size                                # a one-option variant's title is its option value
+        if miss or len(set(want.values())) != len(want): plan.append((p, None, miss or "однакові розміри")); continue
+        plan.append((p, want, None))
+    todo = [x for x in plan if x[1]]
+    print("опція «Title» замість «Size»: %d товарів, виправляється %d" % (len(plan), len(todo)))
+    for p, want, why in plan: print("  %-44s %s" % (p["handle"][:44], " · ".join("%s → %s" % kv for kv in want.items()) if want else "пропущено: %s" % why))
+    if not apply: return
+    for p, want, _ in todo:
+        o = p["options"][0]; vals = [{"id": x["id"], "name": want[x["name"]]} for x in o["optionValues"] if x["name"] in want]
+        try:
+            check(shop.gql("""mutation($p: ID!, $o: OptionUpdateInput!, $v: [OptionValueUpdateInput!]) { productOptionUpdate(productId: $p, option: $o, optionValuesToUpdate: $v) { userErrors { field message } } }""",
+                           {"p": p["id"], "o": {"id": o["id"], "name": "Size"}, "v": vals}), "productOptionUpdate")
+            check(shop.gql("""mutation($p: ID!, $o: [OptionReorderInput!]!) { productOptionsReorder(productId: $p, options: $o) { userErrors { field message } } }""",
+                           {"p": p["id"], "o": [{"name": "Size", "values": [{"name": x} for x in sorted(want.values(), key=ORDER.index)]}]}), "productOptionsReorder")
+            print("  ✓", p["handle"])
+        except Exception as e: print("  ✗", p["handle"], type(e).__name__, str(e)[:400]); sys.exit(1)
+        time.sleep(0.4)
+
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("plan", "apply"): sys.exit(__doc__)
+    if len(sys.argv) < 2 or sys.argv[1] not in ("plan", "apply", "titles"): sys.exit(__doc__)
     import horoshop
-    hs = horoshop.Horoshop().products(); sh = all_products(); G = groups(hs, sh); want = sys.argv[2:]
+    hs = horoshop.Horoshop().products(); sh = all_products()
+    if sys.argv[1] == "titles": return fix_titles(hs, sh, "--apply" in sys.argv)
+    G = groups(hs, sh); want = sys.argv[2:]
     if sys.argv[1] == "apply" and not want: sys.exit("apply: назовите группы (артикул-родитель) или --all")
     if want == ["--all"]: want = []
     plans = [plan_one(k, G[k]) for k in (want or sorted(G)) if k in G]
@@ -179,5 +211,6 @@ def main():
         try: l = apply_one(p, by, loc); print("  ✓", p["parent"], "→", p["keeper"], "|", "; ".join(l["steps"]))
         except Exception as e: print("  ✗", p["parent"], type(e).__name__, str(e)[:600]); sys.exit(1)
         time.sleep(0.5)
+    if not sys.argv[2:] or sys.argv[2:] == ["--all"]: fix_titles(hs, all_products(), True)   # the sync run also repairs a leftover «Title» option
 
 if __name__ == "__main__": main()

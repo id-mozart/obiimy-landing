@@ -18,6 +18,7 @@ import json, pathlib, re, sys, time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src")); import horoshop as H
 SHOP = "https://shop.obiimy.world"
+STORE_HANDLE = "mfism0-21"   # the store's handle in admin.shopify.com/store/<handle>
 SEGMENT_NAME = "Без замовлень (перша покупка)"; SEGMENT_QUERY = "number_of_orders = 0"
 LOG = ROOT / "data" / "horoshop" / "promo-log.jsonl"
 
@@ -25,7 +26,7 @@ def _why(e):
     """A Shopify error as a line for the manager."""
     t = str(e)
     if "ACCESS_DENIED" in t or "Access denied" in t:
-        need = "read_customers, write_customers" if ("segment" in t.lower() or "customer" in t.lower()) and "discount" not in t.lower() else "read_discounts, write_discounts"
+        need = "read_orders, read_all_orders" if "orders" in t.lower() else ("read_customers, write_customers" if ("segment" in t.lower() or "customer" in t.lower()) and "discount" not in t.lower() else "read_discounts, write_discounts")
         return ("Застосунок Shopify ще не має прав " + need + ". Додайте їх у новій версії застосунку в Dev Dashboard, випустіть версію, "
                 "пройдіть посилання «Test app» і підтвердьте «Update data access» у магазині — після цього сторінка запрацює без змін у коді.")
     m = re.search(r'"message":\s*"([^"]+)"', t)
@@ -54,6 +55,32 @@ def codes():
     except Exception as e: return dict(ok=False, error=_why(e))
     rows = [r for r in (_row(n) for n in d["codeDiscountNodes"]["nodes"]) if r]
     return dict(ok=True, at=time.strftime("%d.%m, %H:%M"), rows=rows, shop=SHOP)
+
+def usage(code):
+    """GET /api/promo/usage?code=… → every order that used the code, newest first: who, when, how much (05.12.2026, «виведи там же
+    список усіх, хто застосував промокод»). Orders come from Shopify by `discount_code:`; without read_all_orders Shopify shows only
+    the last 60 days. Customer names and e-mails are personal data: the page is behind the manager's key, nothing is stored here."""
+    code = re.sub(r"\s+", "", str(code or "")).upper()
+    if not re.fullmatch(r"[A-Z0-9_-]{3,30}", code): return dict(ok=False, error="Не вказано промокод.")
+    rows, cur = [], None
+    try:
+        shop = H._shop()
+        while len(rows) < 1000:
+            d = shop.gql("""query($q: String!, $c: String) { orders(first: 100, after: $c, query: $q, sortKey: CREATED_AT, reverse: true) { pageInfo { hasNextPage endCursor }
+                  nodes { id name createdAt cancelledAt displayFinancialStatus discountCodes email customer { displayName numberOfOrders }
+                    currentTotalPriceSet { shopMoney { amount currencyCode } } totalDiscountsSet { shopMoney { amount } } } } }""", {"q": "discount_code:" + code, "c": cur})["orders"]
+            for o in d["nodes"]:
+                if code not in [str(x).upper() for x in o.get("discountCodes") or []]: continue   # the search may match a longer code that starts the same
+                c = o.get("customer") or {}; m = (o.get("currentTotalPriceSet") or {}).get("shopMoney") or {}
+                rows.append(dict(order=o["name"], at=(o.get("createdAt") or "")[:10], name=c.get("displayName") or "", email=o.get("email") or "", orders=int(c.get("numberOfOrders") or 0),
+                                 total=float(m.get("amount") or 0), currency=m.get("currencyCode") or "", discount=float(((o.get("totalDiscountsSet") or {}).get("shopMoney") or {}).get("amount") or 0),
+                                 cancelled=bool(o.get("cancelledAt")), paid=o.get("displayFinancialStatus") or "", url="https://admin.shopify.com/store/%s/orders/%s" % (STORE_HANDLE, o["id"].rsplit("/", 1)[-1])))
+            if not d["pageInfo"]["hasNextPage"]: break
+            cur = d["pageInfo"]["endCursor"]
+    except Exception as e: return dict(ok=False, error=_why(e))
+    live = [r for r in rows if not r["cancelled"]]
+    return dict(ok=True, code=code, rows=rows, count=len(live), buyers=len({r["email"].lower() for r in live if r["email"]}), total=round(sum(r["total"] for r in live), 2),
+                discount=round(sum(r["discount"] for r in live), 2), currency=(rows[0]["currency"] if rows else ""))
 
 def _segment(shop):
     """The id of the «no orders yet» customer segment; made on first use."""
@@ -127,10 +154,11 @@ button.ghost{appearance:none;border:1px solid var(--line);border-radius:999px;ba
 .code{font:600 17px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.02em}.code small{display:block;font:400 12.5px/1.3 -apple-system,"Segoe UI",Roboto,sans-serif;color:var(--muted);letter-spacing:0;margin-top:3px;overflow-wrap:anywhere}
 .what b{font-weight:500}.what span{display:block;color:var(--muted);font-size:13px}.what .st{display:inline-block;margin-left:6px}.st{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12.5px;background:#eef6ef;color:var(--ok)}.st.off{background:#f1ece3;color:var(--muted)}.st.sch{background:#fff3c4;color:#6b5600}
 .used{font-size:13.5px;color:var(--muted)}.used b{color:var(--ink);font-weight:500;font-size:15px}.btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.use{grid-column:1/-1;background:var(--paper);border-radius:12px;padding:12px 14px}.use p{margin:0 0 8px}.use p:last-child{margin:0}.ut{overflow-x:auto}.use table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:540px}.use th,.use td{text-align:left;padding:7px 8px;border-top:1px solid var(--line);white-space:nowrap}.use th{font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:500;border-top:0}.use .num{text-align:right}.use tr.cx td{color:var(--muted);text-decoration:line-through}.use tr.cx td .st{text-decoration:none}.use a{color:inherit}
 .empty{padding:22px 0;color:var(--muted)}.warn{border-color:#ecc9c5;background:#fdf6f5;color:var(--bad)}.warn p{margin:0}
 details.how{color:var(--muted);font-size:14px}details.how summary{cursor:pointer;min-height:40px;display:flex;align-items:center}details.how p{margin:0 0 10px;max-width:780px}
 dialog{border:0;border-radius:16px;padding:0;max-width:520px;width:calc(100vw - 32px);box-shadow:0 24px 64px rgba(0,0,0,.25)}dialog::backdrop{background:rgba(20,17,16,.45)}.dh{padding:18px 22px 6px;font-size:18px;font-weight:500}.db{padding:0 22px;font-size:14.5px}.db p{margin:8px 0}.da{display:flex;gap:10px;justify-content:flex-end;padding:14px 22px 18px}
-@media(max-width:820px){.form{grid-template-columns:repeat(2,minmax(0,1fr))}.row{grid-template-columns:minmax(0,1fr) auto}.row .what{grid-column:1/-1;grid-row:2}.row .used{grid-column:1;grid-row:3}.row .btns{grid-column:2;grid-row:1/4;flex-direction:column;align-items:stretch}}
+@media(max-width:820px){.row .use{grid-column:1/-1;grid-row:auto}.form{grid-template-columns:repeat(2,minmax(0,1fr))}.row{grid-template-columns:minmax(0,1fr) auto}.row .what{grid-column:1/-1;grid-row:2}.row .used{grid-column:1;grid-row:3}.row .btns{grid-column:2;grid-row:1/4;flex-direction:column;align-items:stretch}}
 @media(max-width:480px){main{padding:16px 12px 48px}h1{font-size:22px}.card{padding:14px}.form{grid-template-columns:minmax(0,1fr)}.acts .go{flex:1}.row .btns{grid-column:1/-1;grid-row:auto;flex-direction:row;justify-content:flex-start}}
 </style></head><body><main>
 <div class="hd"><h1>Промокоди Shopify</h1><span class="sp"></span><button class="ghost" id="reload">Оновити</button></div>
@@ -168,7 +196,7 @@ async function load(){ $('list').innerHTML='<div class="empty">Завантаж�
  fail('');$('make').disabled=false;ROWS=d.rows;$('at').textContent='· '+ROWS.length+' · на '+d.at;
  $('list').innerHTML=ROWS.map(r=>{const st=ST[r.status]||[r.status,'off'];const val=r.percent!=null?'−'+r.percent+'%':(r.amount!=null?'−'+r.amount+' '+(r.currency||''):'');
   const cond=[r.once?'по одному на покупця':'без обмеження на покупця',r.first_only?'лише перша покупка':(r.segments.length?'сегмент: '+r.segments.join(', '):''),r.limit?'ліміт '+r.limit:'',r.ends?'до '+dm(r.ends):'безстроково'].filter(Boolean).join(' · ');
-  return '<div class="row"><div class="code">'+esc(r.code||r.title)+'<small>'+esc(r.url.replace('https://',''))+'</small></div><div class="what"><b>'+esc(val)+' на все замовлення</b> <span class="st '+st[1]+'">'+st[0]+'</span><span>'+esc(cond)+'</span></div><div class="used"><b>'+r.used+'</b> використань'+(r.starts?'<br>з '+dm(r.starts):'')+'</div><div class="btns">'+(r.url?'<button class="ghost" data-copy="'+esc(r.url)+'">Копіювати посилання</button>':'')+'<button class="ghost" data-tg="'+esc(r.id)+'" data-on="'+(r.status==='ACTIVE'?0:1)+'">'+(r.status==='ACTIVE'?'Вимкнути':'Увімкнути')+'</button></div></div>'}).join('')||'<div class="empty">Промокодів ще немає. Створіть перший у формі вище.</div>';}
+  return '<div class="row"><div class="code">'+esc(r.code||r.title)+'<small>'+esc(r.url.replace('https://',''))+'</small></div><div class="what"><b>'+esc(val)+' на все замовлення</b> <span class="st '+st[1]+'">'+st[0]+'</span><span>'+esc(cond)+'</span></div><div class="used"><b>'+r.used+'</b> використань'+(r.starts?'<br>з '+dm(r.starts):'')+'</div><div class="btns">'+(r.url?'<button class="ghost" data-copy="'+esc(r.url)+'">Копіювати посилання</button>':'')+'<button class="ghost" data-use="'+esc(r.code)+'">Хто застосував</button><button class="ghost" data-tg="'+esc(r.id)+'" data-on="'+(r.status==='EXPIRED'?1:0)+'">'+(r.status==='EXPIRED'?'Увімкнути':'Вимкнути')+'</button></div><div class="use" data-usebox="'+esc(r.code)+'" hidden></div></div>'}).join('')||'<div class="empty">Промокодів ще немає. Створіть перший у формі вище.</div>';}
 $('reload').onclick=load;
 $('code').oninput=()=>{$('code').value=$('code').value.toUpperCase().replace(/\s+/g,'')};
 $('make').onclick=()=>{const b={code:$('code').value.trim(),percent:$('pct').value,once:$('once').checked,first_only:$('first').checked,limit:$('lim').value.trim(),ends:$('ends').value};
@@ -177,7 +205,16 @@ $('make').onclick=()=>{const b={code:$('code').value.trim(),percent:$('pct').val
   $('make').disabled=true;$('msg').textContent='Створюю…';$('msg').className='msg';const d=await post('/api/promo',b).catch(()=>({ok:false,error:'Сервіс не відповідає.'}));$('make').disabled=false;
   if(!d.ok){$('msg').textContent=d.error||'Помилка';$('msg').className='msg bad';return}
   $('msg').innerHTML='Промокод <b>'+esc(d.code)+'</b> створено: <a href="'+esc(d.url)+'" target="_blank" rel="noopener">'+esc(d.url)+'</a>';$('msg').className='msg ok';load();});};
+const mon=(v,c)=>(c==='USD'?'$':'')+Number(v).toLocaleString('uk-UA',{maximumFractionDigits:2})+(c&&c!=='USD'?' '+c:'');
+async function showUse(code,btn){const box=document.querySelector('[data-usebox="'+CSS.escape(code)+'"]');if(!box)return;if(!box.hidden){box.hidden=true;btn.textContent='Хто застосував';return}
+ box.hidden=false;box.innerHTML='<p class="used">Завантажую замовлення з кодом '+esc(code)+'…</p>';let d;try{d=await (await api('/api/promo/usage?code='+encodeURIComponent(code),{cache:'no-store'})).json()}catch(x){d={ok:false,error:'Сервіс не відповідає.'}}
+ if(!d.ok){box.innerHTML='<p class="msg bad">'+esc(d.error||'Помилка')+'</p>';return}btn.textContent='Сховати список';
+ if(!d.rows.length){box.innerHTML='<p class="used">Цей код ще ніхто не застосував.</p>';return}
+ const mails=[...new Set(d.rows.filter(r=>!r.cancelled&&r.email).map(r=>r.email))];
+ box.innerHTML='<p class="used"><b>'+d.count+'</b> замовлень · <b>'+d.buyers+'</b> покупців · на <b>'+mon(d.total,d.currency)+'</b> · знижок надано на <b>'+mon(d.discount,d.currency)+'</b>'+(mails.length?' <button class="ghost" data-copy="'+esc(mails.join(', '))+'">Копіювати e-mail ('+mails.length+')</button>':'')+'</p>'
+  +'<div class="ut"><table><tr><th>Дата</th><th>Замовлення</th><th>Покупець</th><th>E-mail</th><th class="num">Сума</th><th class="num">Знижка</th></tr>'+d.rows.map(r=>'<tr'+(r.cancelled?' class="cx"':'')+'><td>'+dm(r.at)+'</td><td><a href="'+esc(r.url)+'" target="_blank" rel="noopener">'+esc(r.order)+'</a>'+(r.cancelled?' <span class="st off">скасовано</span>':'')+'</td><td>'+esc(r.name||'—')+(r.orders>1?' <span class="used">· замовлень: '+r.orders+'</span>':'')+'</td><td>'+esc(r.email||'—')+'</td><td class="num">'+mon(r.total,r.currency)+'</td><td class="num">−'+mon(r.discount,r.currency)+'</td></tr>').join('')+'</table></div>';}
 document.addEventListener('click',async e=>{const t=e.target;
+ if(t.dataset.use){showUse(t.dataset.use,t);return}
  if(t.dataset.copy){try{await navigator.clipboard.writeText(t.dataset.copy);const o=t.textContent;t.textContent='Скопійовано';setTimeout(()=>t.textContent=o,1500)}catch(x){prompt('Посилання',t.dataset.copy)}}
  if(t.dataset.tg){const on=t.dataset.on==='1',r=ROWS.find(x=>x.id===t.dataset.tg);ask((on?'Увімкнути':'Вимкнути')+' промокод '+(r?r.code:'')+'?','<p>'+(on?'Код знову діятиме в магазині.':'Код перестане діяти одразу. Його можна ввімкнути знову.')+'</p>',on?'Увімкнути':'Вимкнути',async()=>{t.disabled=true;const d=await post('/api/promo/toggle',{id:t.dataset.tg,on}).catch(()=>({ok:false,error:'Сервіс не відповідає.'}));if(!d.ok){fail(d.error||'Помилка');t.disabled=false;return}load();});}});
 if(KEY){const l=$('lnk');if(l)l.href+='&key='+encodeURIComponent(KEY);}

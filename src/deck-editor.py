@@ -1095,7 +1095,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_response(200); self.send_header("Content-Type", "application/zip"); self.send_header("Content-Length", str(len(data))); self.send_header("Content-Disposition", 'attachment; filename="obiimy-brand.zip"'); self.send_header("Cache-Control", "no-store"); self.end_headers(); return self.wfile.write(data)
         if u.path == "/contacts": return self.send_bytes(marketingnav.wrap(customerspanel.CONTACTS_PAGE, "contacts", guest=not self.keyed(q)).encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/api/contacts": return self.api(customerspanel.contacts)   # open for now (the client, 14.11): the advertisers read it without a login
-        if u.path in ("/sync", "/discounts", "/promo", "/api/promo", "/customers", "/api/sync", "/api/discounts", "/api/discounts/log", "/api/discounts/drafts", "/api/customers") and not self.keyed(q): return self.need_key()
+        if u.path in ("/sync", "/discounts", "/promo", "/api/promo", "/api/promo/usage", "/customers", "/api/sync", "/api/discounts", "/api/discounts/log", "/api/discounts/drafts", "/api/customers") and not self.keyed(q): return self.need_key()
         if u.path == "/stats/oauth": return self.stats_oauth(q)                 # Google comes back here without the key: the signed `state` stands in for it
         if u.path in ("/stats", "/api/stats", "/api/stats/status", "/stats/connect") and not self.keyed(q): return self.need_key()
         if u.path == "/stats": return self.send_bytes(marketingnav.wrap(statspanel.PAGE, "stats").encode("utf-8"), "text/html; charset=utf-8")
@@ -1114,6 +1114,7 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/api/discounts/drafts": return self.api(lambda: dict(ok=True, drafts=discountpanel.drafts_list()))
         if u.path == "/promo": return self.send_bytes(marketingnav.wrap(promopanel.PAGE, "promo").encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/api/promo": return self.api(promopanel.codes)
+        if u.path == "/api/promo/usage": return self.api(lambda: promopanel.usage(q.get("code")))
         if u.path == "/sync": return self.send_bytes(marketingnav.wrap(syncpanel.PAGE, "sync").encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/api/sync": return self.api(syncpanel.state)
         if u.path == "/discounts": return self.send_bytes(marketingnav.wrap(discountpanel.PAGE, "discounts").encode("utf-8"), "text/html; charset=utf-8")

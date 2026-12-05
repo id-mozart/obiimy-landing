@@ -25,7 +25,7 @@ and opens the window again; its cross hides it only until the next visit.
 Texts promise only what is true of the code chosen on the marketing page (a percentage, once per customer) and say plainly that the
 visitor subscribes to marketing e-mails, with a link to the store's privacy policy. The title is set in Playfair Display, the brand's
 own serif (brand/fonts), the rest in the theme's font. The photograph is the brand's own: photo/solo/krok-44-2 (collection SOLO)."""
-import base64, pathlib, sys, time
+import base64, html, pathlib, sys, time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "shopify" / "popup"
 PHOTO = ROOT / "photo" / "solo" / "krok-44-2-800.webp"
@@ -113,7 +113,7 @@ JS = r"""
   if(mode!=='on'||!auto)return;
   var st=get();if(st.sub||(st.no&&Date.now()-st.no<14*864e5))return;
   var fired=false,timer=setTimeout(tryFire,phone()?20000:12000);
-  function busy(){var c=document.getElementById('shopify-pc__banner');if(c&&c.offsetParent!==null&&getComputedStyle(c).display!=='none')return true;
+  function busy(){var c=document.getElementById('shopify-pc__banner');if(c&&getComputedStyle(c).display!=='none'&&getComputedStyle(c).visibility!=='hidden'&&c.getBoundingClientRect().height>0)return true;
     var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return true;
     return overlay()}
   function tryFire(){if(fired)return;if(busy()){clearTimeout(timer);timer=setTimeout(tryFire,3000);return}fired=true;clearTimeout(timer);removeEventListener('scroll',onScroll);open('ask')}
@@ -122,15 +122,15 @@ JS = r"""
 })();
 """
 
-def card(liquid):
-    """The markup: with Liquid tags for the theme, or with their plain values for the static preview."""
+def card(liquid, code="WELCOME15", pct="15", img="../../photo/solo/krok-44-2-800.webp"):
+    """The markup: with Liquid tags for the theme, or with plain values (a code, a percentage, a picture address) for a static preview."""
     L = (lambda a, b: a) if liquid else (lambda a, b: b)
-    pct = L("{{ obp_percent }}", "15"); code = L("{{ obp_code | escape }}", "WELCOME15")
+    pct = L("{{ obp_percent }}", html.escape(str(pct))); code = L("{{ obp_code | escape }}", html.escape(str(code)))
     form_open = L("{%- form 'customer', id: 'ObPopForm', class: 'obp__form' -%}", '<form id="ObPopForm" class="obp__form" onsubmit="return false">')
     form_close = L("{%- endform -%}", "</form>")
     err = L("""<p class="obp__err" role="alert" id="ObPopErr">{%- if form.errors -%}{%- if form.errors contains 'email' -%}Please enter a valid email address.{%- else -%}Something went wrong. Please try again in a moment.{%- endif -%}{%- endif -%}</p>""", """<p class="obp__err" role="alert" id="ObPopErr"></p>""")
     attrs = L("""value="{{ form.email | escape }}" {% if form.errors %}aria-invalid="true" aria-describedby="ObPopErr"{% endif %}""", "")
-    img = L("{{ '%s' | asset_url }}" % ASSET, "../../photo/solo/krok-44-2-800.webp")
+    img = L("{{ '%s' | asset_url }}" % ASSET, img)
     privacy = L("{{ shop.privacy_policy.url | default: '/policies/privacy-policy' }}", "#")
     apply = L("{{ routes.root_url }}discount/{{ obp_code | url_encode }}", "#")
     return f"""<div id="ObPop" class="obp" data-mode="{L('{{ obp_mode }}', 'on')}" data-auto="{L('{{ obp_auto }}', 'true')}" data-code="{code}" hidden>
@@ -205,6 +205,24 @@ if(s==='chip'){c.hidden=false;return}r.hidden=false;r.classList.add('is-on');
 if(s==='done'){r.querySelector('.obp__ask').hidden=true;r.querySelector('.obp__done').hidden=false}
 if(s==='error'){var i=r.querySelector('.obp__input');i.value='anna@';i.setAttribute('aria-invalid','true');r.querySelector('.obp__err').textContent='Please enter a valid email address.'}
 r.addEventListener('click',function(e){var t=e.target.closest('[data-copy]');if(t){var l=t.querySelector('span');l.textContent='Copied'}});})();</script></body></html>""")
+
+def embed(state="ask", code="WELCOME15", pct=15):
+    """The card as one self-contained page for the frame on the marketing page «Попап підписки»: the same markup and styles as in the
+    theme, the photo and the title font inlined, the chosen code and its percentage in the texts. state: ask | done | chip. Nothing in
+    it is sent anywhere — the form does not submit."""
+    uri = lambda p, mime: "data:%s;base64,%s" % (mime, base64.b64encode(p.read_bytes()).decode())
+    fonts = ("@font-face{font-family:'OBIIMY Playfair';font-style:normal;font-weight:400;src:url(%s) format('woff2')}@font-face{font-family:'OBIIMY Playfair';font-style:italic;font-weight:400;src:url(%s) format('woff2')}"
+             % (uri(FONTS["obiimy-playfair.woff2"], "font/woff2"), uri(FONTS["obiimy-playfair-italic.woff2"], "font/woff2")))
+    state = state if state in ("ask", "done", "chip") else "ask"
+    return ("""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>OBIIMY popup preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&display=swap" rel="stylesheet">
+<style>:root{--font-body-family:Assistant,sans-serif}html,body{height:100%}body{margin:0;font-family:Assistant,sans-serif;background:#fff;overflow:hidden}
+.bg{position:absolute;inset:0;padding:22px 5%;color:#121212}.bg i{display:block;background:#ece7df;border-radius:3px}.bg .t{height:18px;width:140px;margin:0 auto 26px}.bg .h{height:46%;margin-bottom:22px}.bg .r{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.bg .r i{height:160px}
+@media(max-width:749px){.bg .r{grid-template-columns:repeat(2,1fr)}}""" + fonts + CSS.strip() + """</style></head><body><div class="bg" aria-hidden="true"><i class="t"></i><i class="h"></i><div class="r"><i></i><i></i><i></i><i></i></div></div>
+""" + card(False, code, pct, uri(PHOTO, "image/webp")) + """
+<script>(function(){var s='""" + state + """',r=document.getElementById('ObPop'),c=document.getElementById('ObPopChip');
+if(s==='chip'){c.hidden=false;return}r.hidden=false;r.classList.add('is-on');
+if(s==='done'){r.querySelector('.obp__ask').hidden=true;r.querySelector('.obp__done').hidden=false}})();</script></body></html>""")
 
 def build():
     OUT.mkdir(parents=True, exist_ok=True)

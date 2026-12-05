@@ -261,7 +261,7 @@ def _desc_html(p):
         v = _en(ch.get(key)) if isinstance(ch.get(key), (dict, str)) else ""
         if re.search(r"[\u0400-\u04FF]", v): v = ""
         if v: extra.append(f"<p><strong>{label}:</strong> {v}</p>" if not v.startswith("<") else f"<p><strong>{label}</strong></p>{v}")
-    return d + ("".join(extra) if extra else "")
+    return clean_html(d + ("".join(extra) if extra else ""))      # new products get tidy paragraphs and lists from the start
 
 def _images(p):
     seen, out = set(), []
@@ -409,6 +409,81 @@ def cmd_discount(article, percent):
     after = fetch()[0]
     print(f"після: {article} — {after['price']} грн, знижка {after.get('discount') or 0} % → на вітрині {effective_uah(after):.0f} грн, ${usd(effective_uah(after), h.rates().get('USD', 35.5))}")
 
+
+# ─── product descriptions: tidy structure (05.12.2026, «у картках товарів якийсь жах із версткою описів, величезні пробіли, списки зламані») ───
+BR = "<br>"
+def clean_html(src):
+    """A product description with tidy structure: real paragraphs instead of runs of <br>, lists without stray line breaks, no empty
+    blocks, no inline styling. The words are not touched — text_of(before) == text_of(after) is the caller's check."""
+    s = src or ""
+    s = re.sub(r"<!--.*?-->", "", s, flags=re.S)
+    s = re.sub(r"<(/?)(span|font)\b[^>]*>", "", s, flags=re.I)                      # wrappers that carry only styling
+    s = re.sub(r"<(/?)div\b[^>]*>", r"<\1p>", s, flags=re.I)
+    s = re.sub(r"<(p|ul|ol|li|h[1-6]|strong|b|em|i|u|br)\b[^>]*?(/?)>", lambda m: "<%s>" % m.group(1).lower(), s, flags=re.I)   # attributes off the plain tags (links keep theirs)
+    s = re.sub(r"</(p|ul|ol|li|h[1-6]|strong|b|em|i|u)\s*>", lambda m: "</%s>" % m.group(1).lower(), s, flags=re.I)
+    s = s.replace(" ", " ").replace("&nbsp;", " ")
+    s = re.sub(r"[ \t\r\n]+", " ", s)
+    # lists: no <br> between items, no <p> inside an item, no empty items
+    s = re.sub(r"(<ul>|<ol>|</li>)\s*(?:<br>\s*)+", r"\1", s); s = re.sub(r"(?:<br>\s*)+\s*(</ul>|</ol>|<li>)", r"\1", s)
+    s = re.sub(r"<li>\s*<p>(.*?)</p>\s*</li>", lambda m: "<li>%s</li>" % m.group(1) if "<p>" not in m.group(1) else m.group(0), s)
+    s = re.sub(r"<li>\s*(?:<br>\s*)*(.*?)(?:\s*<br>)*\s*</li>", lambda m: "<li>%s</li>" % m.group(1).strip(), s)
+    s = re.sub(r"<li>\s*</li>", "", s); s = re.sub(r"<(ul|ol)>\s*</\1>", "", s)
+    # blocks: lists and headings are atoms; everything else is paragraphs, split where there were paragraph tags or two line breaks
+    atoms = []
+    def keep(m): atoms.append(re.sub(r">\s+<", "><", m.group(0).strip())); return "\n\n\x00%d\x00\n\n" % (len(atoms) - 1)
+    s = re.sub(r"<(ul|ol)>.*?</\1>", keep, s, flags=re.S); s = re.sub(r"<(h[1-6])>.*?</\1>", keep, s, flags=re.S)
+    s = re.sub(r"</?p>", "\n\n", s); s = re.sub(r"(?:<br>\s*){2,}", "\n\n", s)
+    out = []
+    for ch in s.split("\n\n"):
+        ch = re.sub(r"^(?:\s*<br>)+|(?:<br>\s*)+$", "", ch.strip()).strip()
+        if not ch or re.fullmatch(r"(?:</?(?:b|strong|em|i|u)>|\s)*", ch): continue
+        m = re.fullmatch(r"\x00(\d+)\x00", ch)
+        if m: out.append(atoms[int(m.group(1))]); continue
+        lines = [l.strip() for l in ch.split(BR)]
+        bul = [re.match(r"^(?:<(?:b|strong)>)?\s*[•·▪✔✓–—-]\s+(.*)$", l) for l in lines if l]
+        if len(bul) > 1 and all(bul): out.append("<ul>" + "".join("<li>%s</li>" % b.group(1).strip() for b in bul) + "</ul>"); continue   # a paragraph of typed bullets is a list
+        ch = re.sub(r"\s*<br>\s*", "<br>", ch)
+        out.append("<p>%s</p>" % ch)
+    res = "\n".join(out)
+    res = re.sub(r"<(b|strong|em|i|u)>(\s*)</\1>", r"\2", res)
+    return res
+
+def text_of(h):
+    """The words alone, to prove a clean-up changed nothing but structure (list bullets typed by hand are dropped on both sides)."""
+    t = re.sub(r"<[^>]+>", " ", (h or "").replace("&nbsp;", " ")); t = _html.unescape(t).replace(" ", " ")
+    t = re.sub(r"(^|\s)[•·▪✔✓–—-](?=\s)", " ", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+def _tight(h): return re.sub(r">\s+<", "><", (h or "").strip())
+
+def cmd_descriptions(apply=False):
+    """Every Shopify product that is not archived: its description through clean_html. Only structure changes — a product whose words
+    would come out different is skipped and named. A copy of every description goes to data/horoshop/backups/ before anything is written."""
+    shop = _shop(); rows, cur = [], None
+    while True:
+        d = shop.gql("query($c: String) { products(first: 60, after: $c) { pageInfo { hasNextPage endCursor } nodes { id handle status descriptionHtml } } }", {"c": cur})["products"]
+        rows += d["nodes"]
+        if not d["pageInfo"]["hasNextPage"]: break
+        cur = d["pageInfo"]["endCursor"]
+    plan, skipped = [], []
+    for p in rows:
+        a = p["descriptionHtml"] or ""
+        if p["status"] == "ARCHIVED" or not a.strip(): continue
+        b = clean_html(a)
+        if text_of(a) != text_of(b): skipped.append(p["handle"]); continue
+        if _tight(b) != _tight(a): plan.append((p, b))   # Shopify re-indents lists on save: line breaks between tags are not a difference
+    print(f"{'Застосовую' if apply else 'План'}: описів до впорядкування {len(plan)}; пропущено, бо змінився б текст: {len(skipped)} {skipped[:8]}")
+    if not apply: return
+    bk = OUT / "backups"; bk.mkdir(parents=True, exist_ok=True); f = bk / ("descriptions-%s.json" % time.strftime("%Y%m%d-%H%M"))
+    f.write_text(json.dumps([dict(id=p["id"], handle=p["handle"], descriptionHtml=p["descriptionHtml"]) for p, _ in plan], ensure_ascii=False), encoding="utf-8"); print("бекап:", f)
+    ok = bad = 0
+    for p, b in plan:
+        r = shop.gql("mutation($p: ProductUpdateInput!) { productUpdate(product: $p) { userErrors { field message } } }", {"p": {"id": p["id"], "descriptionHtml": b}})["productUpdate"]
+        if r["userErrors"]: bad += 1; print("  ПОМИЛКА", p["handle"], r["userErrors"])
+        else: ok += 1
+        time.sleep(0.25)
+    print(f"готово: {ok} описів оновлено, помилок {bad}")
+
 def cmd_status(apply=False):
     """Existing products follow the site's visibility: hidden there → DRAFT here, shown → ACTIVE. Products without a SKU are not touched."""
     prods = json.loads((OUT / "products.json").read_text()); hs = {p["article"]: p for p in prods}
@@ -474,5 +549,6 @@ if __name__ == "__main__":
     elif cmd == "status": cmd_status(apply)
     elif cmd == "publish": cmd_publish(apply)
     elif cmd == "backup": cmd_backup()
+    elif cmd == "descriptions": cmd_descriptions(apply)
     elif cmd == "discount": cmd_discount(sys.argv[2], sys.argv[3])
     else: print(__doc__)

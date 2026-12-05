@@ -7,8 +7,10 @@ The popup itself is a snippet in the store's theme (src/shopify_popup.py builds 
 metafield, `obiimy.popup` (JSON): {"mode": "off" | "preview" | "on", "code": "WELCOME15", "percent": 15}. This page reads and writes
 that metafield, shows whether the snippet stands in the theme (and can put it there), and counts the subscribers the popup brought —
 customers with the tag «popup».
-Mounted by src/deck-editor.py: GET /popup, GET|POST /api/popup, POST /api/popup/install."""
-import json, pathlib, sys, time
+The page also shows the popup itself, in a frame: GET /popup/preview?state=ask|done|chip&code=…&pct=… is the theme's own card as a
+static page (SP.embed), so what is chosen in the form is seen before it is saved (05.12.2026: «у налаштуваннях одразу прев'ю»).
+Mounted by src/deck-editor.py: GET /popup, GET /popup/preview, GET|POST /api/popup, POST /api/popup/install."""
+import json, pathlib, re, sys, time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src")); import horoshop as H, promopanel as P, shopify_popup as SP
 MODES = ("off", "preview", "on")
@@ -42,6 +44,12 @@ def state():
     c = P.codes(); codes = [dict(code=r["code"], percent=r["percent"], status=r["status"], once=r["once"]) for r in (c.get("rows") or []) if r.get("percent") is not None and not r.get("archived")]
     return dict(ok=True, at=time.strftime("%d.%m, %H:%M"), cfg=cfg, theme=th, codes=codes, subscribers=n, shop=P.SHOP,
                 preview=dict(ask=P.SHOP + "/?popup=1", done=P.SHOP + "/?popup=done"))
+
+def preview(q):
+    """GET /popup/preview → the card for the frame. Only letters, digits, «-» and «_» of the code and a plain number reach the page."""
+    code = re.sub(r"[^A-Za-z0-9_-]", "", str(q.get("code") or ""))[:40].upper() or "CODE"
+    pct = str(q.get("pct") or "15"); pct = pct if re.fullmatch(r"\d{1,3}(\.\d{1,2})?", pct) else "15"
+    return SP.embed(q.get("state") or "ask", code, pct)
 
 def save(body, who=None):
     """POST /api/popup {mode, code} → the metafield. «on» and «preview» need a code that exists and works; the percentage shown in the
@@ -78,7 +86,7 @@ PAGE = r"""<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name
 <title>Попап підписки</title>
 <style>
 :root{--ink:#141110;--muted:#6b645c;--line:#e6e0d6;--paper:#f7f3ec;--yel:#f4c430;--ok:#1f7a3a;--bad:#b3261e}
-*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
 main{max-width:1000px;margin:0 auto;padding:28px 20px 60px}h1{font-weight:500;font-size:26px;margin:0}h2{font-weight:500;font-size:18px;margin:0 0 12px}
 .hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.hd .sp{flex:1}.sub{color:var(--muted);margin:0 0 18px;font-size:14px;max-width:760px}
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:0 0 16px}.warn{border-color:#ecc9c5;background:#fdf6f5;color:var(--bad)}.warn p{margin:0}
@@ -92,6 +100,9 @@ button.ghost,a.ghost{appearance:none;display:inline-flex;align-items:center;bord
 .kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;font-size:14.5px;margin:0}.kv dt{color:var(--muted)}.kv dd{margin:0}.big{font-size:30px;font-weight:500;line-height:1.1}
 .st{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12.5px;background:#eef6ef;color:var(--ok)}.st.off{background:#f1ece3;color:var(--muted)}.st.sch{background:#fff3c4;color:#6b5600}
 .note{color:var(--muted);font-size:13.5px;margin:10px 0 0}.links{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;background:#fff;padding:3px;gap:2px}.seg button{appearance:none;border:0;border-radius:999px;background:none;color:var(--muted);padding:0 16px;min-height:38px;font-size:14px}.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.pvh{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.pvh h2{margin:0}.pvh .sp{flex:1}
+.pvbox{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:#f1ece3;margin:0 auto}.pvbox iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none;background:#fff}
 details.how{color:var(--muted);font-size:14px}details.how summary{cursor:pointer;min-height:44px;display:flex;align-items:center}details.how p{margin:0 0 10px;max-width:780px}
 dialog{border:0;border-radius:16px;padding:0;max-width:520px;width:calc(100vw - 32px);box-shadow:0 24px 64px rgba(0,0,0,.25)}dialog::backdrop{background:rgba(20,17,16,.45)}.dh{padding:18px 22px 6px;font-size:18px;font-weight:500}.db{padding:0 22px;font-size:14.5px}.db p{margin:8px 0}.da{display:flex;gap:10px;justify-content:flex-end;padding:14px 22px 18px}
 @media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}@media(max-width:480px){main{padding:16px 12px 48px}h1{font-size:22px}.card{padding:14px}.acts .go{flex:1}}
@@ -114,6 +125,12 @@ dialog{border:0;border-radius:16px;padding:0;max-width:520px;width:calc(100vw - 
   <section class="card"><h2>Тема магазину</h2><dl class="kv"><dt>Тема</dt><dd id="thname">—</dd><dt>Попап</dt><dd id="thst">—</dd></dl><div class="acts"><button class="ghost" id="inst" hidden>Встановити в тему</button></div></section>
  </div>
 </div>
+<section class="card" id="pvcard"><div class="pvh"><h2>Як виглядає попап</h2><span class="sp"></span>
+  <div class="seg" id="pvstate" role="group" aria-label="Стан вікна"><button type="button" data-v="ask" aria-pressed="true">Форма</button><button type="button" data-v="done" aria-pressed="false">Код</button><button type="button" data-v="chip" aria-pressed="false">Плашка</button></div>
+  <div class="seg" id="pvdev" role="group" aria-label="Пристрій"><button type="button" data-v="d" aria-pressed="true">Комп’ютер</button><button type="button" data-v="m" aria-pressed="false">Телефон</button></div></div>
+ <div class="pvbox" id="pvbox"><iframe id="pvframe" title="Прев’ю попапа" tabindex="-1" loading="lazy"></iframe></div>
+ <p class="note" id="pvcap"></p>
+</section>
 <details class="how"><summary>Як це працює</summary>
  <p>Попап — частина теми магазину. Форма в ньому — стандартна форма підписки Shopify: e-mail потрапляє в Customers як підписник розсилки з позначками «newsletter» і «popup». Після підписки вікно показує промокод, кнопку «Copy» і кнопку, що застосовує код до кошика.</p>
  <p>Відсоток у заголовку попапа береться з вибраного промокоду — змінили код або його відсоток на сторінці <a href="/promo" id="lnk">Промокоди</a>, збережіть тут ще раз. Якщо вибраний код вимкнути або видалити, попап для всіх зберегти не вдасться, а вже ввімкнений треба вимкнути вручну.</p>
@@ -130,6 +147,12 @@ function fail(t){$('err').hidden=!t;$('err').querySelector('p').textContent=t||'
 const cur=()=>({mode:(document.querySelector('[name=mode]:checked')||{}).value,code:$('code').value});
 function dirty(){if(!D)return;const c=cur();$('save').disabled=c.mode===D.cfg.mode&&c.code===D.cfg.code;const r=D.codes.find(x=>x.code===c.code);
  $('codenote').textContent=r?('Попап напише «'+r.percent+'% off». Код '+(r.status==='ACTIVE'?'діє':(r.status==='SCHEDULED'?'запланований, ще не діє':'вимкнений'))+', '+(r.once?'по одному на покупця.':'без обмеження на покупця.')):'Немає промокодів у відсотках — створіть код на сторінці «Промокоди».';}
+const PV={state:'ask',dev:innerWidth<700?'m':'d',src:''},PVCAP={ask:'Це бачить новий відвідувач. ',done:'Це бачить відвідувач одразу після підписки. ',chip:'Плашка в кутку сторінки: 14 днів нагадує код тому, хто підписався й закрив вікно. '};
+function pvfit(){const b=$('pvbox'),f=$('pvframe'),W=PV.dev==='d'?1200:390,H=PV.dev==='d'?720:780;b.style.maxWidth=PV.dev==='d'?'':'390px';const k=Math.min(1,b.clientWidth/W);f.style.width=W+'px';f.style.height=H+'px';f.style.transform='scale('+k+')';b.style.height=Math.round(H*k)+'px';}
+function pv(){if(!D)return;const c=cur(),r=D.codes.find(x=>x.code===c.code);document.querySelectorAll('#pvstate button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===PV.state));document.querySelectorAll('#pvdev button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===PV.dev));
+ $('pvcard').hidden=!r;if(!r)return;const src='/popup/preview?state='+PV.state+'&code='+encodeURIComponent(r.code)+'&pct='+encodeURIComponent(r.percent)+'&key='+encodeURIComponent(KEY);pvfit();if(src!==PV.src){PV.src=src;$('pvframe').src=src}
+ const same=c.code===D.cfg.code;$('pvcap').textContent=PVCAP[PV.state]+(same?'Код '+r.code+', −'+r.percent+'% — як зараз у налаштуваннях.':'Код '+r.code+', −'+r.percent+'% — ще не збережено.')+' Кнопки в прев’ю не натискаються.';}
+document.querySelectorAll('#pvstate button').forEach(b=>b.onclick=()=>{PV.state=b.dataset.v;pv()});document.querySelectorAll('#pvdev button').forEach(b=>b.onclick=()=>{PV.dev=b.dataset.v;pv()});addEventListener('resize',pvfit);
 async function load(){let d;try{d=await (await api('/api/popup',{cache:'no-store'})).json()}catch(e){d={ok:false,error:'Сервіс не відповідає.'}}
  if(!d.ok){fail(d.error||'Помилка');return}fail('');D=d;const m=MODE[d.cfg.mode];$('badge').textContent=m[0];$('badge').className='st '+m[1];
  document.querySelectorAll('[name=mode]').forEach(i=>i.checked=i.value===d.cfg.mode);
@@ -137,8 +160,8 @@ async function load(){let d;try{d=await (await api('/api/popup',{cache:'no-store
  $('subs').textContent=d.subscribers;$('pv1').href=d.preview.ask;$('pv2').href=d.preview.done;
  $('pvnote').textContent=d.cfg.mode==='off'?'Посилання запрацюють, коли режим буде «Лише перегляд» або «Увімкнено».':'Відкриваються в справжньому магазині й показують попап одразу.';
  $('thname').textContent=d.theme.theme;$('thst').innerHTML=d.theme.installed?(d.theme.current?'<span class="st">встановлено</span>':'<span class="st sch">встановлено, є новіша версія</span>'):'<span class="st off">не встановлено</span>';
- $('inst').hidden=d.theme.installed&&d.theme.current;$('inst').textContent=d.theme.installed?'Оновити в темі':'Встановити в тему';dirty();}
-document.addEventListener('change',e=>{if(e.target.name==='mode'||e.target.id==='code')dirty()});
+ $('inst').hidden=d.theme.installed&&d.theme.current;$('inst').textContent=d.theme.installed?'Оновити в темі':'Встановити в тему';dirty();pv();}
+document.addEventListener('change',e=>{if(e.target.name==='mode'||e.target.id==='code'){dirty();pv()}});
 $('reload').onclick=load;
 $('save').onclick=()=>{const c=cur(),go=async()=>{$('save').disabled=true;$('msg').textContent='Зберігаю…';$('msg').className='msg';const d=await post('/api/popup',c);if(!d.ok){$('msg').textContent=d.error||'Помилка';$('msg').className='msg bad';dirty();return}$('msg').textContent='Збережено.';$('msg').className='msg ok';load()};
  if(c.mode==='on')ask('Увімкнути попап для всіх відвідувачів?','<p>Кожен новий відвідувач shop.obiimy.world побачить вікно з пропозицією підписатися й отримати код <b>'+esc(c.code)+'</b>.</p><p>Вимкнути можна тут же в будь-який момент.</p>','Увімкнути',go);else go();};

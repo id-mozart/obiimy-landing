@@ -169,7 +169,9 @@ table.sum td:last-child>span:first-child{display:inline-block;min-width:96px;tex
 @media(max-width:900px){.sl.fl2 .r{grid-template-columns:26px minmax(0,1fr)}.sl.fl2 .r p,.sl.fl2 .r a{grid-column:2}}
 @media(max-width:700px){.minis.og{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* round 4: the organic month table — two sources, two groups of columns */
-.omh{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:22px 0 10px}.omh h3{margin:0}.omh .sp{flex:1}table.om th.kn{font-weight:500;color:var(--muted);font-size:12.5px;text-align:center}
+.omh{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:22px 0 10px;position:relative}.omc{position:relative}.omb{appearance:none;font:inherit;font-size:14px;min-height:40px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);cursor:pointer}.omb[aria-expanded=true]{border-color:var(--ink)}
+.omp{position:absolute;right:0;top:calc(100% + 8px);z-index:30;width:max-content;max-width:calc(100vw - 32px);display:grid;grid-template-columns:repeat(3,max-content);gap:6px 22px;padding:16px 18px 12px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 44px rgba(20,17,16,.16)}.omp[hidden]{display:none}.omp fieldset{border:0;margin:0;padding:0;min-width:0}.omp legend{padding:0;margin:0 0 6px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}.omp label{display:flex;align-items:center;gap:8px;min-height:36px;font-size:14.5px;white-space:nowrap;cursor:pointer}.omp input{width:18px;height:18px;accent-color:#141110;flex:none}.omp p{grid-column:1/-1;width:0;min-width:100%;margin:6px 0 0;font-size:12.5px;color:var(--muted)}
+@media(max-width:560px){.omp{grid-template-columns:max-content;right:auto;left:0}}.omh h3{margin:0}.omh .sp{flex:1}table.om th.kn{font-weight:500;color:var(--muted);font-size:12.5px;text-align:center}
 table.om th.gh2{text-align:center;border-bottom:1px solid var(--line);color:var(--ink)}table.om .gb{border-left:1px solid #cfc7b8}table.om th:first-child,table.om td:first-child{min-width:150px}.ms{display:none}
 @media(max-width:700px){table.om th:first-child,table.om td:first-child{min-width:58px;max-width:70px}table.om th,table.om td{padding:7px 6px}.ml{display:none}.ms{display:inline}
  .sl.fl2 .r{grid-template-columns:26px minmax(0,1fr) auto}.sl.fl2 .r h3{grid-column:2}.sl.fl2 .r a{grid-column:3;grid-row:1}.sl.fl2 .r p{grid-column:2/4}}
@@ -341,8 +343,20 @@ function drawTrend(id){id=id||'trend';const el=document.getElementById(id),R=win
   el.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" role="group" aria-label="'+esc(title)+(weekly?' по неделям':' по дням')+'">'+g+bars+hits+'</svg>';
   const ttl=document.getElementById(id+'ttl');if(ttl)ttl.textContent=title+({revenue:', грн',purchases:'',sessions:'',rate:''})[trendKey]+(weekly?', по неделям':', по дням');
   const cap=document.getElementById(id+'cap');if(cap)cap.innerHTML=(weekly?'Неделя — 7 дней от начала периода':'По дням')+(A.some(b=>b.partial)?'; последний, светлый столбец — неполная неделя':'')+'.'}
-let SRCK='all';let OMSEL={o:1,c:0};   /* which column sets the month table shows: organic search, paid (cpc) */
-document.addEventListener('click',e=>{const b=e.target.closest('[data-om]');if(!b||!window.OMT)return;const k=b.dataset.om,o=k==='o'?'c':'o';if(OMSEL[k]&&!OMSEL[o])return;OMSEL[k]=OMSEL[k]?0:1;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',!!OMSEL[x.dataset.om]));const w=document.getElementById('omw');if(w)w.innerHTML=window.OMT()});
+let SRCK='all';
+/* the month table: which column sets it shows (organic search, paid «cpc») and which columns of every section — remembered in the browser
+   (the owner, 08.12.2026: «для каждой секции колонки включать-выключать и на уровне пользователя выбор запоминать») */
+let OMSEL={o:1,c:0},OMCOL={g:[1,1,1],h:[1,1,1],k:[1,1,1]};const OMKEY='obiimy_stats_month_cols';
+try{const v=JSON.parse(localStorage.getItem(OMKEY)||'null');if(v){if(v.sel&&(v.sel.o||v.sel.c))OMSEL={o:v.sel.o?1:0,c:v.sel.c?1:0};
+  if(v.col)for(const k of ['g','h','k'])if(Array.isArray(v.col[k])&&v.col[k].length===3)OMCOL[k]=v.col[k].map(x=>x?1:0);if(!['g','h','k'].some(k=>OMCOL[k].some(Boolean)))OMCOL={g:[1,1,1],h:[1,1,1],k:[1,1,1]}}}catch(e){}
+const omSave=()=>{try{localStorage.setItem(OMKEY,JSON.stringify({sel:OMSEL,col:OMCOL}))}catch(e){}};
+const omDraw=()=>{const w=document.getElementById('omw');if(w&&window.OMT)w.innerHTML=window.OMT()};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-om]');if(!b||!window.OMT)return;const k=b.dataset.om,o=k==='o'?'c':'o';if(OMSEL[k]&&!OMSEL[o])return;OMSEL[k]=OMSEL[k]?0:1;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',!!OMSEL[x.dataset.om]));omSave();omDraw()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-omc]'),p=document.getElementById('omp');if(!p)return;if(b){const on=p.hidden;p.hidden=!on;b.setAttribute('aria-expanded',on);return}if(!p.hidden&&!e.target.closest('.omp')){p.hidden=true;const t=document.querySelector('[data-omc]');if(t)t.setAttribute('aria-expanded',false)}});
+document.addEventListener('keydown',e=>{const p=document.getElementById('omp');if(e.key==='Escape'&&p&&!p.hidden){p.hidden=true;const t=document.querySelector('[data-omc]');if(t){t.setAttribute('aria-expanded',false);t.focus()}}});
+document.addEventListener('change',e=>{const c=e.target.closest('input[data-col]');if(!c)return;const[sc,ci]=c.dataset.col.split(':');OMCOL[sc][+ci]=c.checked?1:0;
+  if(!['g','h','k'].some(k=>OMCOL[k].some(Boolean))){OMCOL[sc][+ci]=1;c.checked=true;return}   /* the last column stays */
+  omSave();omDraw()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-src]');if(!b||!window.OV)return;SRCK=b.dataset.src;const o=window.OV(SRCK),t=document.getElementById('top'),m=document.getElementById('ovm');if(t)t.innerHTML=o[0];if(m)m.innerHTML=o[1]});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-trend]');if(!b)return;const id=b.dataset.chart||'trend';TK[id]=b.dataset.trend;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawTrend(id)});
 let trW=0;addEventListener('resize',()=>{const el=document.getElementById('trend');if(el&&el.clientWidth!==trW){trW=el.clientWidth;drawTrend('trend');drawTrend('otrend')}});
@@ -411,18 +425,25 @@ function render(R){
     const mons=[...new Set([].concat(...['o','c'].map(q=>[].concat(...['g','h','k'].map(s=>Object.keys(DM[q][s]))))))].sort();
     if(mons.length>1){const MS=['янв.','февр.','март','апр.','май','июнь','июль','авг.','сент.','окт.','нояб.','дек.'];
       const KN={o:'Органика',c:'CPC'},SN={g:['GA4 · канал Organic Search','GA4 · платный трафик (cpc)','GA4'],h:['Хорошоп · заказы сайта','Хорошоп · заказы с рекламы (cpc)','Хорошоп · заказы сайта'],k:['KeyCRM · заказы сайта','KeyCRM · заказы с рекламы (cpc)','KeyCRM · заказы сайта']};
-      const cellsG=(r,b)=>'<td'+(b?' class="gb"':'')+'>'+(r?int(r.sessions):ND)+'</td><td>'+(r?int(r.purchases):ND)+'</td><td>'+(r?int(r.revenue):ND)+'</td>';
-      const cellsO=(r,b)=>'<td'+(b?' class="gb"':'')+'>'+(r?int(r.count):ND)+'</td><td>'+(r?int(r.amount):ND)+'</td><td>'+(r?(r.canceled?plain(int(r.canceled))+' <span class="zero">· '+plain(int(r.canceled_amount))+'</span>':'<span class="zero">0</span>'):ND)+'</td>';
-      window.OMT=()=>{const ks=['o','c'].filter(q=>OMSEL[q]),two=ks.length>1,secs=['g','h','k'];
-        const row=(lab,short,get,tot)=>'<tr'+(tot?' class="tot"':'')+'><td><span class="ml">'+lab+'</span><span class="ms">'+short+'</span></td>'+secs.map((sc,si)=>ks.map((q,qi)=>(sc==='g'?cellsG:cellsO)(get(q,sc),si>0||qi>0)).join('')).join('')+'</tr>';
-        const subG='<th scope="col"%B>Сеансы</th><th scope="col">Покупки</th><th scope="col">Доход, грн</th>',subK='<th scope="col"%B>Заказы</th><th scope="col">Сумма, грн</th><th scope="col">Отменённые<small>шт. · грн, сверх заказов</small></th>',subH='<th scope="col"%B>Заказы</th><th scope="col">Сумма, грн</th><th scope="col">Из них отменённые<small>шт. · грн</small></th>';
-        const sub={g:subG,h:subH,k:subK};
+      const canc=r=>r.canceled?plain(int(r.canceled))+' <span class="zero">· '+plain(int(r.canceled_amount))+'</span>':'<span class="zero">0</span>';
+      /* the columns of every section: [header, short name for the settings, cell] — each can be switched off in «Колонки» */
+      const COLS={g:[['Сеансы','Сеансы',r=>int(r.sessions)],['Покупки','Покупки',r=>int(r.purchases)],['Доход, грн','Доход',r=>int(r.revenue)]],
+        h:[['Заказы','Заказы',r=>int(r.count)],['Сумма, грн','Сумма',r=>int(r.amount)],['Из них отменённые<small>шт. · грн</small>','Отменённые',canc]],
+        k:[['Заказы','Заказы',r=>int(r.count)],['Сумма, грн','Сумма',r=>int(r.amount)],['Отменённые<small>шт. · грн, сверх заказов</small>','Отменённые',canc]]};
+      const SEC3={g:'GA4',h:'Хорошоп',k:'KeyCRM'};
+      window.OMT=()=>{const ks=['o','c'].filter(q=>OMSEL[q]),two=ks.length>1,secs=['g','h','k'].filter(sc=>OMCOL[sc].some(Boolean));
+        const vis=sc=>COLS[sc].filter((c,ci)=>OMCOL[sc][ci]);
+        const groups=[];secs.forEach(sc=>ks.forEach(q=>groups.push([sc,q])));
+        const row=(lab,short,get,tot)=>'<tr'+(tot?' class="tot"':'')+'><td><span class="ml">'+lab+'</span><span class="ms">'+short+'</span></td>'+groups.map(([sc,q],gi)=>{const r=get(q,sc);return vis(sc).map((c,ci)=>'<td'+(gi&&!ci?' class="gb"':'')+'>'+(r?c[2](r):ND)+'</td>').join('')}).join('')+'</tr>';
         return '<div class="tw" tabindex="0" role="region" aria-label="По месяцам: GA4, Хорошоп и KeyCRM"><table class="om"><thead><tr><th rowspan="'+(two?3:2)+'" scope="col">Месяц</th>'
-          +secs.map((sc,si)=>'<th colspan="'+3*ks.length+'" scope="colgroup" class="gh2'+(si?' gb':'')+'">'+SN[sc][two?2:(ks[0]==='o'?0:1)]+'</th>').join('')+'</tr>'
-          +(two?'<tr>'+secs.map((sc,si)=>ks.map((q,qi)=>'<th colspan="3" scope="colgroup" class="gh2 kn'+(si||qi?' gb':'')+'">'+KN[q]+'</th>').join('')).join('')+'</tr>':'')
-          +'<tr>'+secs.map((sc,si)=>ks.map((q,qi)=>sub[sc].replace('%B',si||qi?' class="gb"':'')).join('')).join('')+'</tr></thead><tbody>'
+          +secs.map((sc,si)=>'<th colspan="'+vis(sc).length*ks.length+'" scope="colgroup" class="gh2'+(si?' gb':'')+'">'+SN[sc][two?2:(ks[0]==='o'?0:1)]+'</th>').join('')+'</tr>'
+          +(two?'<tr>'+groups.map(([sc,q],gi)=>'<th colspan="'+vis(sc).length+'" scope="colgroup" class="gh2 kn'+(gi?' gb':'')+'">'+KN[q]+'</th>').join('')+'</tr>':'')
+          +'<tr>'+groups.map(([sc,q],gi)=>vis(sc).map((c,ci)=>'<th scope="col"'+(gi&&!ci?' class="gb"':'')+'>'+c[0]+'</th>').join('')).join('')+'</tr></thead><tbody>'
           +mons.map(m=>row(mon(m),MS[+m.slice(5)-1],(q,sc)=>DM[q][sc][m])).join('')+row('Итого за период','Итого',(q,sc)=>DT[q][sc],1)+'</tbody></table></div>'};
-      X.push('<div class="ch omh"><h3>По месяцам</h3><span class="sp"></span>'+(HASC?'<div class="seg" role="group" aria-label="Столбцы таблицы по месяцам"><button data-om="o" aria-pressed="'+!!OMSEL.o+'">Органика</button><button data-om="c" aria-pressed="'+!!OMSEL.c+'">Платный (CPC)</button></div>':'')+'</div><div id="omw">'+window.OMT()+'</div>'
+      const colsUI='<div class="omc"><button type="button" class="omb" data-omc aria-expanded="false" aria-controls="omp">Колонки</button><div class="omp" id="omp" hidden>'
+        +['g','h','k'].map(sc=>'<fieldset><legend>'+SEC3[sc]+'</legend>'+COLS[sc].map((c,ci)=>'<label><input type="checkbox" data-col="'+sc+':'+ci+'"'+(OMCOL[sc][ci]?' checked':'')+'>'+c[1]+'</label>').join('')+'</fieldset>').join('')
+        +'<p>Выбор запоминается в этом браузере.</p></div></div>';
+      X.push('<div class="ch omh"><h3>По месяцам</h3><span class="sp"></span>'+(HASC?'<div class="seg" role="group" aria-label="Столбцы таблицы по месяцам"><button data-om="o" aria-pressed="'+!!OMSEL.o+'">Органика</button><button data-om="c" aria-pressed="'+!!OMSEL.c+'">Платный (CPC)</button></div>':'')+colsUI+'</div><div id="omw">'+window.OMT()+'</div>'
         +'<p class="note">Хорошоп: заказы всех статусов, как в списке заказов админки сайта; отменённые входят в «Заказы» и «Сумму» и показаны отдельно. KeyCRM: отменённые в «Заказы» и «Сумму» не входят — они в отдельном столбце. Органика: utm_medium = organic и поисковая система в utm_source. Платный (CPC): utm_medium = cpc, любой источник; в GA4 — сеансы с каналом «cpc», итог за период — сумма месяцев.'+(HS&&HS.foreign?' Заказов Хорошопа не в гривне: '+int(HS.foreign)+' — пересчитаны по текущему курсу сайта.':'')+'</p>')}
     if(OG&&OG.pages.length)X.push('<h3>На какие страницы приходят из поиска</h3>'+table(OG.pages,[{h:'Страница входа',f:r=>esc(r.landing)},{h:'Сеансы',f:r=>int(r.sessions)},{h:'Покупки',f:r=>int(r.purchases)},{h:'Доход',f:r=>money(r.revenue,c)},{h:'Покупок на 100 сеансов',f:r=>p100(r.purchases,r.sessions)}],{limit:8,label:'Страницы входа из органического поиска'}));
     if(O){const oo=O.other_organic||{count:0,amount:0,sources:{}};

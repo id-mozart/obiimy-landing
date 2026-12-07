@@ -29,6 +29,7 @@ CSS = (".mk{position:sticky;top:0;z-index:50;background:linear-gradient(rgba(255
        ".mk .sh a{display:flex;align-items:center;min-height:44px;padding:4px 12px;margin:0 -12px;border-radius:10px;color:#141110;text-decoration:none;font-size:15px;line-height:1.25}.mk .sh a:hover{background:#f1ece3}.mk .sh a.on{background:#141110;color:#fff}"
        "@media(max-width:1499px){.mk:not(.few) nav{display:none}.mk:not(.few) .mb{display:inline-flex}.mk.open .sh{display:block}.mk.open .bd{display:block}.mk.open{z-index:60;background:#fbf9f5;-webkit-backdrop-filter:none;backdrop-filter:none}.mk.open .in{position:relative;background:#fbf9f5}}"
        "@media(max-width:820px){.mk .sh .w{grid-template-columns:repeat(2,minmax(0,1fr))}}"
+       ".mk .tm{margin-left:auto;flex:none;font-size:13px;color:#6b645c;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;padding:8px 2px}.mk .tm:hover{color:#141110}"
        "@media(max-width:700px){.mk .in{height:48px;gap:10px;padding:0 12px}.mk .t{display:none}.mk .sh{max-height:calc(100dvh - 48px)}.mk .sh .w{padding:10px 16px 18px;gap:4px 16px}.mk.few nav a{padding:6px 9px;font-size:13px}}"
        "@media(max-width:420px){.mk .sh .w{grid-template-columns:minmax(0,1fr)}.mk .sh h4{margin-top:12px}}"
        "@media print{.mk{display:none}}")
@@ -50,8 +51,11 @@ def header(active, guest=False):
     sheet = "" if few else '<div class="sh" id="mkm"><div class="w">' + "".join("<div><h4>%s</h4>%s</div>" % (name, "".join(link(k, LONG.get(k, by[k][0])) for k in ks)) for name, ks in groups) + "</div></div>"
     bd = "" if few else '<div class="bd"></div>'   # the dimmed page behind the open sheet
     cur = by.get(active, ("Меню", ""))[0]
+    # the advertisers' password opens three pages only; the team gets to the full menu from here (08.12.2026: the owner landed on the
+    # guest menu and took it for the old one)
+    team = '<a class="tm" href="/login" title="Повне меню: знижки, промо, клієнти, статистика">Вхід для команди</a>' if guest is True else ""
     btn = "" if few else f'<button class="mb" type="button" aria-expanded="false" aria-controls="mkm" aria-label="Меню розділів, зараз: {cur}"><b>{cur}</b><span>Меню</span></button>'
-    return (f'<header class="mk{" few" if few else ""}"><div class="in"><a href="{home}" title="OBIIMY"><img src="/brand/logo-ink.svg" alt="OBIIMY"></a><span class="t">Маркетинг</span><nav aria-label="Розділи">{row}</nav>{btn}</div>{sheet}{bd}</header>'
+    return (f'<header class="mk{" few" if few else ""}"><div class="in"><a href="{home}" title="OBIIMY"><img src="/brand/logo-ink.svg" alt="OBIIMY"></a><span class="t">Маркетинг</span><nav aria-label="Розділи">{row}</nav>{btn}{team}</div>{sheet}{bd}</header>'
             f"<script>{JS}</script>")
 
 EDITOR_CSS = ("body{grid-template:\"mk mk mk\" 46px \"top top top\" 52px \"ctx ctx ctx\" 40px \"rail work lib\" minmax(0,1fr) / 324px minmax(0,1fr) auto}"

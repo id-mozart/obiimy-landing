@@ -862,7 +862,7 @@ class Handler(SimpleHTTPRequestHandler):
         if a.startswith("Basic "):
             try:
                 user, _, pw = base64.b64decode(a[6:].strip()).decode("utf-8").partition(":")
-                if hmac.compare_digest(user, "obiimy") and hmac.compare_digest(pw, CORP_PASSWORD): return True
+                if hmac.compare_digest(pw, CORP_PASSWORD): return True   # any user name (08.12.2026: the owner typed the key at the «Портрет» dialog, which says «логін будь-який», and was refused)
             except Exception: pass
         return False
 
@@ -974,7 +974,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def need_key(self, guest=False, sets=False):
         self.send_response(401); self.send_header("WWW-Authenticate", 'Basic realm="%s", charset="UTF-8"' % ("OBIIMY sets" if sets else "OBIIMY"))   # a realm of its own, so the browser does not offer the guest password here
-        body = ("Потрібен вхід: логін і пароль сторінки «Набори»." if sets else "Потрібен вхід: логін obiimy, пароль — ключ." if not guest else "Потрібен вхід: логін будь-який, пароль — від OBIIMY.").encode("utf-8")
+        body = ("Потрібен вхід: логін і пароль сторінки «Набори»." if sets else "Потрібен вхід: логін будь-який, пароль — ключ команди." if not guest else "Потрібен вхід: логін будь-який, пароль — від OBIIMY.").encode("utf-8")
         self.send_header("Content-Type", "text/plain; charset=utf-8"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
 
     def authed(self):
@@ -1080,6 +1080,9 @@ class Handler(SimpleHTTPRequestHandler):
             except Problem as e: data = json.dumps(dict(ok=False, error=str(e)), ensure_ascii=False).encode("utf-8"); status = e.status
             self.send_response(status); self.send_header("Content-Type", "application/json; charset=utf-8"); self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store"); self.corp_cors(); self.end_headers(); return self.wfile.write(data)
+        if u.path == "/login":   # «Вхід для команди» in the guest menu: asks for the key, then opens the same start page with the full menu
+            if not self.keyed(q): return self.need_key()
+            self.send_response(302); self.send_header("Location", "/portrait"); self.send_header("Cache-Control", "no-store"); self.end_headers(); return
         if u.path in ("/portrait", "/contacts", "/api/contacts", "/partners", "/api/partners") and not (self.keyed(q) or self.guest(q)): return self.need_key(guest=True)
         if u.path in ("/brand", "/brand/obiimy-brand.zip") and not (self.keyed(q) or self.brand_user()): return self.brand_login_page()   # its own login form; the guest password does not open it
         if u.path in ("/sets", "/api/sets", "/sets.xml") and not (self.keyed(q) or self.sets_user()):

@@ -1,0 +1,26 @@
+"""New Year 2027 — the home slide for the Shopify store shop.obiimy.world (08.12.2026, the client: «на шопифай тоже добавь новогодний
+баннер на главную, ссылку в меню на новогоднюю страничку и оставь только баннеры новый год, соло и трипилля»). The frame is ny-home-a
+(ads/ny/build_home.py), in English, but the goods and the numbers are the store's own: Shopify prices and discounts are kept apart from
+the site's. The circles are computed from the store's price and compare-at price of the goods in the frame as the collection
+/collections/newyear showed them on 08.12.2026: the set «Golden Light» $92 instead of $115 (−20 %), three silk scrunchies $41 instead
+of $51 (−20 %), the sleep mask «Self-Care» $65 instead of $76 (−14 %). 22 of the collection's 37 goods are discounted, hence «up to».
+  cd ads/ny && python3 build_home_shopify.py          → home-shopify.html
+  cd ads && DPR=2 VW=2000 ADS=ny/home-shopify.html OUT=ny/out-home-shopify node render.mjs   → ny-shopify-desktop.jpg (3840 × 1152)"""
+import importlib.util, pathlib
+HERE = pathlib.Path(__file__).parent
+spec = importlib.util.spec_from_file_location("ny_home", HERE / "build_home.py"); B = importlib.util.module_from_spec(spec); spec.loader.exec_module(B)
+NB = " "
+SHOP = {"NTD84-65-35-03": 20, "NR-300-08": 20, "M-94-04": 14}          # frame → the store's discount of its goods, % (price / compare-at, 08.12.2026)
+B.pct = lambda f: SHOP[f]
+FRAMES = [("NTD84-65-35-03", "56% 26%", "56% 26%"), ("NR-300-08", "50% 40%", "50% 40%"), ("M-94-04", "50% 26%", "50% 26%")]
+BIG, SMALL, MORE = f"New Year at{NB}OBIIMY", f"Silk gift sets and sleep masks — up to{NB}20%{NB}off", "Shop gifts"
+H = 576
+body = B.tiles(FRAMES, 920, 1856, 78, 498, 104, False, gap=18)
+lock = (f'<div style="left:110px;width:780px;top:0;height:{H}px;display:flex;flex-direction:column;justify-content:center;z-index:5">'
+        f'<p class="big" style="font-size:86px">{BIG}</p><p class="sub" style="font-size:38px;margin-top:16px">{SMALL}</p>'
+        f'<p style="margin-top:30px"><span class="more" style="font-size:28px;padding:15px 32px">{MORE}</span></p></div>')
+ad = f'<section class="ad" id="ny-shopify-desktop" style="height:{H}px"><div style="inset:0;background:{B.GREEN}"></div>' + B.deco("shopify", H, [(60, 20, 880, 84), (60, 506, 880, 560), (920, 12, 1880, 60)]) + body + lock + '</section>'
+(HERE / "home-shopify.html").write_text(f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Obiimy · New Year · Shopify home slide</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500&family=Onest:wght@400;500;600;700&display=swap">
+<style>{B.CSS}</style></head><body>{ad}</body></html>""", encoding="utf-8")
+print("→ home-shopify.html")

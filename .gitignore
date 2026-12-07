@@ -21,3 +21,6 @@ ads/solo/src/*-2k.webp
 ads/solo/audit/
 preview/
 data/
+
+# raw 3840 px renders of the New Year banner versions b–k: the named files live in ads/ny/out-home2/final
+ads/ny/out-home2/*.jpg

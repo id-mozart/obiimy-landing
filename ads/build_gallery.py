@@ -86,6 +86,8 @@ def build(site: pathlib.Path):
     gifts = ([f for f in tri if f.name[0] == "g"] + sorted((ROOT / "ads/solo/out8").glob("g*.jpg")) + pick(tri, gift_names)
              + pick(classic, ["p09", "u06"]))
     gifts_y = [f for f in tri_y if f.name[0] == "g"] + pick(tri_y, gift_names) + pick(yellow, ["p09", "u06"])
+    ny2 = sorted((ROOT / "ads/ny/out2").glob("*.jpg"))   # 07.12: New Year, the second series — eight more layouts
+    add("Новий рік в OBIIMY · друга серія (07.12)", "Ще двадцять банерів для obiimy.world/new-year/ у восьми нових розкладках, щоб серія не виглядала одним постом: ялинкові кулі на золотих нитках, паперова бирка зі старою й новою ціною, «2027», залитий шовком, коробка зі стрічкою й бантом, список «Кому подарувати шовк?», світле паперове поле з курсивною антиквою, стіна з дев’яти принтів, велика цифра «до −15%». Правила ті самі: фото лише з карток товарів сторінки, кружечок — знижка товару в кадрі, ціни роздрібні з сайту, дат немає. Формати: 9:16, сторіс, 4:5, 1:1.", ny2, "ny2")
     ny = sorted((ROOT / "ads/ny/out").glob("*.jpg"))   # 06.12: New Year, the page /new-year/ — gift sets and sleep masks
     add("Новий рік в OBIIMY (06.12)", "Дванадцять банерів для сторінки obiimy.world/new-year/: хвойне або винне поле, жовтий заголовок, золоті іскри й сніг; кадри з галерей самих товарів сторінки (подарункові набори й маски для сну), у кружечку — знижка саме цього товару (набори −15 %, маски −10 %). Три повідомлення для ротації: «Новий рік в OBIIMY», «Подарунки до −15%», «Маски для сну −10%». Дат акції немає. Формати: 9:16, сторіс, 4:5, 1:1 (перемикач угорі). Банери сайту в розмірах Хорошоп — <a href=\"home-ny\">/home-ny</a>.", ny, "ny")
     bff = sorted((ROOT / "ads/bf/out-final").glob("*.jpg"))   # 22.11: Black Friday, the series after the FINAL home banner bfh-51-four
@@ -434,7 +436,7 @@ document.querySelectorAll('.bar button').forEach(function (b) {{
     if n_keep:
         body_html, n = flat(lambda i: i in keep_set); toc_html = ""
         # the newest series sits above the selection on the main page (not in the archive) until the client has sorted it
-        NEW = ("ny/", "bff/", "bfp/", "bfd/", "bfm/", "bf/", "sets5/", "sets4/", "sets3/", "sets2/")      # the 26.10 series (cut-outs, veils, cards with shadows) is in the archive since 05.11
+        NEW = ("ny2/", "ny/", "bff/", "bfp/", "bfd/", "bfm/", "bf/", "sets5/", "sets4/", "sets3/", "sets2/")      # the 26.10 series (cut-outs, veils, cards with shadows) is in the archive since 05.11
         new_html = ""
         for g in groups:
             if g["cards"] and g["cards"][0][0].startswith(NEW):
@@ -617,16 +619,26 @@ document.getElementById('hbzip').addEventListener('click', function () {{
     if link: return link
     return f'<p class="lede">Чорна п’ятниця (14.11) — вісім варіантів у розмірах Хорошоп, десктоп і мобільний: <a href="home-bf">/home-bf</a>.</p>'
 
-NY_HOME = [   # 06.12.2026 — New Year banners (ads/ny/build_home.py → ads/ny/out-home/final): the home slider and the top of /new-year/
-    ("ny-home-a", "Новий рік в OBIIMY", "Хвойне поле, жовтий заголовок «Новий рік в OBIIMY», золоті іскри й сніг. Кадри: тренч із кремово-синьою хусткою, зелена хустка на сірому пальті, сіре пальто з хусткою в горох, маска для сну; на кожному — знижка саме цього товару."),
-    ("ny-home-a-en", "New Year at OBIIMY · English", "The same frame in English."),
-    ("ny-home-a-ru", "Новый год в OBIIMY · русский", "Той самий кадр російською."),
+NY_HOME = [   # 06–07.12.2026 — New Year banners (ads/ny/build_home.py, build_home2.py → ads/ny/out-home2/final): the home slider and the top of /new-year/
+    ("ny-home-a", "A · Новий рік в OBIIMY — стоїть на сторінці /new-year/ з 07.12", "Хвойне поле, чотири кадри: тренч, зелена хустка, сіре пальто, маска для сну; на кожному — знижка саме цього товару."),
+    ("ny-home-b", "B · Подарунки до −15%", "Три подарункові коробки цілком."),
+    ("ny-home-c", "C · Шовк під ялинку", "Винне поле, ялинкові кулі на золотих нитках: шовк наборів, кадр на моделі, маска."),
+    ("ny-home-d", "D · Один кадр", "Сіре пальто з хусткою в горох, фото тане в хвойне поле."),
+    ("ny-home-e", "E · Час дарувати шовк", "Світле паперове поле, курсивна антиква, темна кнопка."),
+    ("ny-home-f", "F · 2027", "Рік, залитий шовком набору «Впевненість», під ним три принти."),
+    ("ny-home-g", "G · Маски для сну −10%", "Маска на моделі й чотири маски в коробках (на мобільному — дві великі рамки)."),
+    ("ny-home-h", "H · Оберіть свій принт", "Набір на моделі й чотири принти великим планом."),
+    ("ny-home-j", "J · Подарунок у коробці", "Винне поле, три коробки, намальована золота стрічка з бантом."),
+    ("ny-home-k", "K · до −15%", "Велика цифра й чотири кадри наборів на моделях."),
 ]
+for _id, _t in [(x[0], x[1]) for x in list(NY_HOME)]:          # every version also exists in English and Russian
+    NY_HOME += [(_id + "-en", _t.split(" · ")[0] + " · English", "The same frame in English."), (_id + "-ru", _t.split(" · ")[0] + " · русский", "Той самий кадр російською.")]
+NY_HOME.sort(key=lambda x: x[0])
 NY_KINDS = BF_KINDS + (("inner-2880x864", "Верх сторінки /new-year/", "2880 × 864 (10:3), без кнопки"),)
 def ny_home_page(site, out, render):
-    return bf_home_page(site, out, render, src=ROOT / "ads/ny/out-home/final", items=NY_HOME, sub="ny", slug="home-ny", h1="Банери · Новий рік в OBIIMY", kinds=NY_KINDS,
+    return bf_home_page(site, out, render, src=ROOT / "ads/ny/out-home2/final", items=NY_HOME, sub="ny", slug="home-ny", h1="Банери · Новий рік в OBIIMY", kinds=NY_KINDS,
         lede="Новорічні банери obiimy.world у розмірах Хорошоп: слайдер головної (Desktop LINE 1 і Mobile LINE 1) і верх сторінки акції /new-year/ (2880 × 864, без кнопки). Знижка в кружечку — знижка товару на кадрі, як її показує сторінка /new-year/ 06.12.2026 (набори −15 %, маски для сну −10 %); дат акції немає. Українською, англійською й російською. Серія для соцмереж у тому самому вигляді — на сторінці креативів.",
-        link='<p class="lede">Новий рік (06.12) — трьома мовами: головна (десктоп і мобільний) і верх сторінки акції: <a href="home-ny">/home-ny</a>.</p>')
+        link='<p class="lede">Новий рік (06–07.12) — десять версій трьома мовами: головна (десктоп і мобільний) і верх сторінки акції: <a href="home-ny">/home-ny</a>.</p>')
 
 def build_home(site, render):
     """site/home-banners.html — the SOLO banners for the home page of obiimy.world (1920 × 576), from ads/solo/out-home:

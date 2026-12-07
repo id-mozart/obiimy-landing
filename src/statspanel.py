@@ -394,10 +394,15 @@ def b_landing(R):
     return dict(rows=out[:200], by_revenue=buy[:50], total_rows=len(out), with_purchases=len(buy), totals=dict(sessions=sum(o["sessions"] for o in out), purchases=sum(o["purchases"] for o in out), revenue=sum(o["revenue"] for o in out)), meta=meta)
 
 PAID_RE = re.compile(r"(.*cp.*|ppc|retargeting|paid.*)")   # a paid medium, the way GA4's default channel groups tell one: cpc, cpm, cpa, ppc, paid, paid_social, retargeting…
+_LOOK = str.maketrans("асеорхуік", "aceopxyik")
+def _lat(v):
+    """A utm value in lower case with Cyrillic look-alikes turned into Latin letters: the Performance Max campaigns of autumn 2026 send
+    utm_medium «сpc» with a Cyrillic «с» (found 08.12.2026 — eight September orders were not counted as paid because of it)."""
+    return str(v or "").strip().lower().translate(_LOOK)
 def paid_kind(medium, source):
     """«google» for a paid visit from Google, «other» for a paid visit from anywhere else, None for an unpaid one."""
-    if not PAID_RE.fullmatch((medium or "").strip().lower()): return None
-    return "google" if "google" in (source or "").strip().lower() else "other"
+    if not PAID_RE.fullmatch(_lat(medium)): return None
+    return "google" if "google" in _lat(source) else "other"
 
 SEARCH = ("google", "bing", "yahoo", "duckduckgo", "ecosia", "yandex", "baidu", "brave", "startpage", "seznam", "naver", "qwant", "aol", "ask")
 
@@ -426,8 +431,8 @@ def _site_orders(start, end, tz):
             created = created.astimezone(tz)
             if not (start <= created.date() <= end): continue
             if o.get("status_id") in SKIP_STATUSES:
-                mk = o.get("marketing") or {}; sr = (mk.get("utm_source") or "").strip().lower()
-                if (mk.get("utm_medium") or "").strip().lower() == "organic" and (set(re.split(r"[^a-z0-9]+", sr)) & set(SEARCH) or any(x in sr for x in ("ukr.net", "meta.ua"))):
+                mk = o.get("marketing") or {}; sr = _lat(mk.get("utm_source"))
+                if _lat(mk.get("utm_medium")) == "organic" and (set(re.split(r"[^a-z0-9]+", sr)) & set(SEARCH) or any(x in sr for x in ("ukr.net", "meta.ua"))):
                     cm = skipped.setdefault(created.strftime("%Y-%m"), dict(count=0, amount=0.0)); cm["count"] += 1; cm["amount"] += float(o.get("grand_total") or 0)
                 pk = paid_kind(mk.get("utm_medium"), sr)
                 if pk:
@@ -435,7 +440,7 @@ def _site_orders(start, end, tz):
                 continue
             total = float(o.get("grand_total") or 0); site += 1; amount += total; m = o.get("marketing") or {}
             am = allm.setdefault(created.strftime("%Y-%m"), dict(count=0, amount=0.0)); am["count"] += 1; am["amount"] += total
-            medium = (m.get("utm_medium") or "").strip().lower(); src = (m.get("utm_source") or "").strip().lower()
+            medium = _lat(m.get("utm_medium")); src = _lat(m.get("utm_source"))
             if not (src or medium): unknown += 1; continue
             pk = paid_kind(medium, src)
             if pk:
@@ -490,7 +495,7 @@ def b_horoshop(start, end):
         day = str(o.get("stat_created") or "")[:10]
         if not (str(start) <= day <= str(end)): continue
         site += 1
-        an = o.get("analytics") or {}; src = (an.get("utm_source") or "").strip().lower(); medium = (an.get("utm_medium") or "").strip().lower()
+        an = o.get("analytics") or {}; src = _lat(an.get("utm_source")); medium = _lat(an.get("utm_medium"))
         pk = paid_kind(medium, src)
         if medium != "organic" and not pk: continue
         if medium == "organic" and not (set(re.split(r"[^a-z0-9]+", src)) & set(SEARCH) or any(x in src for x in ("ukr.net", "meta.ua"))): continue

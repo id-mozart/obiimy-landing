@@ -86,6 +86,8 @@ def build(site: pathlib.Path):
     gifts = ([f for f in tri if f.name[0] == "g"] + sorted((ROOT / "ads/solo/out8").glob("g*.jpg")) + pick(tri, gift_names)
              + pick(classic, ["p09", "u06"]))
     gifts_y = [f for f in tri_y if f.name[0] == "g"] + pick(tri_y, gift_names) + pick(yellow, ["p09", "u06"])
+    ny = sorted((ROOT / "ads/ny/out").glob("*.jpg"))   # 06.12: New Year, the page /new-year/ — gift sets and sleep masks
+    add("Новий рік в OBIIMY (06.12)", "Дванадцять банерів для сторінки obiimy.world/new-year/: хвойне або винне поле, жовтий заголовок, золоті іскри й сніг; кадри з галерей самих товарів сторінки (подарункові набори й маски для сну), у кружечку — знижка саме цього товару (набори −15 %, маски −10 %). Три повідомлення для ротації: «Новий рік в OBIIMY», «Подарунки до −15%», «Маски для сну −10%». Дат акції немає. Формати: 9:16, сторіс, 4:5, 1:1 (перемикач угорі). Банери сайту в розмірах Хорошоп — <a href=\"home-ny\">/home-ny</a>.", ny, "ny")
     bff = sorted((ROOT / "ads/bf/out-final").glob("*.jpg"))   # 22.11: Black Friday, the series after the FINAL home banner bfh-51-four
     add("Чорна п’ятниця · за фінальним банером головної (22.11)", "П’ятдесят два банери мовою фінального банера bfh-51-four: темне поле, «Чорна п’ятниця» крупно фірмовим жовтим, «Неймовірні знижки в OBIIMY» тим самим шрифтом, лайфстайл-кадри з галерей товарів зі щільним жовтим кружечком знижки у правому нижньому куті кадру, без підписів, помітна контурна кнопка «Дивитися всі». Шаблони: чотири кадри в ряд і сіткою 2 × 2, один кадр на весь креатив, пари й трійки, а з четвертої ітерації — фото на всю ширину зверху зі словами під ним, мозаїка «один великий + два малі», стіна з шести кадрів і жовта інверсія (фірмове жовте поле, чорні заголовок і кружечки). 01–16 — чотири кадри банера, інші товари чернетки, hero; 17–28 і 29–40 — товари зі сторінки /black-friday/ (твіллі на темному, футболка «Натхнення» −40, сорочка, чоловіче паше, кільце, пари, трійки); 41–52 — нові раскладки: три «фото зверху», дві мозаїки, дві стіни, п’ять жовтих. Знижки — зі сторінки /black-friday/ за артикулом кадру (ads/bf/live-discounts.json), для решти — з чернетки.", bff, "bff")
     bfp = sorted((ROOT / "ads/bf/out-products").glob("*.jpg"))   # 16.11: Black Friday, the products of the client's draft with their own discounts
@@ -432,7 +434,7 @@ document.querySelectorAll('.bar button').forEach(function (b) {{
     if n_keep:
         body_html, n = flat(lambda i: i in keep_set); toc_html = ""
         # the newest series sits above the selection on the main page (not in the archive) until the client has sorted it
-        NEW = ("bff/", "bfp/", "bfd/", "bfm/", "bf/", "sets5/", "sets4/", "sets3/", "sets2/")      # the 26.10 series (cut-outs, veils, cards with shadows) is in the archive since 05.11
+        NEW = ("ny/", "bff/", "bfp/", "bfd/", "bfm/", "bf/", "sets5/", "sets4/", "sets3/", "sets2/")      # the 26.10 series (cut-outs, veils, cards with shadows) is in the archive since 05.11
         new_html = ""
         for g in groups:
             if g["cards"] and g["cards"][0][0].startswith(NEW):
@@ -569,14 +571,15 @@ BF_HOME = [   # 14.11.2026 — Black Friday banners for the home page (ads/bf/bu
     ("bfh-49-fur", "Кольоровий шовк — проти сірих днів · хутро, шкіра, тренч", "Зимові фактури: твіллі 84 на бірюзовому хутрі −30 %, твіллі 140 як краватка на шкірянці −20 %, хустка 88 на чорному жакеті −10 %, паше 44 вузлом на шиї (крупний план) −30 %, хустка 88 на бежевому тренчі −10 %. Зліва: «Кольоровий шовк — проти сірих днів», «Яскравий акцент до хутра, шкіри й тренча: 122 авторські шовкові вироби, створені в Україні, — зі знижками −10, −20 і −30 %». Мобільний — «Кольоровий шовк»."),
     ("bfh-50-city", "Акцент холодного сезону — шовк · чорне, кемел, м’ята", "Чорне + кемел + м’ятний акцент: твіллі 140 краваткою на чорному костюмі −20 %, хустка 88 на верблюжому пальті −10 %, хустка 88 на чорному жакеті −10 %, твіллі 84 на бірюзовому хутрі −30 %, паше 44 нагрудною хустинкою −30 %. Зліва: «Акцент холодного сезону — шовк», «До пальта, жакета й хутра: 122 авторські шовкові вироби, створені в Україні, — зі знижками −10, −20 і −30 %». Мобільний — «Шовк холодного сезону»."),
 ]
-def bf_home_page(site, out, render):
+BF_KINDS = (("desktop-line1-3840x1152", "Desktop · LINE 1", "3840 × 1152 (10:3)"), ("mobile-line1-3840x1536", "Mobile · LINE 1", "3840 × 1536 (5:2)"))
+def bf_home_page(site, out, render, src=None, items=None, sub="bf", slug="home-bf", h1="Банери головної · Чорна п’ятниця", lede=None, kinds=BF_KINDS, link=None):
     """site/home-bf.html — the Black Friday home banners in the Horoshop sizes (desktop LINE 1 3840 × 1152 and mobile LINE 1 3840 × 1536), JPG + WebP and a ZIP."""
-    src = ROOT / "ads/bf/out-home/final"
+    src = src or ROOT / "ads/bf/out-home/final"; items = items or BF_HOME
     if not src.exists(): return ""
-    bout = out / "bf"; bout.mkdir(exist_ok=True); cards = []; files = []
-    for id, title, desc in BF_HOME:
+    bout = out / sub; bout.mkdir(exist_ok=True); cards = []; files = []
+    for id, title, desc in items:
         parts = []
-        for sfx, label, size in (("desktop-line1-3840x1152", "Desktop · LINE 1", "3840 × 1152 (10:3)"), ("mobile-line1-3840x1536", "Mobile · LINE 1", "3840 × 1536 (5:2)")):
+        for sfx, label, size in kinds:
             j, wp = src / f"{id}-{sfx}.jpg", src / f"{id}-{sfx}.webp"
             if not j.exists(): continue
             for f in (j, wp):
@@ -584,20 +587,20 @@ def bf_home_page(site, out, render):
             prev = bout / f"{id}-{sfx}-1200.webp"
             if not prev.exists() or prev.stat().st_mtime < j.stat().st_mtime:
                 t = Image.open(j).convert("RGB"); t.thumbnail((1200, 800)); t.save(prev, quality=82)
-            v = hashlib.md5(j.read_bytes()).hexdigest()[:8]; files.append(f"creatives/home/bf/{j.name}?v={v}")
-            wlink = f' · <a href="creatives/home/bf/{wp.name}?v={v}" download="{wp.name}">WebP ↓</a>' if wp.exists() else ""
-            parts.append(f'<div class="bfp"><a href="creatives/home/bf/{j.name}?v={v}" target="_blank" rel="noopener"><img src="creatives/home/bf/{prev.name}?v={v}" alt="{html.escape(title)} · {label}" loading="lazy"></a><p><b>{label}</b> · {size} · <a href="creatives/home/bf/{j.name}?v={v}" download="{j.name}">JPG ↓</a>{wlink}</p></div>')
+            v = hashlib.md5(j.read_bytes()).hexdigest()[:8]; files.append(f"creatives/home/{sub}/{j.name}?v={v}")
+            wlink = f' · <a href="creatives/home/{sub}/{wp.name}?v={v}" download="{wp.name}">WebP ↓</a>' if wp.exists() else ""
+            parts.append(f'<div class="bfp"><a href="creatives/home/{sub}/{j.name}?v={v}" target="_blank" rel="noopener"><img src="creatives/home/{sub}/{prev.name}?v={v}" alt="{html.escape(title)} · {label}" loading="lazy"></a><p><b>{label}</b> · {size} · <a href="creatives/home/{sub}/{j.name}?v={v}" download="{j.name}">JPG ↓</a>{wlink}</p></div>')
         if parts: cards.append(f'<figure class="hb e"><div class="bfv">{"".join(parts)}</div><figcaption><div><b>{html.escape(title)}</b><p>{html.escape(desc)}</p></div></figcaption></figure>')
     if not cards: return ""
-    lede = "Банери Чорної п’ятниці для головної obiimy.world у розмірах Хорошоп: Desktop LINE 1 (10:3) і Mobile LINE 1 (5:2), JPG і WebP. Мова серії (ads/bf): чорне поле, кремовий текст, жовтий лише для знижки; знижка — діапазон «−20…−40 %» або «до −40 %», бо який товар на скільки — не вирішено; без дат і перекреслених цін. Фото — з obiimy.world і кампейн-зйомок, нічого з SOLO. Лок-ап зліва, фото праворуч плавно переходить у поле; кнопка «До знижок» намальована — банер Хорошопу є картинкою з посиланням. Логотипа немає: він у шапці сайту."
+    lede = lede or "Банери Чорної п’ятниці для головної obiimy.world у розмірах Хорошоп: Desktop LINE 1 (10:3) і Mobile LINE 1 (5:2), JPG і WebP. Мова серії (ads/bf): чорне поле, кремовий текст, жовтий лише для знижки; знижка — діапазон «−20…−40 %» або «до −40 %», бо який товар на скільки — не вирішено; без дат і перекреслених цін. Фото — з obiimy.world і кампейн-зйомок, нічого з SOLO. Лок-ап зліва, фото праворуч плавно переходить у поле; кнопка «До знижок» намальована — банер Хорошопу є картинкою з посиланням. Логотипа немає: він у шапці сайту."
     page = f'''<header><a href="home-banners">← Усі банери для головної</a><a href="creatives">Рекламні креативи →</a></header>
-<h1>Банери головної · Чорна п’ятниця</h1>
+<h1>{h1}</h1>
 <p class="lede">{lede}</p>
 <p class="lede hbl"><button type="button" id="hbzip">Завантажити всі (ZIP)</button><span id="hbn"></span></p>
 <section class="hbt"><div class="hbs">{"".join(cards)}</div></section>
 <style>.hbl {{ display:flex; flex-wrap:wrap; gap:14px; align-items:center; margin-top:14px; }} .hbl button {{ font:inherit; font-size:.88rem; border:0; background:var(--acc); color:#fff; border-radius:999px; padding:10px 16px; cursor:pointer; }} .hbl button[disabled] {{ opacity:.6; }} #hbn {{ font-size:.85rem; color:var(--ink2); }}
 .hbt {{ margin-top: 32px; }} .hbs {{ display: grid; gap: 28px; }} .hb {{ margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }}
-.bfv {{ display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 14px 14px 0; }} .bfp img {{ display:block; width:100%; height:auto; border-radius:4px; }} .bfp p {{ margin: 8px 0 0; font-size: .82rem; color: var(--ink2); }} .bfp a {{ color: var(--acc); font-weight: 600; text-decoration: none; }}
+.bfv {{ display: grid; grid-template-columns: repeat({len(kinds)}, 1fr); gap: 14px; padding: 14px 14px 0; }} .bfp img {{ display:block; width:100%; height:auto; border-radius:4px; }} .bfp p {{ margin: 8px 0 0; font-size: .82rem; color: var(--ink2); }} .bfp a {{ color: var(--acc); font-weight: 600; text-decoration: none; }}
 .hb figcaption {{ padding: 16px 18px 14px; font-size: .92rem; color: var(--ink2); }} .hb b {{ color: var(--ink); font-size: 1.05rem; }} .hb figcaption p {{ margin: 4px 0 0; max-width: 60em; line-height: 1.45; }}
 @media (max-width: 800px) {{ .bfv {{ grid-template-columns: 1fr; }} }}
 .picks, .fmt, .toc, .all, #lb {{ display: none !important; }}</style>
@@ -606,12 +609,24 @@ document.getElementById('hbzip').addEventListener('click', function () {{
   var btn = this, n = document.getElementById('hbn'), items = {json.dumps(files)}; btn.disabled = true;
   (window.JSZip ? Promise.resolve() : new Promise(function (ok, no) {{ var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); }}))
   .then(function () {{ var zip = new JSZip(), done = 0; return Promise.all(items.map(function (u) {{ return fetch(u).then(function (r) {{ return r.blob(); }}).then(function (b) {{ zip.file(u.split('/').pop().split('?')[0], b); n.textContent = 'Пакую: ' + (++done) + ' з ' + items.length; }}); }})).then(function () {{ return zip.generateAsync({{ type: 'blob' }}); }}); }})
-  .then(function (blob) {{ var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'obiimy-black-friday-home-banners.zip'; a.click(); n.textContent = ''; btn.disabled = false; }})
+  .then(function (blob) {{ var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'obiimy-{slug}-banners.zip'; a.click(); n.textContent = ''; btn.disabled = false; }})
   .catch(function (e) {{ n.textContent = 'Не вдалося: ' + e; btn.disabled = false; }});
 }});
 </script>'''
-    (site / "home-bf.html").write_text(render(page, "", "").replace("<title>Креативи Obiimy</title>", "<title>Банери головної · Чорна п’ятниця</title>"))
+    (site / f"{slug}.html").write_text(render(page, "", "").replace("<title>Креативи Obiimy</title>", f"<title>{h1}</title>"))
+    if link: return link
     return f'<p class="lede">Чорна п’ятниця (14.11) — вісім варіантів у розмірах Хорошоп, десктоп і мобільний: <a href="home-bf">/home-bf</a>.</p>'
+
+NY_HOME = [   # 06.12.2026 — New Year banners (ads/ny/build_home.py → ads/ny/out-home/final): the home slider and the top of /new-year/
+    ("ny-home-a", "Новий рік в OBIIMY", "Хвойне поле, жовтий заголовок «Новий рік в OBIIMY», золоті іскри й сніг. Кадри: тренч із кремово-синьою хусткою, зелена хустка на сірому пальті, сіре пальто з хусткою в горох, маска для сну; на кожному — знижка саме цього товару."),
+    ("ny-home-a-en", "New Year at OBIIMY · English", "The same frame in English."),
+    ("ny-home-a-ru", "Новый год в OBIIMY · русский", "Той самий кадр російською."),
+]
+NY_KINDS = BF_KINDS + (("inner-2880x864", "Верх сторінки /new-year/", "2880 × 864 (10:3), без кнопки"),)
+def ny_home_page(site, out, render):
+    return bf_home_page(site, out, render, src=ROOT / "ads/ny/out-home/final", items=NY_HOME, sub="ny", slug="home-ny", h1="Банери · Новий рік в OBIIMY", kinds=NY_KINDS,
+        lede="Новорічні банери obiimy.world у розмірах Хорошоп: слайдер головної (Desktop LINE 1 і Mobile LINE 1) і верх сторінки акції /new-year/ (2880 × 864, без кнопки). Знижка в кружечку — знижка товару на кадрі, як її показує сторінка /new-year/ 06.12.2026 (набори −15 %, маски для сну −10 %); дат акції немає. Українською, англійською й російською. Серія для соцмереж у тому самому вигляді — на сторінці креативів.",
+        link='<p class="lede">Новий рік (06.12) — трьома мовами: головна (десктоп і мобільний) і верх сторінки акції: <a href="home-ny">/home-ny</a>.</p>')
 
 def build_home(site, render):
     """site/home-banners.html — the SOLO banners for the home page of obiimy.world (1920 × 576), from ads/solo/out-home:
@@ -732,7 +747,7 @@ document.getElementById('hbzip').addEventListener('click', function () {{
   .catch(function (e) {{ n.textContent = 'Не вдалося: ' + e; btn.disabled = false; }});
 }});
 </script>'''
-    bf_link = bf_home_page(site, out, render)
+    bf_link = ny_home_page(site, out, render) + bf_home_page(site, out, render)
     page = render(body, "", "").replace("<title>Креативи Obiimy</title>", "<title>Банери для головної obiimy.world — SOLO</title>")
     (site / "home-banners.html").write_text(page.replace('<section class="hbt" id="edem">', bf_link + '<section class="hbt" id="edem">', 1) if bf_link else page)
     if hcards:   # 06.11: a standalone page with only the chosen banner in the Horoshop sizes — the link to hand to the content manager

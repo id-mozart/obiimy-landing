@@ -1,4 +1,4 @@
-import puppeteer from '/Users/ivan/obiimy/review/pp/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js';
+import puppeteer from '../review/pp/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js';
 import { fileURLToPath } from 'url';
 import path from 'path';
 const here = path.dirname(fileURLToPath(import.meta.url));

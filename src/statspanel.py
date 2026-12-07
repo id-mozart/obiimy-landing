@@ -361,8 +361,14 @@ def b_organic_ga(R):
     (the query string dropped)."""
     f = dict(filter=dict(fieldName="sessionDefaultChannelGroup", stringFilter=dict(matchType="EXACT", value="Organic Search")))
     ms, _ = run(["yearMonth"], ["sessions", "ecommercePurchases", "purchaseRevenue"], [R[0]], f)
-    # the paid visits month by month, for the same table (the owner, 08.12.2026: «выводить столбцы по органике и cpc»): session medium «cpc», any source
-    cs, _ = run(["yearMonth"], ["sessions", "ecommercePurchases", "purchaseRevenue"], [R[0]], dict(filter=dict(fieldName="sessionMedium", stringFilter=dict(matchType="EXACT", value="cpc"))))
+    # the paid visits month by month, for the same table (the owner, 08.12.2026: «выводить столбцы по органике и cpc», then «платный гугл и
+    # прочие платные чтобы раздельно были»): a paid session medium (PAID_RE), split by the source — Google or anything else
+    cs, _ = run(["yearMonth", "sessionSource", "sessionMedium"], ["sessions", "ecommercePurchases", "purchaseRevenue"], [R[0]], dict(filter=dict(fieldName="sessionMedium", stringFilter=dict(matchType="FULL_REGEXP", value=PAID_RE.pattern))))
+    paid = {"google": {}, "other": {}}
+    for r in cs:
+        k = paid_kind(r["sessionMedium"], r["sessionSource"])
+        if not k: continue
+        m = paid[k].setdefault(r["yearMonth"], dict(sessions=0, purchases=0, revenue=0)); m["sessions"] += r["sessions"]; m["purchases"] += r["ecommercePurchases"]; m["revenue"] += r["purchaseRevenue"]
     lp, meta = run(["landingPagePlusQueryString"], ["sessions", "ecommercePurchases", "purchaseRevenue", "addToCarts"], R, f)
     agg = {}
     for r in lp:
@@ -371,7 +377,7 @@ def b_organic_ga(R):
         a["sessions"] += r["sessions"]; a["purchases"] += r["ecommercePurchases"]; a["revenue"] += r["purchaseRevenue"]; a["carts"] += r["addToCarts"]
     pages = sorted((a for a in agg.values() if a["sessions"]), key=lambda a: -(a["sessions"] or 0))
     return dict(months=[dict(month=r["yearMonth"][:4] + "-" + r["yearMonth"][4:], sessions=r["sessions"], purchases=r["ecommercePurchases"], revenue=r["purchaseRevenue"]) for r in sorted(ms, key=lambda r: r["yearMonth"])],
-                cpc_months=[dict(month=r["yearMonth"][:4] + "-" + r["yearMonth"][4:], sessions=r["sessions"], purchases=r["ecommercePurchases"], revenue=r["purchaseRevenue"]) for r in sorted(cs, key=lambda r: r["yearMonth"])],
+                paid_months={k: [dict(month=ym[:4] + "-" + ym[4:], **v) for ym, v in sorted(d.items())] for k, d in paid.items()},
                 pages=pages[:40], total_pages=len(pages), daily=b_daily(R, f), meta=meta)
 
 def b_landing(R):
@@ -387,6 +393,12 @@ def b_landing(R):
     buy = sorted((o for o in out if o["purchases"] > 0), key=lambda o: -o["revenue"])      # from the whole list: a landing with few sessions can lead by revenue
     return dict(rows=out[:200], by_revenue=buy[:50], total_rows=len(out), with_purchases=len(buy), totals=dict(sessions=sum(o["sessions"] for o in out), purchases=sum(o["purchases"] for o in out), revenue=sum(o["revenue"] for o in out)), meta=meta)
 
+PAID_RE = re.compile(r"(.*cp.*|ppc|retargeting|paid.*)")   # a paid medium, the way GA4's default channel groups tell one: cpc, cpm, cpa, ppc, paid, paid_social, retargeting…
+def paid_kind(medium, source):
+    """«google» for a paid visit from Google, «other» for a paid visit from anywhere else, None for an unpaid one."""
+    if not PAID_RE.fullmatch((medium or "").strip().lower()): return None
+    return "google" if "google" in (source or "").strip().lower() else "other"
+
 SEARCH = ("google", "bing", "yahoo", "duckduckgo", "ecosia", "yandex", "baidu", "brave", "startpage", "seznam", "naver", "qwant", "aol", "ask")
 
 def _site_orders(start, end, tz):
@@ -396,7 +408,7 @@ def _site_orders(start, end, tz):
     utc = dt.timezone.utc
     a = dt.datetime.combine(start, dt.time.min, tz).astimezone(utc); b = dt.datetime.combine(end, dt.time.max, tz).astimezone(utc)
     months = {}; allm = {}; skipped = {}; seen = set(); page = 1; unknown = 0; site = 0; amount = 0.0; other = dict(count=0, amount=0.0, sources={})
-    cpc = {}; cpc_skipped = {}                                           # paid visits: utm_medium «cpc», any source — by month, and the canceled ones apart
+    paid = {"google": {}, "other": {}}; paid_skipped = {"google": {}, "other": {}}   # paid visits (paid_kind) by month, Google apart from the rest; the canceled ones apart
     while True:
         for attempt in range(3):                                         # KeyCRM answers 5xx or 429 now and then: two more tries with a pause
             try:
@@ -417,15 +429,17 @@ def _site_orders(start, end, tz):
                 mk = o.get("marketing") or {}; sr = (mk.get("utm_source") or "").strip().lower()
                 if (mk.get("utm_medium") or "").strip().lower() == "organic" and (set(re.split(r"[^a-z0-9]+", sr)) & set(SEARCH) or any(x in sr for x in ("ukr.net", "meta.ua"))):
                     cm = skipped.setdefault(created.strftime("%Y-%m"), dict(count=0, amount=0.0)); cm["count"] += 1; cm["amount"] += float(o.get("grand_total") or 0)
-                if (mk.get("utm_medium") or "").strip().lower() == "cpc":
-                    cm = cpc_skipped.setdefault(created.strftime("%Y-%m"), dict(count=0, amount=0.0)); cm["count"] += 1; cm["amount"] += float(o.get("grand_total") or 0)
+                pk = paid_kind(mk.get("utm_medium"), sr)
+                if pk:
+                    cm = paid_skipped[pk].setdefault(created.strftime("%Y-%m"), dict(count=0, amount=0.0)); cm["count"] += 1; cm["amount"] += float(o.get("grand_total") or 0)
                 continue
             total = float(o.get("grand_total") or 0); site += 1; amount += total; m = o.get("marketing") or {}
             am = allm.setdefault(created.strftime("%Y-%m"), dict(count=0, amount=0.0)); am["count"] += 1; am["amount"] += total
             medium = (m.get("utm_medium") or "").strip().lower(); src = (m.get("utm_source") or "").strip().lower()
             if not (src or medium): unknown += 1; continue
-            if medium == "cpc":
-                cm = cpc.setdefault(created.strftime("%Y-%m"), dict(count=0, amount=0.0)); cm["count"] += 1; cm["amount"] += total; continue
+            pk = paid_kind(medium, src)
+            if pk:
+                cm = paid[pk].setdefault(created.strftime("%Y-%m"), dict(count=0, amount=0.0)); cm["count"] += 1; cm["amount"] += total; continue
             if medium != "organic": continue
             if not (set(re.split(r"[^a-z0-9]+", src)) & set(SEARCH) or any(x in src for x in ("ukr.net", "meta.ua"))):
                 other["count"] += 1; other["amount"] += total; other["sources"][src or "(пусто)"] = other["sources"].get(src or "(пусто)", 0) + 1; continue
@@ -433,7 +447,7 @@ def _site_orders(start, end, tz):
             mm["count"] += 1; mm["amount"] += total
         if page >= int(d.get("last_page") or 1) or not d.get("data"): break
         page += 1; time.sleep(0.6)
-    return dict(site=site, amount=amount, months=months, all_months=allm, skipped=skipped, other=other, unknown=unknown, cpc=cpc, cpc_skipped=cpc_skipped)
+    return dict(site=site, amount=amount, months=months, all_months=allm, skipped=skipped, other=other, unknown=unknown, paid=paid, paid_skipped=paid_skipped)
 
 def b_organic(start, end, tzname):
     """ТЗ §3.8, §4.12: orders of organic search by the admin, not by GA4. The admin that keeps the order's source is KeyCRM: the site's orders
@@ -444,14 +458,16 @@ def b_organic(start, end, tzname):
     from zoneinfo import ZoneInfo
     tz = ZoneInfo(tzname or "Europe/Kyiv")
     c = _site_orders(start, end, tz)
-    out = []; paid = []; cur = start.replace(day=1)
+    out = []; paid = {"google": [], "other": []}; cur = start.replace(day=1)
     while cur <= end:
         k = cur.strftime("%Y-%m"); mm = c["months"].get(k) or dict(count=0, amount=0.0)
         sk = c["skipped"].get(k) or dict(count=0, amount=0.0)
         out.append(dict(month=k, count=mm["count"], amount=mm["amount"], canceled=sk["count"], canceled_amount=sk["amount"]))
-        pm = c["cpc"].get(k) or dict(count=0, amount=0.0); ps = c["cpc_skipped"].get(k) or dict(count=0, amount=0.0)
-        paid.append(dict(month=k, count=pm["count"], amount=pm["amount"], canceled=ps["count"], canceled_amount=ps["amount"])); cur = (cur.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
-    return dict(cpc=dict(rows=paid, total={x: sum(o[x] for o in paid) for x in ("count", "amount", "canceled", "canceled_amount")}), rows=out, total=dict(count=sum(o["count"] for o in out), amount=sum(o["amount"] for o in out), canceled=sum(o["canceled"] for o in out), canceled_amount=sum(o["canceled_amount"] for o in out)), currency="UAH", source="KeyCRM, источник заказа «САЙТ»",
+        for pk in paid:
+            pm = c["paid"][pk].get(k) or dict(count=0, amount=0.0); ps = c["paid_skipped"][pk].get(k) or dict(count=0, amount=0.0)
+            paid[pk].append(dict(month=k, count=pm["count"], amount=pm["amount"], canceled=ps["count"], canceled_amount=ps["amount"]))
+        cur = (cur.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
+    return dict(paid={pk: dict(rows=rows, total={x: sum(o[x] for o in rows) for x in ("count", "amount", "canceled", "canceled_amount")}) for pk, rows in paid.items()}, rows=out, total=dict(count=sum(o["count"] for o in out), amount=sum(o["amount"] for o in out), canceled=sum(o["canceled"] for o in out), canceled_amount=sum(o["canceled_amount"] for o in out)), currency="UAH", source="KeyCRM, источник заказа «САЙТ»",
                 rule="у заказа сайта utm_medium = organic и в utm_source — поисковая система; статусы «скасовано» и «задвоєні дані» (названия из KeyCRM) исключены; сумма — итог заказа после скидок (grand_total)",
                 site_orders=c["site"], site_amount=c["amount"], site_months=c["all_months"], unknown_source=c["unknown"], other_organic=c["other"],
                 updated=_stamp() + " (Киев)")
@@ -469,27 +485,28 @@ def b_horoshop(start, end):
         page = h.call("orders/get", {"from": str(start), "to": str(end), "limit": 100, "offset": off}).get("orders") or []
         orders += [o for o in page if o.get("order_id") not in seen]; seen.update(o.get("order_id") for o in page); off += 100
         if len(page) < 100: break
-    months = {}; paid = {}; site = 0; foreign = 0; rates = None
+    months = {}; paid = {"google": {}, "other": {}}; site = 0; foreign = 0; rates = None
     for o in orders:
         day = str(o.get("stat_created") or "")[:10]
         if not (str(start) <= day <= str(end)): continue
         site += 1
         an = o.get("analytics") or {}; src = (an.get("utm_source") or "").strip().lower(); medium = (an.get("utm_medium") or "").strip().lower()
-        if medium not in ("organic", "cpc"): continue
+        pk = paid_kind(medium, src)
+        if medium != "organic" and not pk: continue
         if medium == "organic" and not (set(re.split(r"[^a-z0-9]+", src)) & set(SEARCH) or any(x in src for x in ("ukr.net", "meta.ua"))): continue
         total = float(o.get("total_sum") or 0); cur = o.get("currency") or "UAH"
         if cur != "UAH":
             if rates is None: rates = h.rates()
             total *= float(rates.get(cur) or 0); foreign += 1
-        m = (months if medium == "organic" else paid).setdefault(day[:7], dict(count=0, amount=0.0, canceled=0, canceled_amount=0.0))   # paid visits (utm_medium «cpc», any source) go to their own months
+        m = (months if medium == "organic" else paid[pk]).setdefault(day[:7], dict(count=0, amount=0.0, canceled=0, canceled_amount=0.0))   # paid visits go to their own months, Google apart from the rest
         m["count"] += 1; m["amount"] += total
         if o.get("stat_status") == 4: m["canceled"] += 1; m["canceled_amount"] += total
-    out = []; pout = []; cur = start.replace(day=1)
+    out = []; pout = {"google": [], "other": []}; cur = start.replace(day=1)
     while cur <= end:
         k = cur.strftime("%Y-%m"); out.append(dict(month=k, **(months.get(k) or dict(count=0, amount=0.0, canceled=0, canceled_amount=0.0))))
-        pout.append(dict(month=k, **(paid.get(k) or dict(count=0, amount=0.0, canceled=0, canceled_amount=0.0))))
+        for pk in pout: pout[pk].append(dict(month=k, **(paid[pk].get(k) or dict(count=0, amount=0.0, canceled=0, canceled_amount=0.0))))
         cur = (cur.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
-    return dict(cpc=dict(rows=pout, total={k: sum(o[k] for o in pout) for k in ("count", "amount", "canceled", "canceled_amount")}), rows=out, total={k: sum(o[k] for o in out) for k in ("count", "amount", "canceled", "canceled_amount")}, site_orders=site, foreign=foreign,
+    return dict(paid={pk: dict(rows=rows, total={k: sum(o[k] for o in rows) for k in ("count", "amount", "canceled", "canceled_amount")}) for pk, rows in pout.items()}, rows=out, total={k: sum(o[k] for o in out) for k in ("count", "amount", "canceled", "canceled_amount")}, site_orders=site, foreign=foreign,
                 source="Хорошоп, заказы сайта (API orders/get)", updated=_stamp() + " (Киев)")
 
 # ── the rule-based observations (ТЗ §7) ─────────────────────────────────────────────────────────────────────────────────────────────────

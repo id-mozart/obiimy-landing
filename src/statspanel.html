@@ -346,12 +346,12 @@ function drawTrend(id){id=id||'trend';const el=document.getElementById(id),R=win
 let SRCK='all';
 /* the month table: which column sets it shows (organic search, paid «cpc») and which columns of every section — remembered in the browser
    (the owner, 08.12.2026: «для каждой секции колонки включать-выключать и на уровне пользователя выбор запоминать») */
-let OMSEL={o:1,c:0},OMCOL={g:[1,1,1],h:[1,1,1],k:[1,1,1]};const OMKEY='obiimy_stats_month_cols';
-try{const v=JSON.parse(localStorage.getItem(OMKEY)||'null');if(v){if(v.sel&&(v.sel.o||v.sel.c))OMSEL={o:v.sel.o?1:0,c:v.sel.c?1:0};
+let OMSEL={o:1,g:0,p:0},OMCOL={g:[1,1,1],h:[1,1,1],k:[1,1,1]};const OMKEY='obiimy_stats_month_cols';
+try{const v=JSON.parse(localStorage.getItem(OMKEY)||'null');if(v){if(v.sel){const t={o:v.sel.o?1:0,g:(v.sel.g||v.sel.c)?1:0,p:(v.sel.p||v.sel.c)?1:0};if(t.o||t.g||t.p)OMSEL=t}   /* «c» is the earlier single paid switch */
   if(v.col)for(const k of ['g','h','k'])if(Array.isArray(v.col[k])&&v.col[k].length===3)OMCOL[k]=v.col[k].map(x=>x?1:0);if(!['g','h','k'].some(k=>OMCOL[k].some(Boolean)))OMCOL={g:[1,1,1],h:[1,1,1],k:[1,1,1]}}}catch(e){}
 const omSave=()=>{try{localStorage.setItem(OMKEY,JSON.stringify({sel:OMSEL,col:OMCOL}))}catch(e){}};
 const omDraw=()=>{const w=document.getElementById('omw');if(w&&window.OMT)w.innerHTML=window.OMT()};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-om]');if(!b||!window.OMT)return;const k=b.dataset.om,o=k==='o'?'c':'o';if(OMSEL[k]&&!OMSEL[o])return;OMSEL[k]=OMSEL[k]?0:1;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',!!OMSEL[x.dataset.om]));omSave();omDraw()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-om]');if(!b||!window.OMT)return;const k=b.dataset.om;if(OMSEL[k]&&!Object.keys(OMSEL).some(x=>x!==k&&OMSEL[x]))return;OMSEL[k]=OMSEL[k]?0:1;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',!!OMSEL[x.dataset.om]));omSave();omDraw()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-omc]'),p=document.getElementById('omp');if(!p)return;if(b){const on=p.hidden;p.hidden=!on;b.setAttribute('aria-expanded',on);return}if(!p.hidden&&!e.target.closest('.omp')){p.hidden=true;const t=document.querySelector('[data-omc]');if(t)t.setAttribute('aria-expanded',false)}});
 document.addEventListener('keydown',e=>{const p=document.getElementById('omp');if(e.key==='Escape'&&p&&!p.hidden){p.hidden=true;const t=document.querySelector('[data-omc]');if(t){t.setAttribute('aria-expanded',false);t.focus()}}});
 document.addEventListener('change',e=>{const c=e.target.closest('input[data-col]');if(!c)return;const[sc,ci]=c.dataset.col.split(':');OMCOL[sc][+ci]=c.checked?1:0;
@@ -418,33 +418,36 @@ function render(R){
       +'<p class="ct" id="otrendttl"></p><div class="chart" id="otrend"></div><p class="cs" id="otrendcap" style="margin:8px 0 0"></p></div>');
     /* the month table (the owner, 08.12.2026: Хорошоп before KeyCRM; columns for organic search, for paid visits (cpc), or for both) */
     const idx=a=>{const m={};(a||[]).forEach(r=>m[r.month]=r);return m};
-    const DM={o:{g:idx(OG&&OG.months),h:idx(HS&&HS.rows),k:idx(O&&O.rows)},c:{g:idx(OG&&OG.cpc_months),h:idx(HS&&HS.cpc&&HS.cpc.rows),k:idx(O&&O.cpc&&O.cpc.rows)}};
+    const PM=k=>OG&&OG.paid_months&&OG.paid_months[k],PH=k=>HS&&HS.paid&&HS.paid[k],PK=k=>O&&O.paid&&O.paid[k];   /* paid visits: k = google | other */
+    const DM={o:{g:idx(OG&&OG.months),h:idx(HS&&HS.rows),k:idx(O&&O.rows)},g:{g:idx(PM('google')),h:idx(PH('google')&&PH('google').rows),k:idx(PK('google')&&PK('google').rows)},p:{g:idx(PM('other')),h:idx(PH('other')&&PH('other').rows),k:idx(PK('other')&&PK('other').rows)}};
     const sumg=a=>a&&a.length?a.reduce((t,r)=>({sessions:t.sessions+r.sessions,purchases:t.purchases+r.purchases,revenue:t.revenue+r.revenue}),{sessions:0,purchases:0,revenue:0}):null;
-    const DT={o:{g:g?{sessions:g.sessions,purchases:g.ecommercePurchases,revenue:g.purchaseRevenue}:null,h:HS?HS.total:null,k:O?O.total:null},c:{g:sumg(OG&&OG.cpc_months),h:HS&&HS.cpc?HS.cpc.total:null,k:O&&O.cpc?O.cpc.total:null}};
-    const HASC=!!((OG&&OG.cpc_months)||(HS&&HS.cpc)||(O&&O.cpc));if(!HASC)OMSEL.c=0,OMSEL.o=1;
-    const mons=[...new Set([].concat(...['o','c'].map(q=>[].concat(...['g','h','k'].map(s=>Object.keys(DM[q][s]))))))].sort();
+    const DT={o:{g:g?{sessions:g.sessions,purchases:g.ecommercePurchases,revenue:g.purchaseRevenue}:null,h:HS?HS.total:null,k:O?O.total:null},g:{g:sumg(PM('google')),h:PH('google')?PH('google').total:null,k:PK('google')?PK('google').total:null},p:{g:sumg(PM('other')),h:PH('other')?PH('other').total:null,k:PK('other')?PK('other').total:null}};
+    const HASC=!!((OG&&OG.paid_months)||(HS&&HS.paid)||(O&&O.paid));const SELK=HASC?['o','g','p']:['o'];if(!HASC)OMSEL.g=0,OMSEL.p=0,OMSEL.o=1;
+    const mons=[...new Set([].concat(...['o','g','p'].map(q=>[].concat(...['g','h','k'].map(s=>Object.keys(DM[q][s]))))))].sort();
     if(mons.length>1){const MS=['янв.','февр.','март','апр.','май','июнь','июль','авг.','сент.','окт.','нояб.','дек.'];
-      const KN={o:'Органика',c:'CPC'},SN={g:['GA4 · канал Organic Search','GA4 · платный трафик (cpc)','GA4'],h:['Хорошоп · заказы сайта','Хорошоп · заказы с рекламы (cpc)','Хорошоп · заказы сайта'],k:['KeyCRM · заказы сайта','KeyCRM · заказы с рекламы (cpc)','KeyCRM · заказы сайта']};
+      const KN={o:'Органика',g:'Платный Google',p:'Прочие платные'};
+      /* a section's title: with one source chosen it names the source, with several — only the system */
+      const SN={g:{o:'GA4 · канал Organic Search',g:'GA4 · платный Google',p:'GA4 · прочие платные',all:'GA4'},h:{o:'Хорошоп · заказы сайта',g:'Хорошоп · заказы с платного Google',p:'Хорошоп · заказы с прочей рекламы',all:'Хорошоп · заказы сайта'},k:{o:'KeyCRM · заказы сайта',g:'KeyCRM · заказы с платного Google',p:'KeyCRM · заказы с прочей рекламы',all:'KeyCRM · заказы сайта'}};
       const canc=r=>r.canceled?plain(int(r.canceled))+' <span class="zero">· '+plain(int(r.canceled_amount))+'</span>':'<span class="zero">0</span>';
       /* the columns of every section: [header, short name for the settings, cell] — each can be switched off in «Колонки» */
       const COLS={g:[['Сеансы','Сеансы',r=>int(r.sessions)],['Покупки','Покупки',r=>int(r.purchases)],['Доход, грн','Доход',r=>int(r.revenue)]],
         h:[['Заказы','Заказы',r=>int(r.count)],['Сумма, грн','Сумма',r=>int(r.amount)],['Из них отменённые<small>шт. · грн</small>','Отменённые',canc]],
         k:[['Заказы','Заказы',r=>int(r.count)],['Сумма, грн','Сумма',r=>int(r.amount)],['Отменённые<small>шт. · грн, сверх заказов</small>','Отменённые',canc]]};
       const SEC3={g:'GA4',h:'Хорошоп',k:'KeyCRM'};
-      window.OMT=()=>{const ks=['o','c'].filter(q=>OMSEL[q]),two=ks.length>1,secs=['g','h','k'].filter(sc=>OMCOL[sc].some(Boolean));
+      window.OMT=()=>{const ks=SELK.filter(q=>OMSEL[q]),two=ks.length>1,secs=['g','h','k'].filter(sc=>OMCOL[sc].some(Boolean));
         const vis=sc=>COLS[sc].filter((c,ci)=>OMCOL[sc][ci]);
         const groups=[];secs.forEach(sc=>ks.forEach(q=>groups.push([sc,q])));
         const row=(lab,short,get,tot)=>'<tr'+(tot?' class="tot"':'')+'><td><span class="ml">'+lab+'</span><span class="ms">'+short+'</span></td>'+groups.map(([sc,q],gi)=>{const r=get(q,sc);return vis(sc).map((c,ci)=>'<td'+(gi&&!ci?' class="gb"':'')+'>'+(r?c[2](r):ND)+'</td>').join('')}).join('')+'</tr>';
         return '<div class="tw" tabindex="0" role="region" aria-label="По месяцам: GA4, Хорошоп и KeyCRM"><table class="om"><thead><tr><th rowspan="'+(two?3:2)+'" scope="col">Месяц</th>'
-          +secs.map((sc,si)=>'<th colspan="'+vis(sc).length*ks.length+'" scope="colgroup" class="gh2'+(si?' gb':'')+'">'+SN[sc][two?2:(ks[0]==='o'?0:1)]+'</th>').join('')+'</tr>'
+          +secs.map((sc,si)=>'<th colspan="'+vis(sc).length*ks.length+'" scope="colgroup" class="gh2'+(si?' gb':'')+'">'+SN[sc][two?'all':ks[0]]+'</th>').join('')+'</tr>'
           +(two?'<tr>'+groups.map(([sc,q],gi)=>'<th colspan="'+vis(sc).length+'" scope="colgroup" class="gh2 kn'+(gi?' gb':'')+'">'+KN[q]+'</th>').join('')+'</tr>':'')
           +'<tr>'+groups.map(([sc,q],gi)=>vis(sc).map((c,ci)=>'<th scope="col"'+(gi&&!ci?' class="gb"':'')+'>'+c[0]+'</th>').join('')).join('')+'</tr></thead><tbody>'
           +mons.map(m=>row(mon(m),MS[+m.slice(5)-1],(q,sc)=>DM[q][sc][m])).join('')+row('Итого за период','Итого',(q,sc)=>DT[q][sc],1)+'</tbody></table></div>'};
       const colsUI='<div class="omc"><button type="button" class="omb" data-omc aria-expanded="false" aria-controls="omp">Колонки</button><div class="omp" id="omp" hidden>'
         +['g','h','k'].map(sc=>'<fieldset><legend>'+SEC3[sc]+'</legend>'+COLS[sc].map((c,ci)=>'<label><input type="checkbox" data-col="'+sc+':'+ci+'"'+(OMCOL[sc][ci]?' checked':'')+'>'+c[1]+'</label>').join('')+'</fieldset>').join('')
         +'<p>Выбор запоминается в этом браузере.</p></div></div>';
-      X.push('<div class="ch omh"><h3>По месяцам</h3><span class="sp"></span>'+(HASC?'<div class="seg" role="group" aria-label="Столбцы таблицы по месяцам"><button data-om="o" aria-pressed="'+!!OMSEL.o+'">Органика</button><button data-om="c" aria-pressed="'+!!OMSEL.c+'">Платный (CPC)</button></div>':'')+colsUI+'</div><div id="omw">'+window.OMT()+'</div>'
-        +'<p class="note">Хорошоп: заказы всех статусов, как в списке заказов админки сайта; отменённые входят в «Заказы» и «Сумму» и показаны отдельно. KeyCRM: отменённые в «Заказы» и «Сумму» не входят — они в отдельном столбце. Органика: utm_medium = organic и поисковая система в utm_source. Платный (CPC): utm_medium = cpc, любой источник; в GA4 — сеансы с каналом «cpc», итог за период — сумма месяцев.'+(HS&&HS.foreign?' Заказов Хорошопа не в гривне: '+int(HS.foreign)+' — пересчитаны по текущему курсу сайта.':'')+'</p>')}
+      X.push('<div class="ch omh"><h3>По месяцам</h3><span class="sp"></span>'+(HASC?'<div class="seg" role="group" aria-label="Источники в таблице по месяцам">'+SELK.map(q=>'<button data-om="'+q+'" aria-pressed="'+!!OMSEL[q]+'">'+KN[q]+'</button>').join('')+'</div>':'')+colsUI+'</div><div id="omw">'+window.OMT()+'</div>'
+        +'<p class="note">Хорошоп: заказы всех статусов, как в списке заказов админки сайта; отменённые входят в «Заказы» и «Сумму» и показаны отдельно. KeyCRM: отменённые в «Заказы» и «Сумму» не входят — они в отдельном столбце. Органика: utm_medium = organic и поисковая система в utm_source. Платный трафик — визит с платной меткой в utm_medium (cpc, cpm, ppc, paid, paid_social, retargeting и подобные): «Платный Google» — источник Google, «Прочие платные» — любой другой источник; в GA4 то же правило по источнику и каналу сеанса, итог за период — сумма месяцев.'+(HS&&HS.foreign?' Заказов Хорошопа не в гривне: '+int(HS.foreign)+' — пересчитаны по текущему курсу сайта.':'')+'</p>')}
     if(OG&&OG.pages.length)X.push('<h3>На какие страницы приходят из поиска</h3>'+table(OG.pages,[{h:'Страница входа',f:r=>esc(r.landing)},{h:'Сеансы',f:r=>int(r.sessions)},{h:'Покупки',f:r=>int(r.purchases)},{h:'Доход',f:r=>money(r.revenue,c)},{h:'Покупок на 100 сеансов',f:r=>p100(r.purchases,r.sessions)}],{limit:8,label:'Страницы входа из органического поиска'}));
     if(O){const oo=O.other_organic||{count:0,amount:0,sources:{}};
       X.push('<details class="fold"><summary>Как считаются заказы KeyCRM и что такое «(not set)»</summary><p class="note">Строка «(not set)» в страницах входа — сеансы, для которых GA4 не определил первую страницу. Поисковики, которые в заказе записаны как переход с сайта (referral), GA4 относит к органике, а здесь они не учтены. Сеансы за месяц и за период GA4 считает отдельно, поэтому итог может отличаться от суммы месяцев на несколько сеансов. Источник — '+esc(O.source)+', не GA4. Правило: '+esc(O.rule)+'. Это сумма заказов, а не оплаченный доход. Всего заказов сайта в периоде (без отменённых и дублей): <b>'+int(O.site_orders)+'</b>; без сохранённого источника: <b>'+int(O.unknown_source)+'</b> — в органику не записаны; с пометкой organic, но не из поисковой системы: <b>'+int(oo.count)+'</b>. Выгружено '+esc(O.updated)+'.</p></details>')}

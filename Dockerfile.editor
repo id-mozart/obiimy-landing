@@ -14,6 +14,7 @@ COPY shopify/shop.py ./shopify/shop.py
 COPY brand ./brand
 COPY img ./img
 COPY photo ./photo
+COPY obiimy-vesilnym-salonam.pdf ./
 COPY editor-start.sh ./
 RUN mkdir -p review/lb review/pp/team/deck data && python3 src/build-deck-variants.py
 ENV DECK_EDITOR_BIND=0.0.0.0 DECK_EDITS=/app/data/deck-edits.json DECK_EDITOR_PUBLISH="python3 src/deck-publish-prod.py"

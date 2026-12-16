@@ -409,7 +409,7 @@ def shell(page, body):
 def hero(eyebrow, h1, lead, cta1, cta2, cta2_href, fine, photo, alt, tag, cls="", pos="50% 18%", L=None, figure=None, cta1_href="#request"):
     L = L or UK
     fig = figure or ('<figure>' + img(photo, alt, sizes="(max-width: 960px) 100vw, 50vw", lazy=False, eager_priority=True) + '<div class="tag">' + tag + '</div></figure>')
-    dl = (' download="' + ('Obiimy-lookbook-dlia-klienta.pdf' if 'noprice' in cta2_href else 'Obiimy-lookbook-RRC.pdf') + '" type="application/pdf"') if cta2_href.endswith(".pdf") else ""
+    dl = (' download="' + ('Obiimy-lookbook-dlia-klienta.pdf' if 'noprice' in cta2_href else 'Obiimy-lookbook-RRC.pdf' if 'lookbook' in cta2_href else cta2_href.rsplit('/', 1)[-1]) + '" type="application/pdf"') if cta2_href.endswith(".pdf") else ""
     return f'''
   <section class="hero{cls}" style="--hero-pos:{pos}"><div class="wrap">
     <div>

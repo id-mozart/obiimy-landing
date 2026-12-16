@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Obiimy для весільних салонів — сім форматів співпраці</title>
+<meta name="description" content="Шовк Obiimy у весільному салоні: комплімент до сукні, сертифікат, промокод, полиця, фото, події. Набір «Білий», блакитна твіллі, паше для нареченого, подарунки дружкам.">
+<link rel="canonical" href="https://obiimy-landing-production.up.railway.app/b2b-wedding">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Obiimy для весільних салонів — сім форматів співпраці">
+<meta property="og:description" content="Шовк Obiimy у весільному салоні: комплімент до сукні, сертифікат, промокод, полиця, фото, події. Набір «Білий», блакитна твіллі, паше для нареченого, подарунки дружкам.">
+<meta property="og:image" content="https://obiimy-landing-production.up.railway.app/photo/og-b2b-wedding.jpg">
+<meta property="og:url" content="https://obiimy-landing-production.up.railway.app/b2b-wedding">
+<meta property="og:locale" content="uk_UA">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Prata&family=Onest:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="brand/favicon.ico">
+<style>
+  :root{--bg:#F4F3EF;--bg2:#ECEAE4;--card:#fff;--ink:#171519;--ink2:#4A4750;--ink3:#807C86;--line:rgba(23,21,25,.12);--accent:#4B3D8F;--gold:#F2B705;--radius:6px}
+  :root { --display: 'Prata', serif; --body: 'Onest', sans-serif; --ink3: #66626D; }
+  
+  * { box-sizing: border-box; min-width: 0; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  img { max-width: 100%; display: block; height: auto; }
+  a { color: inherit; }
+  h1, h2, h3 { font-family: var(--display); font-weight: 400; margin: 0; line-height: 1.08; text-wrap: balance; }
+  h1 { font-size: clamp(2.3rem, 4.6vw, 4.2rem); }
+  h2 { font-size: clamp(1.8rem, 3vw, 2.7rem); }
+  h3 { font-size: 1.25rem; }
+  p { margin: 0; }
+  [id] { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 84px); }
+  .wrap { width: min(1280px, 100%); margin-inline: auto; padding-inline: clamp(16px, 4vw, 48px); }
+  .eyebrow { font-size: .76rem; letter-spacing: .2em; text-transform: uppercase; color: var(--ink3); font-weight: 600; }
+  .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 14px 28px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: .95rem; border: 1px solid transparent; cursor: pointer; font-family: inherit; transition: transform .2s ease; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-gold { background: var(--gold); color: #17151A; }
+  .btn-line { border-color: var(--ink); background: transparent; color: var(--ink); }
+  .btn-sm { min-height: 44px; padding: 10px 18px; font-size: .82rem; }
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  .bar { background: var(--ink); color: var(--bg); font-size: .78rem; text-align: center; padding: 9px 16px; letter-spacing: .04em; }
+  .dark .bar { background: var(--gold); color: #17151A; }
+  .nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 50; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+  .nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 20px; height: 68px; }
+  .logo { display: inline-flex; align-items: center; min-height: 44px; }
+  .logo img { height: 24px; width: auto; }
+  .hint a, .faq p a { display: inline-block; padding: 10px 0; margin: -10px 0; }
+  .nav-links { display: flex; gap: 24px; font-size: .88rem; font-weight: 500; }
+  .nav-links a { text-decoration: none; color: var(--ink2); padding: 12px 0; }
+  .nav-links a:hover { color: var(--ink); }
+  @media (max-width: 900px) { .nav-links { display: none; } }
+
+  .hero { padding-block: clamp(28px, 6vw, 88px) clamp(40px, 6vw, 88px); }
+  .hero .wrap { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: clamp(28px, 5vw, 72px); align-items: center; }
+  .hero .lead { font-size: 1.15rem; color: var(--ink2); max-width: 34em; margin-top: 20px; }
+  .hero .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+  .hero .cta .btn { white-space: nowrap; }
+  .h1-sm h1 { font-size: clamp(2.3rem, 4.2vw, 3.6rem); }
+  .hero .fine { font-size: .85rem; color: var(--ink2); margin-top: 16px; }
+  .hero .fine a { font-weight: 600; text-decoration: none; display: inline-block; padding: 12px 0; margin: -12px 0; }
+  .note a, .steps a { display: inline-block; padding: 10px 0; margin: -10px 0; }
+  .note .btn { flex: none; white-space: nowrap; padding: 10px 18px; margin: 0; }
+  .hero figure { margin: 0; position: relative; }
+  .hero figure img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--radius); }
+  .hero figure .tag { position: absolute; left: 18px; bottom: 18px; background: var(--card); color: var(--ink); padding: 10px 14px; border-radius: var(--radius); font-size: .82rem; box-shadow: 0 20px 40px -20px rgba(0,0,0,.35); }
+  .dark .hero figure .tag { background: var(--gold); color: #17151A; }
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); border-block: 1px solid var(--line); }
+  .facts div { padding: 22px 18px; border-right: 1px solid var(--line); }
+  .facts div:last-child { border-right: 0; }
+  .facts b { display: block; font-family: var(--display); font-weight: 400; font-size: 1.5rem; line-height: 1.15; }
+  .facts span { font-size: .84rem; color: var(--ink2); }
+
+  .block { padding-block: clamp(48px, 7vw, 100px); }
+  .block.alt { background: var(--bg2); }
+  .head { display: grid; gap: 10px; max-width: 42em; margin-bottom: clamp(24px, 4vw, 44px); }
+  .head p.sub { color: var(--ink2); font-size: 1.05rem; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(24px, 4vw, 64px); align-items: center; }
+  .grid2 > figure { margin: 0; }
+  .grid2 > figure img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--radius); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; display: grid; gap: 10px; align-content: start; }
+  .card .k { font-family: var(--display); font-size: 1.9rem; line-height: 1; }
+  .card p { color: var(--ink2); font-size: .95rem; }
+  .card > img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: calc(var(--radius) - 2px); background: #fff; }
+  .dark .card > img { background: #F1EEE8; padding: 6%; }
+  .card.photo { padding: 0; overflow: hidden; }
+  .card.photo img { aspect-ratio: 4 / 5; border-radius: 0; object-fit: cover; width: 100%; }
+  .card.photo .in { padding: 18px 20px 22px; display: grid; gap: 8px; }
+  .price-row { display: flex; justify-content: space-between; gap: 12px; font-size: .92rem; padding: 8px 0; border-top: 1px solid var(--line); }
+  .price-row:first-of-type { border-top: 0; }
+  .price-row span:last-child { color: var(--ink2); }
+  .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; counter-reset: s; }
+  .steps div { padding: 20px 0 0; border-top: 1px solid var(--ink); display: grid; gap: 8px; align-content: start; }
+  .steps div::before { counter-increment: s; content: "0" counter(s); font-family: var(--display); font-size: 1.4rem; }
+  .steps p { color: var(--ink2); font-size: .92rem; }
+  .timeline { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .timeline div { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; display: grid; gap: 6px; }
+  .timeline b { font-family: var(--display); font-weight: 400; font-size: 1.5rem; }
+  .timeline p { color: var(--ink2); font-size: .92rem; }
+  .quote { font-family: var(--display); font-size: clamp(1.3rem, 2vw, 1.7rem); line-height: 1.35; max-width: 28em; }
+  .quote + p { margin-top: 12px; color: var(--ink2); font-size: .85rem; }
+  .proof { display: grid; gap: 0; border-top: 1px solid var(--line); }
+  .proof div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: .95rem; }
+  .proof b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; }
+  .proof span { color: var(--ink2); }
+  .faq details { border-top: 1px solid var(--line); }
+  .faq details:last-child { border-bottom: 1px solid var(--line); }
+  .faq summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 16px; align-items: center; min-height: 52px; padding: 12px 0; font-family: var(--display); font-size: 1.15rem; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: "+"; color: var(--ink2); flex: none; }
+  .faq details[open] summary::after { content: "–"; }
+  .faq p { padding: 0 0 16px; color: var(--ink2); font-size: .95rem; max-width: 48em; }
+  .note { margin-top: 22px; color: var(--ink2); font-size: .85rem; }
+  .others { border-top: 1px solid var(--line); padding-block: 28px; }
+  .others .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; font-size: .9rem; }
+  .others span { color: var(--ink2); }
+  .others a { text-decoration: none; font-weight: 500; padding: 13px 0 11px; border-bottom: 1px solid var(--ink); }
+  .others .grp { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; width: 100%; }
+  .others .grp b { font-weight: 500; color: var(--ink2); }
+
+  .calc { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(18px, 3vw, 32px); display: grid; gap: 16px; }
+  .calc .row { display: grid; grid-template-columns: .7fr 1.6fr 1.3fr; gap: 14px; }
+  .calc label { display: grid; gap: 6px; font-size: .8rem; color: var(--ink2); letter-spacing: .04em; }
+  .calc .out { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; border-top: 1px solid var(--line); padding-top: 16px; }
+  .calc .out b { font-family: var(--display); font-weight: 400; font-size: 2rem; }
+  .calc .out span { color: var(--ink2); font-size: .9rem; }
+
+  .cert { position: relative; aspect-ratio: 4 / 5; border-radius: var(--radius); background: radial-gradient(120% 90% at 30% 20%, var(--card), var(--bg2)); overflow: hidden; margin: 0; }
+  .cert .silk { position: absolute; right: -12%; top: -8%; width: 70%; height: auto; aspect-ratio: 1; object-fit: cover; transform: rotate(14deg); box-shadow: 0 30px 50px -20px rgba(0,0,0,.35); }
+  .cert .env { position: absolute; left: 8%; right: 14%; bottom: 12%; height: 42%; background: linear-gradient(160deg, #F7C928, #EDB400); border-radius: 4px; transform: rotate(-5deg); box-shadow: 0 30px 40px -18px rgba(60,40,0,.5); }
+  .cert .env::before { content: ""; position: absolute; inset: 0; background: linear-gradient(155deg, transparent 49.5%, rgba(120,80,0,.18) 50%, transparent 51%), linear-gradient(25deg, transparent 49.5%, rgba(120,80,0,.18) 50%, transparent 51%); }
+  .cert .card { position: absolute; left: 14%; right: 10%; bottom: 30%; min-height: 40%; background: #F6F1E7; color: #231E2A; border-radius: 3px; padding: 7% 8%; transform: rotate(3deg); box-shadow: 0 24px 40px -16px rgba(0,0,0,.4); display: grid; align-content: space-between; gap: 10px; }
+  .cert .card img { height: 16px !important; width: auto !important; aspect-ratio: auto !important; background: none !important; padding: 0 !important; border-radius: 0 !important; object-fit: contain !important; }
+  .cert .card .k { font-family: var(--display); font-size: clamp(1.4rem, 2.6vw, 2.2rem); line-height: 1.05; }
+  .cert .card .v { font-family: var(--display); font-size: clamp(1.6rem, 3vw, 2.6rem); }
+  .cert .card small { font-size: .8rem; color: #5A5560; letter-spacing: .02em; }
+  @media (max-width: 960px) { .cert { aspect-ratio: 16 / 11; } .cert .card { bottom: 16%; top: 10%; min-height: 0; padding: 4% 6%; gap: 4px; } .cert .card .k { font-size: 1.25rem; } .cert .card .v { font-size: 1.5rem; } .cert .card small { font-size: .75rem; } }
+  .stagebar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--line); }
+  .stagebar figure { margin: 0; position: relative; }
+  .stagebar img { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; display: block; }
+  .stagebar figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 16px 14px; background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.72)); color: #fff; display: grid; gap: 2px; }
+  .stagebar figcaption b { font-family: var(--display); font-weight: 400; font-size: 1.25rem; }
+  .stagebar figcaption span { font-size: .82rem; opacity: .9; }
+  @media (max-width: 640px) { .stagebar { grid-template-columns: 1fr 1fr; } }
+  .shipmap { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: clamp(20px, 4vw, 56px); align-items: center; border-block: 1px solid var(--line); padding-block: 28px; }
+  .shipmap h3 { font-size: 1.6rem; margin-top: 8px; }
+  .shipmap p { color: var(--ink2); margin-top: 10px; font-size: .95rem; }
+  .shipmap ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: relative; }
+  .shipmap ol::before { content: ""; position: absolute; left: 6px; right: 6px; top: 6px; border-top: 1px dashed var(--gold); opacity: .6; }
+  .shipmap li { position: relative; padding-top: 24px; display: grid; gap: 4px; padding-right: 10px; }
+  .shipmap li::before { content: ""; position: absolute; left: 0; top: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 4px color-mix(in srgb, var(--gold) 25%, transparent); }
+  .shipmap li b { font-family: var(--display); font-weight: 400; font-size: 1.1rem; }
+  .shipmap li span { font-size: .82rem; color: var(--ink2); }
+  @media (max-width: 960px) { .shipmap { grid-template-columns: 1fr; } .shipmap ol { grid-template-columns: 1fr; gap: 14px; } .shipmap ol::before { left: 6px; right: auto; top: 6px; bottom: 6px; border-top: 0; border-left: 1px dashed var(--gold); } .shipmap li { padding: 0 0 0 26px; } }
+  .lbstrip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 28px; }
+  .lbstrip img { width: 100%; height: auto; aspect-ratio: 297 / 210; object-fit: cover; border-radius: 3px; box-shadow: 0 16px 30px -18px rgba(0,0,0,.45); border: 1px solid var(--line); }
+  @media (max-width: 640px) { .lbstrip { grid-template-columns: 1fr 1fr; } }
+  .form-block { padding-block: clamp(48px, 7vw, 100px); }
+  .form-block .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 5vw, 72px); align-items: start; }
+  .contact { display: grid; gap: 14px; color: var(--ink2); }
+  .contact a { color: var(--ink); text-decoration: none; font-weight: 500; display: inline-block; padding: 10px 0; }
+  .contact .big { font-family: var(--display); font-size: 1.6rem; }
+  .contact .show { font-size: .9rem; }
+  form { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(18px, 3vw, 32px); }
+  form label { display: grid; gap: 6px; font-size: .82rem; color: var(--ink2); letter-spacing: .03em; }
+  form label.full { grid-column: 1 / -1; }
+  form label .req { color: #7A5900; }
+  .dark form label .req { color: var(--gold); }
+  input, select, textarea { font: inherit; font-size: 1rem; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: calc(var(--radius) - 2px); padding: 12px 14px; width: 100%; min-height: 48px; }
+  .dark input, .dark select, .dark textarea { background: #1C1A22; border-color: rgba(236,233,239,.22); }
+  select { appearance: none; -webkit-appearance: none; padding-right: 40px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23807C86' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; }
+  textarea { min-height: 96px; resize: vertical; }
+  ::placeholder { color: var(--ink2); opacity: .8; }
+  .dark ::placeholder { color: rgba(236,233,239,.62); opacity: 1; }
+  form .err { display: none; font-size: .78rem; color: #C43B2E; letter-spacing: 0; }
+  .dark form .err { color: #F08A7E; }
+  form [aria-invalid="true"] { border-color: #C43B2E; }
+  form [aria-invalid="true"] + .err { display: block; }
+  form .actions { grid-column: 1 / -1; display: grid; gap: 12px; }
+  form .hint { font-size: .82rem; color: var(--ink2); }
+  .done { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(18px, 3vw, 32px); display: grid; gap: 14px; }
+  .done h3 { font-size: 1.5rem; }
+  .done p { color: var(--ink2); }
+  .done .row { display: flex; flex-wrap: wrap; gap: 10px; }
+
+  footer { border-top: 1px solid var(--line); padding-block: 26px calc(90px + env(safe-area-inset-bottom, 0px)); font-size: .84rem; color: var(--ink2); }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; }
+  footer a { text-decoration: none; color: var(--ink); display: inline-block; padding: 10px 0; }
+  .sticky { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: var(--ink); color: var(--bg); display: none; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); transform: translateY(calc(100% + 24px)); transition: transform .25s ease; }
+  .sticky.on { transform: none; }
+  .sticky span { font-size: .85rem; }
+  .sticky a { background: var(--gold); color: #17151A; text-decoration: none; font-weight: 600; padding: 13px 22px; border-radius: 999px; font-size: .9rem; white-space: nowrap; min-height: 44px; display: inline-flex; align-items: center; }
+  .dark .sticky { background: var(--card); color: var(--ink); border-top: 1px solid var(--line); }
+
+  @media (max-width: 960px) {
+    .hero .wrap, .form-block .wrap, .grid2 { grid-template-columns: 1fr; }
+    .grid2 > figure:first-child { order: 1; }
+    .hero figure { order: -1; }
+    .grid4, .steps, .calc .row { grid-template-columns: 1fr 1fr; }
+    .facts { grid-template-columns: 1fr 1fr; }
+    .facts div:nth-child(2) { border-right: 0; }
+    .facts div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+    .timeline { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    .m-hide { display: none; }
+    .hero { padding-top: 16px; }
+    .hero .lead { font-size: 1.05rem; }
+    .hero figure .tag { display: none; }
+    .hero .cta { flex-direction: column; align-items: flex-start; gap: 6px; }
+    .hero .cta .btn-gold { width: 100%; }
+    .hero .cta .btn-line { border: 0; padding: 10px 0; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; font-weight: 500; }
+    .hero figure img { aspect-ratio: 16 / 10; object-position: var(--hero-pos, 50% 18%); }
+    .grid3, .steps, .calc .row { grid-template-columns: 1fr; }
+    .grid4 { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid4 .card { padding: 16px; }
+    .grid4 .card.photo img { aspect-ratio: 1; }
+    .grid4 .card.photo .in { padding: 12px 14px 16px; }
+    .grid4 .card h3 { font-size: 1.05rem; }
+    .grid4 .card p { font-size: .86rem; }
+    .price-row { font-size: .84rem; flex-direction: column; gap: 0; }
+    .price-row span:last-child { font-family: var(--display); font-size: 1rem; color: var(--ink); }
+    form { grid-template-columns: 1fr; }
+    form label.full { grid-column: auto; }
+    .sticky { display: flex; }
+    .facts b { font-size: 1.15rem; }
+    .facts div { padding: 16px 12px; }
+    .proof div { grid-template-columns: 1fr; gap: 4px; }
+  }
+
+</style>
+</head>
+<body>
+
+</head>
+<body class="">
+<div class="bar">Для бізнесу<span class="m-hide"> · відправка Новою поштою по Україні та за кордон</span> · безготівковий розрахунок для компаній</div>
+<header class="nav"><div class="wrap">
+  <a class="logo" href="https://obiimy.world/" aria-label="Obiimy — на сайт бренду"><img src="brand/logo-ink-480.webp" alt="Obiimy" width="113" height="24"></a>
+  <nav class="nav-links" aria-label="Розділи сторінки"><a href="#why">Навіщо</a><a href="#formats">Формати</a><a href="#range">Нареченій</a><a href="#groom">Нареченому</a><a href="#how">Як почати</a><a href="#faq">Питання</a><a href="#request">Контакт</a></nav>
+  <a class="btn btn-gold btn-sm" href="#request">Прайс і умови</a>
+</div></header>
+<main>
+
+  <section class="hero" style="--hero-pos:50% 22%"><div class="wrap">
+    <div>
+      <p class="eyebrow">Для весільних салонів і бутиків</p>
+      <h1 style="margin-top:14px">Шовк Obiimy у вашому весільному салоні</h1>
+      <p class="lead">Наречена приходить по сукню — а йде ще й із білим шовком для ранку весілля, блакитною твіллі в зачіску, паше для нареченого й подарунками дружкам. Салону — ще один продаж поруч із сукнею<span class="m-hide">: почати можна з компліменту до сукні або сертифіката, без товару на полиці</span>.</p>
+      <div class="cta"><a class="btn btn-gold" href="#request">Отримати оптовий прайс і умови</a><a class="btn btn-line" href="obiimy-vesilnym-salonam.pdf" download="obiimy-vesilnym-salonam.pdf" type="application/pdf">Пропозиція для салону (PDF)</a></div>
+      <p class="fine">Прайс і умови для салону — у відповідь на запит. <a href="https://t.me/OBIIMY_sales">Telegram @OBIIMY_sales</a>. Або одразу: <a href="tel:+380739259949">+38 073 925 99 49</a></p>
+    </div>
+    <figure><img src="photo/wed/bilyi-ranok-800.webp" srcset="photo/wed/bilyi-ranok-480.webp 480w, photo/wed/bilyi-ranok-800.webp 800w, photo/wed/bilyi-ranok-1200.webp 1200w, photo/wed/bilyi-ranok.jpg 1800w" sizes="(max-width: 960px) 100vw, 50vw" width="1800" height="1800" alt="Білий тюрбан, шовкова наволочка й резинка з набору «Білий»" fetchpriority="high"><div class="tag">Набір «Білий» — 7 950 грн</div></figure>
+  </div></section><section class="wrap" aria-label="Коротко про бренд"><div class="facts"><div><b class="num">7 форматів</b><span>Від подарунка нареченій до полиці в салоні</span></div><div><b class="num">Від 700 грн</b><span>Роздрібна ціна шовкової резинки — подарунок чи покупка біля каси</span></div><div><b class="num">Без полиці</b><span>Можна почати із сертифікатів Obiimy — без товару в салоні</span></div><div><b class="num">Шоурум у Києві</b><span>Шовк можна побачити наживо й відчути на дотик</span></div></div></section>
+  <style>
+    #formats .card .eyebrow{font-size:10.5px;opacity:.75}
+    #range .card.photo img,#groom .card.photo img{aspect-ratio:1/1;object-fit:cover;width:100%;height:auto}
+    #range .card.photo,#groom .card.photo{display:flex;flex-direction:column} #range .card.photo .in,#groom .card.photo .in{display:flex;flex-direction:column;flex:1} #range .rows,#groom .rows{margin-top:auto}
+    #groom figure img{aspect-ratio:4/5;object-fit:cover;object-position:50% 30%;display:block;width:100%;height:auto}
+    #how figure img{aspect-ratio:4/5;object-fit:cover;object-position:50% 20%}
+    .wed-cta{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin-top:28px} .wed-cta p{margin:0;color:var(--ink2)}
+    .wed-fast{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 6px} .wed-fast a,.wed-cta a{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:14px 28px;border-radius:999px;font-weight:600;text-decoration:none;white-space:nowrap}
+    .wed-fast a.btn-gold,.wed-cta a.btn-gold{background:var(--gold);color:var(--ink)} .wed-fast a.btn-line{border:1px solid var(--ink);color:var(--ink)}
+    #request .contact h2{color:var(--ink)}
+    .facts div{min-width:0} .facts b{overflow-wrap:anywhere}
+    #range .card.photo,#groom .card.photo{background:#EEECE6} #range .card.photo .in,#groom .card.photo .in{background:#fff} #range .card.photo img,#groom .card.photo img{mix-blend-mode:multiply;display:block}
+    #groom .grid2{align-items:start}
+    @media (max-width:640px){ #formats .grid4{grid-template-columns:1fr} #formats .card{padding-bottom:18px} }
+  </style>
+  <section class="block" id="why"><div class="wrap grid2">
+    <figure><img src="photo/wed/nizhnist-zachiska-800.webp" srcset="photo/wed/nizhnist-zachiska-480.webp 480w, photo/wed/nizhnist-zachiska-800.webp 800w, photo/wed/nizhnist-zachiska-1200.webp 1200w, photo/wed/nizhnist-zachiska.jpg 1800w" sizes="(max-width: 960px) 100vw, 50vw" width="1800" height="2400" alt="Блакитна твіллі «Ніжність» у зачісці, білий жакет" loading="lazy" decoding="async"></figure>
+    <div><p class="eyebrow">Навіщо це салону</p><h2 style="margin-top:10px">Сукня — на один день. Шовк — надовго</h2>
+      <div class="steps" style="grid-template-columns:1fr;gap:18px;margin-top:22px">
+        <div><h3>Ще один продаж поруч із сукнею</h3><p>Ранок весілля, «щось блакитне», подарунки дружкам — до кожного з цих моментів у каталозі Obiimy є річ. У вас наречена може забрати її разом із сукнею.</p></div>
+        <div><h3>Подарунок, який не треба пакувати</h3><p>Подарункові набори Obiimy вже зібрані у фірмових коробках: консультант дістає з полиці готовий подарунок.</p></div>
+        <div><h3>Привід лишатися на зв’язку</h3><p>Сукню купують один раз. Шовк — на річницю, мамі, подрузі, яка теж виходить заміж.</p></div>
+      </div>
+    </div>
+  </div></section>
+
+  <section class="block alt" id="formats"><div class="wrap">
+    <div class="head"><p class="eyebrow">Формати співпраці</p><h2>Сім способів працювати разом</h2><p class="sub">Чотири способи дарувати й продавати — і три, якими Obiimy підтримує салон. Можна почати з одного й додавати інші, коли побачите попит.</p></div>
+    <div class="grid4"><div class="card"><span class="k">01</span><p class="eyebrow" style="margin-top:8px">Дарувати</p><h3>Комплімент до сукні</h3><p>Салон дарує нареченій, яка обрала сукню, шовкову резинку, твіллі чи маску для сну. Ви купуєте подарунки за оптовим прайсом; подарункове пакування й наліпка з логотипом салону всередині коробки — безкоштовно. Подарункові коробки Obiimy — жовті.</p></div><div class="card"><span class="k">02</span><p class="eyebrow" style="margin-top:8px">Без товару на полиці</p><h3>Сертифікат від салону</h3><p>Салон купує сертифікати Obiimy на 1 000 – 4 000 грн і дарує їх нареченим; наречена сама обирає шовк на obiimy.world. Сертифікат діє 3 місяці, тож вручати його радимо ближче до весілля — на останній примірці. Умови купівлі й чи може салон продавати сертифікати — у відповіді на запит.</p></div><div class="card"><span class="k">03</span><p class="eyebrow" style="margin-top:8px">За домовленістю</p><h3>Промокод салону</h3><p>Промокод салону для наречених в інтернет-магазині Obiimy. Можливість і умови — для нареченої й для салону — уточнимо у відповіді на запит.</p></div><div class="card"><span class="k">04</span><p class="eyebrow" style="margin-top:8px">Продавати</p><h3>Полиця Obiimy в салоні</h3><p>Ви купуєте добірку за оптовим прайсом і продаєте за роздрібною ціною; ваш заробіток — різниця. Подарункові набори — у фірмових коробках, готові до вручення.</p></div><div class="card"><span class="k">05</span><p class="eyebrow" style="margin-top:8px">Підтримка від Obiimy</p><h3>Готові фото</h3><p>Фото двох зйомок Obiimy й предметні фото речей — для ваших соцмереж. Шовк для вашої зйомки ранку нареченої — обговорюємо.</p></div><div class="card"><span class="k">06</span><p class="eyebrow" style="margin-top:8px">Підтримка від Obiimy</p><h3>Подія в салоні</h3><p>День наречених із шовком у вашому салоні — можливість і формат узгодимо окремо. Майстер-⁠клас від художниці й засновниці Світлани Сніжко — за бажанням; формат, дату й вартість також узгоджуємо окремо.</p></div><div class="card"><span class="k">07</span><p class="eyebrow" style="margin-top:8px">Підтримка від Obiimy</p><h3>Персоналізація</h3><p>Підпис до подарунка за вашим текстом, нашивна бирка, друковані матеріали з логотипом, індивідуальний принт — залежно від строків; ціни й строки — у розрахунку.</p></div>
+      <div class="card" style="background:#15141a;border-color:#15141a"><span class="k" style="color:#f5b800">→</span><h3 style="color:#fff;margin-top:8px">Один формат — і далі за попитом</h3><p style="color:#d9d6d0">Найпростіший старт — комплімент до сукні або сертифікат.</p><p style="margin-top:14px"><a href="#request" style="color:#f5b800;font-weight:600">Отримати прайс і умови →</a></p></div>
+    </div>
+  </div></section>
+  
+  <section class="block" id="proof"><div class="wrap grid2" style="align-items:start">
+    <div><p class="eyebrow">Довіра</p><h2 style="margin-top:10px">Obiimy вже продається в роздрібних партнерів</h2><p style="margin-top:14px;color:var(--ink2);max-width:36em">В Україні, Канаді й Великій Британії: INTERTOP, Hram, Be Brave, UFD London. Історію бренду розповідали LIGA.net та INSIDER UA.</p></div>
+    <div>
+      <div class="proof">
+        <div><b>INTERTOP · Hram</b><span>Роздрібні партнери в Україні</span></div>
+        <div><b>Be Brave</b><span>Партнер у Канаді</span></div>
+        <div><b>UFD London</b><span>Партнер у Великій Британії</span></div>
+        <div><b>LIGA.net · INSIDER UA</b><span>Писали про бренд</span></div>
+        <div><b class="num">5,0</b><span>Рейтинг на obiimy.world</span></div>
+      </div>
+      <p class="quote" style="margin-top:22px">«Замовляла на подарунок хустку, якість неймовірна, подруга теж задоволена! Вирішила замовити собі твіллі — не можу нарадуватись, кожного дня хочеться додавати в образ»</p><p>Анна Мелешак · покупниця, відгук на obiimy.world</p>
+    </div>
+  </div></section>
+
+  <section class="block alt" id="range"><div class="wrap">
+    <div class="head"><p class="eyebrow">Що запропонувати нареченій</p><h2>Шість моментів весілля — і шовк до кожного</h2><p class="sub">Кожна картка — підказка консультанту: момент весілля, річ і роздрібна ціна з obiimy.world. Біле й блакитне — для самої нареченої, принти — для дружок і мами.</p></div>
+    <div class="grid3"><div class="card photo"><img src="photo/wed/nizhnist-portret-800.webp" srcset="photo/wed/nizhnist-portret-480.webp 480w, photo/wed/nizhnist-portret-800.webp 800w, photo/wed/nizhnist-portret.jpg 1080w" sizes="(max-width: 640px) 100vw, 33vw" width="1080" height="1080" alt="Блакитна шовкова твіллі «Ніжність» під капелюхом" loading="lazy" decoding="async"><div class="in"><p class="eyebrow">Щось блакитне</p><h3>Твіллі «Ніжність»</h3><p>Блакитна шовкова стрічка 84 × 5 для весільної прикмети: у зачіску, на зап’ястя або на сумку.</p><div class="rows"><div class="price-row"><span>Твіллі «Ніжність» 84 × 5</span><span class="num">1 600 грн</span></div><div class="price-row"><span>Твіллі й резинка в коробці</span><span class="num">2 200 грн</span></div></div></div></div><div class="card photo"><img src="photo/wed/nizhnist-nabir-800.webp" srcset="photo/wed/nizhnist-nabir-480.webp 480w, photo/wed/nizhnist-nabir-800.webp 800w, photo/wed/nizhnist-nabir-1200.webp 1200w, photo/wed/nizhnist-nabir.jpg 1800w" sizes="(max-width: 640px) 100vw, 33vw" width="1800" height="1800" alt="Твіллі й резинки «Ніжність» на стеблі кали" loading="lazy" decoding="async"><div class="in"><p class="eyebrow">Дружкам нареченої</p><h3>Резинки й твіллі</h3><p>Однаковий подарунок кожній дружці — або свій принт для кожної.</p><div class="rows"><div class="price-row"><span>Шовкова резинка</span><span class="num">700 грн</span></div><div class="price-row"><span>Твіллі й резинка в коробці</span><span class="num">2 200 грн</span></div></div></div></div><div class="card photo"><img src="photo/wed/bilyi-nabir-800.webp" srcset="photo/wed/bilyi-nabir-480.webp 480w, photo/wed/bilyi-nabir-800.webp 800w, photo/wed/bilyi-nabir-1200.webp 1200w, photo/wed/bilyi-nabir.jpg 1800w" sizes="(max-width: 640px) 100vw, 33vw" width="1800" height="1800" alt="Набір «Білий»: наволочка, тюрбан і міні-резинка" loading="lazy" decoding="async"><div class="in"><p class="eyebrow">Ранок нареченої</p><h3>Набір «Білий»</h3><p>Наволочка 50 × 70, тюрбан і міні-резинка у фірмовій подарунковій коробці. Шовк — 100% італійський.</p><div class="rows"><div class="price-row"><span>Набір «Білий»</span><span class="num">7 950 грн</span></div><div class="price-row"><span>Наволочка «Біла» 50 × 70</span><span class="num">4 200 грн</span></div></div></div></div><div class="card photo"><img src="photo/wed/turban-bilyi-800.webp" srcset="photo/wed/turban-bilyi-480.webp 480w, photo/wed/turban-bilyi-800.webp 800w, photo/wed/turban-bilyi-1200.webp 1200w, photo/wed/turban-bilyi.jpg 1600w" sizes="(max-width: 640px) 100vw, 33vw" width="1600" height="2400" alt="Білий тюрбан Obiimy із шовку й махри" loading="lazy" decoding="async"><div class="in"><p class="eyebrow">Перед церемонією</p><h3>Тюрбан «Білий»</h3><p>Шовк і махра: для ранку перед зачіскою й макіяжем — і для зйомки ранку нареченої.</p><div class="rows"><div class="price-row"><span>Тюрбан «Білий»</span><span class="num">3 500 грн</span></div></div></div></div><div class="card photo"><img src="photo/wed/nizhnist-khustka-800.webp" srcset="photo/wed/nizhnist-khustka-480.webp 480w, photo/wed/nizhnist-khustka-800.webp 800w, photo/wed/nizhnist-khustka-1200.webp 1200w, photo/wed/nizhnist-khustka.jpg 1600w" sizes="(max-width: 640px) 100vw, 33vw" width="1600" height="2400" alt="Шовкова хустка «Ніжність» на стеблі квітки" loading="lazy" decoding="async"><div class="in"><p class="eyebrow">Мамі нареченої</p><h3>Хустка «Ніжність»</h3><p>Подарунок від нареченої мамі або хрещеній: шовкова хустка з авторським принтом.</p><div class="rows"><div class="price-row"><span>Хустка 65 × 65</span><span class="num">3 200 грн</span></div><div class="price-row"><span>Хустка 88 × 88</span><span class="num">4 400 грн</span></div></div></div></div><div class="card photo"><img src="photo/wed/melodiia-maska-800.webp" srcset="photo/wed/melodiia-maska-480.webp 480w, photo/wed/melodiia-maska-800.webp 800w, photo/wed/melodiia-maska-1200.webp 1200w, photo/wed/melodiia-maska.jpg 1800w" sizes="(max-width: 640px) 100vw, 33vw" width="1800" height="1800" alt="Маска для сну «Мелодія двох» із чохлом у фірмовій коробці Obiimy" loading="lazy" decoding="async"><div class="in"><p class="eyebrow">У весільну подорож</p><h3>Принт «Мелодія двох»</h3><p>Маска для сну в чохлі — у літак і в готель; у наборі для сну до неї додається шовкова резинка.</p><div class="rows"><div class="price-row"><span>Маска для сну</span><span class="num">2 700 грн</span></div><div class="price-row"><span>Набір для сну: маска й резинка</span><span class="num">3 280 грн</span></div></div></div></div></div>
+    <div class="wed-cta"><a class="btn btn-gold" href="#request">Отримати оптовий прайс</a><p>Оптові ціни на ці речі й умови для салону — у відповідь на запит.</p></div>
+  </div></section>
+
+  <section class="block" id="groom"><div class="wrap">
+    <div class="grid2">
+      <figure><img src="photo/wed/pashe-narechenyi-800.webp" srcset="photo/wed/pashe-narechenyi-480.webp 480w, photo/wed/pashe-narechenyi-800.webp 800w, photo/wed/pashe-narechenyi-1200.webp 1200w, photo/wed/pashe-narechenyi.jpg 1800w" sizes="(max-width: 960px) 100vw, 50vw" width="1800" height="1800" alt="Чоловік у світлому піджаку з двостороннім паше «Поцілунок сонця» в нагрудній кишені" loading="lazy" decoding="async"></figure>
+      <div><p class="eyebrow">Нареченому</p><h2 style="margin-top:10px">Паше в кишеню піджака — шовк і для нього</h2>
+        <p style="margin-top:14px;color:var(--ink2);max-width:36em">Нагрудна хустка паше 44 × 44 — чоловіча частина того самого образу. Її можна запропонувати під час тієї самої примірки: з полиці або як подарунок парі до сукні.</p>
+        <div class="steps" style="grid-template-columns:1fr;gap:18px;margin-top:22px">
+          <div><h3>Подарунок від нареченої</h3><p>Паше — річ, яку наречена може купити нареченому сама, поки приміряє сукню.</p></div>
+          <div><h3>Нареченому — в тон образу нареченої</h3><p>Частина принтів є і в паше, і у твіллі — наприклад, «Ніжність»: пару можна зібрати в одному малюнку.</p></div>
+          <div><h3>Боярам і батькові</h3><p>Однакові паше для бояр або окремий принт для батька нареченої: у каталозі зараз понад 30 паше з одностороннім друком і близько 20 двосторонніх.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="grid3" style="margin-top:36px"><div class="card photo"><img src="photo/wed/pashe-nizhnist-800.webp" srcset="photo/wed/pashe-nizhnist-480.webp 480w, photo/wed/pashe-nizhnist-800.webp 800w, photo/wed/pashe-nizhnist-1200.webp 1200w, photo/wed/pashe-nizhnist.jpg 1800w" sizes="(max-width: 640px) 100vw, 33vw" width="1800" height="1800" alt="Шовкова хустка паше «Ніжність» — блакитна з білими квітами" loading="lazy" decoding="async"><div class="in"><p class="eyebrow">Пара в одному принті</p><h3>Паше й твіллі «Ніжність»</h3><p>Нареченому — паше в кишеню, нареченій — твіллі в зачіску: один принт на двох.</p><div class="rows"><div class="price-row"><span>Паше «Ніжність» 44 × 44</span><span class="num">1 600 грн</span></div><div class="price-row"><span>Твіллі «Ніжність» 84 × 5</span><span class="num">1 600 грн</span></div></div></div></div><div class="card photo"><img src="photo/wed/pashe-synii-800.webp" srcset="photo/wed/pashe-synii-480.webp 480w, photo/wed/pashe-synii-800.webp 800w, photo/wed/pashe-synii-1200.webp 1200w, photo/wed/pashe-synii.jpg 1800w" sizes="(max-width: 640px) 100vw, 33vw" width="1800" height="1800" alt="Паше «Синій» у нагрудній кишені темного піджака" loading="lazy" decoding="async"><div class="in"><p class="eyebrow">Темний костюм</p><h3>Паше «Синій»</h3><p>Синій акцент для нареченого — стриманий і помітний на темному піджаку.</p><div class="rows"><div class="price-row"><span>Паше 44 × 44</span><span class="num">1 600 грн</span></div></div></div></div><div class="card photo"><img src="photo/wed/pashe-probudzhennia-800.webp" srcset="photo/wed/pashe-probudzhennia-480.webp 480w, photo/wed/pashe-probudzhennia-800.webp 800w, photo/wed/pashe-probudzhennia-1200.webp 1200w, photo/wed/pashe-probudzhennia.jpg 1440w" sizes="(max-width: 640px) 100vw, 33vw" width="1440" height="1440" alt="Паше «Пробудження» в нагрудній кишені синього піджака" loading="lazy" decoding="async"><div class="in"><p class="eyebrow">Синій костюм</p><h3>Паше «Пробудження»</h3><p>М’ятний відтінок із квітами — до синього костюма нареченого або бояр.</p><div class="rows"><div class="price-row"><span>Паше 44 × 44</span><span class="num">1 600 грн</span></div><div class="price-row"><span>Двостороннє паше 44 × 44</span><span class="num">2 400 грн</span></div></div></div></div></div>
+    <div class="wed-cta"><a class="btn btn-gold" href="#request">Отримати оптовий прайс</a><p>Паше 44 × 44: з одностороннім друком — 1 600 грн, двостороннє — 2 400 грн у роздріб. Оптові ціни — у відповідь на запит.</p></div>
+  </div></section>
+
+  <section class="block alt" id="how"><div class="wrap grid2">
+    <div><p class="eyebrow">Як почати</p><h2 style="margin-top:10px">Три кроки до початку співпраці</h2>
+      <div class="steps" style="grid-template-columns:1fr;gap:18px;margin-top:22px">
+        <div><h3>Запит</h3><p>Напишіть назву салону, місто й формат, який цікавить. Решту уточнимо самі.</p></div>
+        <div><h3>Добірка й умови</h3><p>Надішлемо оптовий прайс, добірку речей для ваших наречених і умови обраного формату. Шовк можна подивитися в шоурумі: Київ, вул. Петра Сагайдачного, 12.</p></div>
+        <div><h3>Старт</h3><p>Відправляємо Новою поштою; строк відправки вашого замовлення й умови дозамовлення підтвердимо у відповіді.</p></div>
+      </div>
+    </div>
+    <figure><img src="photo/wed/bilyi-portret-800.webp" srcset="photo/wed/bilyi-portret-480.webp 480w, photo/wed/bilyi-portret-800.webp 800w, photo/wed/bilyi-portret-1200.webp 1200w, photo/wed/bilyi-portret.jpg 1800w" sizes="(max-width: 960px) 100vw, 50vw" width="1800" height="1800" alt="Білий тюрбан і шовкова наволочка з набору «Білий»" loading="lazy" decoding="async"></figure>
+  </div></section>
+
+  <section class="block" id="faq"><div class="wrap">
+    <div class="head"><p class="eyebrow">Питання</p><h2>Часті питання</h2></div>
+    <div class="faq">
+      <details open><summary>Що з нерозпроданим?</summary><p>Комплімент до сукні ви замовляєте для своїх наречених, тож залишків товару немає; сертифікат не потребує товару на полиці. Для полиці радимо почати з недорогих речей — резинок, твіллі, масок для сну; розмір першого замовлення узгодимо у відповіді. Чи можливі повернення або обмін залишків, скажемо прямо — до першого замовлення.</p></details>
+      <details><summary>Яка мінімальна партія й оптова ціна?</summary><p>Оптовий прайс і умови щодо мінімального замовлення надсилаємо у відповідь на запит — разом із добіркою для вашого салону.</p></details>
+      <details><summary>Чи можна почати без товару на полиці?</summary><p>Так: сертифікати Obiimy не потребують товару в салоні; умови купівлі для салону — у відповіді на запит. Промокод для наречених — можливість і умови теж уточнимо у відповіді.</p></details>
+      <details><summary>Що з білого й світлого є в каталозі?</summary><p>Набір «Білий» (наволочка 50 × 70, тюрбан, міні-резинка), окремо тюрбан «Білий» і наволочка «Біла». Інші однотонні речі й відтінки підберемо в добірці; хустки, твіллі й резинки — з авторськими принтами.</p></details>
+      <details><summary>Чи можна додати логотип салону?</summary><p>До замовлення подарунків від салону (комплімент до сукні) подарункове пакування й наліпка з логотипом усередині коробки — безкоштовно. Подарункові коробки Obiimy — жовті; наліпка з логотипом салону — всередині коробки. Для інших форматів уточнимо у відповіді. Нашивна бирка, друковані матеріали чи індивідуальний принт — залежно від строків; ціни й строки — у розрахунку.</p></details>
+      <details><summary>Чи буде Obiimy в сусідньому салоні?</summary><p>Напишіть місто — умови саме для вашого салону обговоримо до першого замовлення.</p></details>
+      <details><summary>А якщо на obiimy.world акція?</summary><p>Як співвідносяться ціна в салоні й акції інтернет-магазину, обговоримо у відповіді на запит — до першого замовлення.</p></details>
+      <details><summary>Які документи отримує компанія?</summary><p>Рахунок для безготівкової оплати та видаткова накладна. Працюємо з ТОВ і ФОП. Деталі щодо ПДВ уточнюйте в запиті — відповімо разом із розрахунком.</p></details>
+    </div>
+  </div></section>
+
+  <section class="form-block alt" id="request"><div class="wrap">
+    <div class="contact"><p class="eyebrow">Напишіть нам</p><h2>Отримати оптовий прайс і умови</h2><p>Досить назви салону, міста й формату, який цікавить. У відповіді — оптовий прайс, умови мінімального замовлення, відповідь щодо повернення залишків і строк відправки.</p>
+      <div class="wed-fast"><a class="btn btn-gold" href="https://t.me/OBIIMY_sales">Написати в Telegram</a><a class="btn btn-line" href="tel:+380739259949">Зателефонувати</a></div>
+      <p class="big"><a href="tel:+380739259949">+38 073 925 99 49</a></p><p><a href="mailto:sale@obiimy.world">sale@obiimy.world</a> · <a href="https://t.me/OBIIMY_sales">Telegram @OBIIMY_sales</a></p><p class="show">Шоурум: Київ, вул. Петра Сагайдачного, 12 — шовк можна подивитися й торкнутися наживо.</p></div>
+    <div>
+      <form id="f-wed" novalidate>
+        <label><span>Салон <span class="req">*</span></span><input name="company" data-label="Салон" type="text" placeholder="Назва салону" autocomplete="organization" required aria-describedby="f-wed-company-err"><span class="err" id="f-wed-company-err" role="alert">Заповніть це поле</span></label><label><span>Ваше ім’я <span class="req">*</span></span><input name="name" data-label="Ваше ім’я" type="text" placeholder="Як до вас звертатись" autocomplete="name" required aria-describedby="f-wed-name-err"><span class="err" id="f-wed-name-err" role="alert">Заповніть це поле</span></label><label><span>Телефон <span class="req">*</span></span><input name="phone" data-label="Телефон" type="tel" placeholder="+380" autocomplete="tel" required aria-describedby="f-wed-phone-err"><span class="err" id="f-wed-phone-err" role="alert">Вкажіть номер телефону</span></label><label><span>Email</span><input name="email" data-label="Email" type="email" placeholder="для прайсу й добірки" autocomplete="email"></label><label class="full"><span>Місто, сайт або Instagram салону</span><input name="store" data-label="Місто, сайт або Instagram салону" type="text" placeholder="наприклад, Львів, @salon"></label><label><span>Формат співпраці</span><select name="format" data-label="Формат співпраці"><option value="">Оберіть</option><option>Комплімент до сукні</option><option>Сертифікат від салону</option><option>Промокод салону</option><option>Полиця Obiimy в салоні</option><option>Готові фото</option><option>Подія в салоні</option><option>Персоналізація</option><option>Ще не знаю</option></select></label><label class="full"><span>Коментар</span><textarea name="note" data-label="Коментар" placeholder="За бажанням: скільки наречених на місяць, що вже продаєте поруч із сукнями, коли хочете почати…"></textarea></label>
+        <div class="actions"><button class="btn btn-gold" type="submit">Надіслати запит</button><span class="hint">Відкриється лист на sale@obiimy.world з вашими даними — нічого не надішлеться без вашого підтвердження. Або телефонуйте: <a href="tel:+380739259949">+38 073 925 99 49</a>.</span></div>
+      </form>
+      <div class="done" id="f-wed-done" hidden aria-live="polite">
+        <h3 tabindex="-1">Лист підготовлено</h3>
+        <p>Якщо поштова програма не відкрилась — скопіюйте текст нижче й надішліть на <a href="mailto:sale@obiimy.world">sale@obiimy.world</a>, або подзвоніть <a href="tel:+380739259949">+38 073 925 99 49</a>.</p>
+        <textarea id="f-wed-txt" readonly rows="8" aria-label="Текст запиту"></textarea>
+        <div class="row"><button class="btn btn-line btn-sm" type="button" id="f-wed-copy">Скопіювати текст</button><a class="btn btn-line btn-sm" href="tel:+380739259949">Подзвонити</a><button class="btn btn-line btn-sm" type="button" id="f-wed-back">Змінити запит</button></div>
+      </div>
+      <script>
+      (function () {
+        var f = document.getElementById('f-wed'), done = document.getElementById('f-wed-done'), txt = document.getElementById('f-wed-txt');
+        function valid(i) {
+          var v = i.value.trim();
+          if (i.type === 'email') return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+          if (i.type === 'tel') return v.replace(/\D/g, '').length >= 9;
+          return v.length > 1;
+        }
+        f.querySelectorAll('[required]').forEach(function (i) { i.addEventListener('input', function () { if (i.getAttribute('aria-invalid') === 'true' && valid(i)) i.setAttribute('aria-invalid', 'false'); }); });
+        f.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var first = null;
+          f.querySelectorAll('[required]').forEach(function (i) { var ok = valid(i); i.setAttribute('aria-invalid', ok ? 'false' : 'true'); if (!ok && !first) first = i; });
+          if (first) { first.focus(); first.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+          var lines = [];
+          f.querySelectorAll('[name]').forEach(function (i) { var v = i.value.trim(); if (i.type === 'date') v = v.split('-').reverse().join('.'); if (v) lines.push(i.dataset.label + ': ' + v); });
+          var body = 'Співпраця з весільним салоном\n\n' + lines.join('\n') + '\n\nНадіслано зі сторінки ' + location.href;
+          txt.value = body;
+          var tgb = document.getElementById('f-wed-tg'); if (tgb) tgb.href = tgb.href.split('?')[0] + '?text=' + encodeURIComponent(body);
+          var company = f.querySelector('[name="company"]').value.trim();
+          f.hidden = true; done.hidden = false; done.scrollIntoView({ block: 'start', behavior: 'smooth' }); done.querySelector('h3').focus({ preventScroll: true });
+          var mailto = 'mailto:sale@obiimy.world?subject=' + encodeURIComponent('Співпраця з весільним салоном — ' + company) + '&body=' + encodeURIComponent(body);
+          var mb = document.getElementById('f-wed-mail'); if (mb) mb.href = mailto; else window.location.href = mailto;
+        });
+        document.getElementById('f-wed-copy').addEventListener('click', function () { var b = this; txt.select(); (navigator.clipboard ? navigator.clipboard.writeText(txt.value) : Promise.reject()).then(function () { b.textContent = 'Скопійовано'; setTimeout(function () { b.textContent = 'Скопіювати текст'; }, 2000); }, function () { document.execCommand('copy'); }); });
+        document.getElementById('f-wed-back').addEventListener('click', function () { done.hidden = true; f.hidden = false; f.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+      })();
+      </script></div>
+  </div></section>
+</main>
+<section class="others" aria-label="Інші програми для бізнесу"><div class="wrap"><span class="grp"><b>Набори:</b><a href="b2b-sets">Каталог наборів</a><a href="b2b-monoprint">Один принт — уся компанія</a><a href="b2b-unboxing">Розпакування</a><a href="b2b-atelier">3D-конструктор подарунка</a></span><span class="grp"><b>Команді:</b><a href="b2b-team-main">Подарунки для команди — головна</a><a href="b2b-deck">За презентацією</a><a href="b2b-deck-budget">Три полиці за бюджетом</a><a href="b2b-deck-story">Подарунок, який носять</a><a href="b2b-team-details">Переваги й деталі</a><a href="b2b-sets-gallery">Набори: родини, принти, конструктор</a></span><span class="grp"><b>Подарунки компаніям:</b><a href="b2b-newyear">Новий рік</a><a href="b2b-calendar">Річна програма</a><a href="b2b-certificates">Сертифікати для команд</a><a href="b2b-speakers">Спікерам і гостям подій</a><a href="b2b-garden">3D-історія</a></span><span class="grp"><b>Бізнесу й партнерам:</b><a href="b2b-horeca">HoReCa й уніформа</a><a href="b2b-wholesale">Опт для магазинів</a><a href="b2b-agencies">Для агенцій</a></span><span class="grp"><a href="b2b-en">English</a></span></div></section>
+<footer><div class="wrap"><span>© Obiimy · 100% італійський шовк · виготовлено в Україні · художниця та засновниця — Світлана Сніжко · шоурум: Київ, вул. Петра Сагайдачного, 12</span><span><a href="tel:+380739259949">+38 073 925 99 49</a> · <a href="mailto:sale@obiimy.world">sale@obiimy.world</a> · <a href="https://obiimy.world/pro-nas/">Про нас</a> · <a href="https://obiimy.world/oplata-i-dostavka/">Доставка</a></span></div></footer>
+<div class="sticky" id="sticky"><span>Obiimy для весільних салонів · 7 форматів</span><a href="#request">Прайс і умови</a></div>
+<script>
+(function () {
+  var s = document.getElementById('sticky'), cta = document.querySelector('.hero .cta'), req = document.getElementById('request'), tick = false;
+  function chk() { tick = false; var c = cta.getBoundingClientRect(), r = req.getBoundingClientRect(); s.classList.toggle('on', c.bottom < 0 && r.top > window.innerHeight * 0.8); }
+  window.addEventListener('scroll', function () { if (!tick) { tick = true; requestAnimationFrame(chk); } }, { passive: true }); chk();
+})();
+</script>
+</body>
+</html>
+
+</body>
+</html>

@@ -102,6 +102,166 @@ def certificates():
         cta="Запит", sticky="Сертифікати для команд · від 1 000 грн", body=body)
 
 
+# ---------------------------------------------------------------- wedding salons (Maison) — the client, 16.12.2026: «придумай и оформь возможности сотрудничества обиймы со свадебным салоном»
+# Every price is the retail one of obiimy.world (the Horoshop export, checked 16.12.2026); photos — the product galleries of obiimy.world (photo/wed/).
+# Terms the brand has not named (wholesale price, minimum batch, what a salon earns on a promo code, re-orders, exclusivity) are «у відповіді на запит», never a number.
+# Round 1 of the experts (16.12.2026): the lavender pajamas left the page (a bride gets ready in white), every format says how the salon earns, the formats go from the
+# lowest entry to the shelf, the turban is «шовк і махра», free packaging + logo sticker only for the salon's own gifts (the client's letter is about corporate orders).
+def wedding():
+    def fmt(k, tag, t, d): return f'<div class="card"><span class="k">{k}</span><p class="eyebrow" style="margin-top:8px">{tag}</p><h3>{t}</h3><p>{d}</p></div>'
+    def item(ph, alt, eyebrow, t, d, rows):
+        pr = "".join(f'<div class="price-row"><span>{a}</span><span class="num">{b}</span></div>' for a, b in rows)
+        return f'<div class="card photo">{img(ph, alt, sizes="(max-width: 640px) 100vw, 33vw")}<div class="in"><p class="eyebrow">{eyebrow}</p><h3>{t}</h3><p>{d}</p><div class="rows">{pr}</div></div></div>'
+    formats = "".join([
+        fmt("01", "Дарувати", "Комплімент до сукні", "Салон дарує нареченій, яка обрала сукню, шовкову резинку, твіллі чи маску для сну. Ви купуєте подарунки за оптовим прайсом; подарункове пакування й наліпка з логотипом салону всередині коробки — безкоштовно. Подарункові коробки Obiimy — жовті."),
+        fmt("02", "Без товару на полиці", "Сертифікат від салону", "Салон купує сертифікати Obiimy на 1 000 – 4 000 грн і дарує їх нареченим; наречена сама обирає шовк на obiimy.world. Сертифікат діє 3 місяці, тож вручати його радимо ближче до весілля — на останній примірці. Умови купівлі й чи може салон продавати сертифікати — у відповіді на запит."),
+        fmt("03", "За домовленістю", "Промокод салону", "Промокод салону для наречених в інтернет-магазині Obiimy. Можливість і умови — для нареченої й для салону — уточнимо у відповіді на запит."),
+        fmt("04", "Продавати", "Полиця Obiimy в салоні", "Ви купуєте добірку за оптовим прайсом і продаєте за роздрібною ціною; ваш заробіток — різниця. Подарункові набори — у фірмових коробках, готові до вручення."),
+        fmt("05", "Підтримка від Obiimy", "Готові фото", "Фото двох зйомок Obiimy й предметні фото речей — для ваших соцмереж. Шовк для вашої зйомки ранку нареченої — обговорюємо."),
+        fmt("06", "Підтримка від Obiimy", "Подія в салоні", "День наречених із шовком у вашому салоні — можливість і формат узгодимо окремо. Майстер-клас від художниці й засновниці Світлани Сніжко — за бажанням; формат, дату й вартість також узгоджуємо окремо."),
+        fmt("07", "Підтримка від Obiimy", "Персоналізація", "Підпис до подарунка за вашим текстом, нашивна бирка, друковані матеріали з логотипом, індивідуальний принт — залежно від строків; ціни й строки — у розрахунку."),
+    ])
+    items = "".join([
+        item("photo/wed/nizhnist-portret.jpg", "Блакитна шовкова твіллі «Ніжність» під капелюхом", "Щось блакитне", "Твіллі «Ніжність»",
+             "Блакитна шовкова стрічка 84 × 5 для весільної прикмети: у зачіску, на зап’ястя або на сумку.",
+             [("Твіллі «Ніжність» 84 × 5", "1 600 грн"), ("Твіллі й резинка в коробці", "2 200 грн")]),
+        item("photo/wed/nizhnist-nabir.jpg", "Твіллі й резинки «Ніжність» на стеблі кали", "Дружкам нареченої", "Резинки й твіллі",
+             "Однаковий подарунок кожній дружці — або свій принт для кожної.",
+             [("Шовкова резинка", "700 грн"), ("Твіллі й резинка в коробці", "2 200 грн")]),
+        item("photo/wed/bilyi-nabir.jpg", "Набір «Білий»: наволочка, тюрбан і міні-резинка", "Ранок нареченої", "Набір «Білий»",
+             "Наволочка 50 × 70, тюрбан і міні-резинка у фірмовій подарунковій коробці. Шовк — 100% італійський.",
+             [("Набір «Білий»", "7 950 грн"), ("Наволочка «Біла» 50 × 70", "4 200 грн")]),
+        item("photo/wed/turban-bilyi.jpg", "Білий тюрбан Obiimy із шовку й махри", "Перед церемонією", "Тюрбан «Білий»",
+             "Шовк і махра: для ранку перед зачіскою й макіяжем — і для зйомки ранку нареченої.",
+             [("Тюрбан «Білий»", "3 500 грн")]),
+        item("photo/wed/nizhnist-khustka.jpg", "Шовкова хустка «Ніжність» на стеблі квітки", "Мамі нареченої", "Хустка «Ніжність»",
+             "Подарунок від нареченої мамі або хрещеній: шовкова хустка з авторським принтом.",
+             [("Хустка 65 × 65", "3 200 грн"), ("Хустка 88 × 88", "4 400 грн")]),
+        item("photo/wed/melodiia-maska.jpg", "Маска для сну «Мелодія двох» із чохлом у фірмовій коробці Obiimy", "У весільну подорож", "Принт «Мелодія двох»",
+             "Маска для сну в чохлі — у літак і в готель; у наборі для сну до неї додається шовкова резинка.",
+             [("Маска для сну", "2 700 грн"), ("Набір для сну: маска й резинка", "3 280 грн")]),
+    ])
+    groom = "".join([
+        item("photo/wed/pashe-nizhnist.jpg", "Шовкова хустка паше «Ніжність» — блакитна з білими квітами", "Пара в одному принті", "Паше й твіллі «Ніжність»",
+             "Нареченому — паше в кишеню, нареченій — твіллі в зачіску: один принт на двох.",
+             [("Паше «Ніжність» 44 × 44", "1 600 грн"), ("Твіллі «Ніжність» 84 × 5", "1 600 грн")]),
+        item("photo/wed/pashe-synii.jpg", "Паше «Синій» у нагрудній кишені темного піджака", "Темний костюм", "Паше «Синій»",
+             "Синій акцент для нареченого — стриманий і помітний на темному піджаку.",
+             [("Паше 44 × 44", "1 600 грн")]),
+        item("photo/wed/pashe-probudzhennia.jpg", "Паше «Пробудження» в нагрудній кишені синього піджака", "Синій костюм", "Паше «Пробудження»",
+             "М’ятний відтінок із квітами — до синього костюма нареченого або бояр.",
+             [("Паше 44 × 44", "1 600 грн"), ("Двостороннє паше 44 × 44", "2 400 грн")]),
+    ])
+    body = hero("Для весільних салонів і бутиків", "Шовк Obiimy у вашому весільному салоні",
+        "Наречена приходить по сукню — а йде ще й із білим шовком для ранку весілля, блакитною твіллі в зачіску, паше для нареченого й подарунками дружкам. Салону — ще один продаж поруч із сукнею<span class=\"m-hide\">: почати можна з компліменту до сукні або сертифіката, без товару на полиці</span>.",
+        "Отримати оптовий прайс і умови", "Пропозиція для салону (PDF)", "obiimy-vesilnym-salonam.pdf",
+        f"Прайс і умови для салону — у відповідь на запит. <a href=\"{TG}\">Telegram @OBIIMY_sales</a>.", "photo/wed/bilyi-ranok.jpg", "Білий тюрбан, шовкова наволочка й резинка з набору «Білий»", "Набір «Білий» — 7 950 грн", pos="50% 22%") + facts_html([
+        ("7 форматів", "Від подарунка нареченій до полиці в салоні"),
+        ("Від 700 грн", "Роздрібна ціна шовкової резинки — подарунок чи покупка біля каси"),
+        ("Без полиці", "Можна почати із сертифікатів Obiimy — без товару в салоні"),
+        ("Шоурум у Києві", "Шовк можна побачити наживо й відчути на дотик"),
+    ]) + f"""
+  <style>
+    #formats .card .eyebrow{{font-size:10.5px;opacity:.75}}
+    #range .card.photo img,#groom .card.photo img{{aspect-ratio:1/1;object-fit:cover;width:100%;height:auto}}
+    #range .card.photo,#groom .card.photo{{display:flex;flex-direction:column}} #range .card.photo .in,#groom .card.photo .in{{display:flex;flex-direction:column;flex:1}} #range .rows,#groom .rows{{margin-top:auto}}
+    #groom figure img{{aspect-ratio:4/5;object-fit:cover;object-position:50% 30%;display:block;width:100%;height:auto}}
+    #how figure img{{aspect-ratio:4/5;object-fit:cover;object-position:50% 20%}}
+    .wed-cta{{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin-top:28px}} .wed-cta p{{margin:0;color:var(--ink2)}}
+    .wed-fast{{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 6px}} .wed-fast a,.wed-cta a{{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:14px 28px;border-radius:999px;font-weight:600;text-decoration:none;white-space:nowrap}}
+    .wed-fast a.btn-gold,.wed-cta a.btn-gold{{background:var(--gold);color:var(--ink)}} .wed-fast a.btn-line{{border:1px solid var(--ink);color:var(--ink)}}
+    #request .contact h2{{color:var(--ink)}}
+    .facts div{{min-width:0}} .facts b{{overflow-wrap:anywhere}}
+    #range .card.photo,#groom .card.photo{{background:#EEECE6}} #range .card.photo .in,#groom .card.photo .in{{background:#fff}} #range .card.photo img,#groom .card.photo img{{mix-blend-mode:multiply;display:block}}
+    #groom .grid2{{align-items:start}}
+    @media (max-width:640px){{ #formats .grid4{{grid-template-columns:1fr}} #formats .card{{padding-bottom:18px}} }}
+  </style>
+  <section class="block" id="why"><div class="wrap grid2">
+    <figure>{img("photo/wed/nizhnist-zachiska.jpg", "Блакитна твіллі «Ніжність» у зачісці, білий жакет", sizes="(max-width: 960px) 100vw, 50vw")}</figure>
+    <div><p class="eyebrow">Навіщо це салону</p><h2 style="margin-top:10px">Сукня — на один день. Шовк — надовго</h2>
+      <div class="steps" style="grid-template-columns:1fr;gap:18px;margin-top:22px">
+        <div><h3>Ще один продаж поруч із сукнею</h3><p>Ранок весілля, «щось блакитне», подарунки дружкам — до кожного з цих моментів у каталозі Obiimy є річ. У вас наречена може забрати її разом із сукнею.</p></div>
+        <div><h3>Подарунок, який не треба пакувати</h3><p>Подарункові набори Obiimy вже зібрані у фірмових коробках: консультант дістає з полиці готовий подарунок.</p></div>
+        <div><h3>Привід лишатися на зв’язку</h3><p>Сукню купують один раз. Шовк — на річницю, мамі, подрузі, яка теж виходить заміж.</p></div>
+      </div>
+    </div>
+  </div></section>
+
+  <section class="block alt" id="formats"><div class="wrap">
+    <div class="head"><p class="eyebrow">Формати співпраці</p><h2>Сім способів працювати разом</h2><p class="sub">Чотири способи дарувати й продавати — і три, якими Obiimy підтримує салон. Можна почати з одного й додавати інші, коли побачите попит.</p></div>
+    <div class="grid4">{formats}
+      <div class="card" style="background:#15141a;border-color:#15141a"><span class="k" style="color:#f5b800">→</span><h3 style="color:#fff;margin-top:8px">Один формат — і далі за попитом</h3><p style="color:#d9d6d0">Найпростіший старт — комплімент до сукні або сертифікат.</p><p style="margin-top:14px"><a href="#request" style="color:#f5b800;font-weight:600">Отримати прайс і умови →</a></p></div>
+    </div>
+  </div></section>
+  {proof_html("Obiimy вже продається в роздрібних партнерів", "В Україні, Канаді й Великій Британії: INTERTOP, Hram, Be Brave, UFD London. Історію бренду розповідали LIGA.net та INSIDER UA.", first=True)}
+
+  <section class="block alt" id="range"><div class="wrap">
+    <div class="head"><p class="eyebrow">Що запропонувати нареченій</p><h2>Шість моментів весілля — і шовк до кожного</h2><p class="sub">Кожна картка — підказка консультанту: момент весілля, річ і роздрібна ціна з obiimy.world. Біле й блакитне — для самої нареченої, принти — для дружок і мами.</p></div>
+    <div class="grid3">{items}</div>
+    <div class="wed-cta"><a class="btn btn-gold" href="#request">Отримати оптовий прайс</a><p>Оптові ціни на ці речі й умови для салону — у відповідь на запит.</p></div>
+  </div></section>
+
+  <section class="block" id="groom"><div class="wrap">
+    <div class="grid2">
+      <figure>{img("photo/wed/pashe-narechenyi.jpg", "Чоловік у світлому піджаку з двостороннім паше «Поцілунок сонця» в нагрудній кишені", sizes="(max-width: 960px) 100vw, 50vw")}</figure>
+      <div><p class="eyebrow">Нареченому</p><h2 style="margin-top:10px">Паше в кишеню піджака — шовк і для нього</h2>
+        <p style="margin-top:14px;color:var(--ink2);max-width:36em">Нагрудна хустка паше 44 × 44 — чоловіча частина того самого образу. Її можна запропонувати під час тієї самої примірки: з полиці або як подарунок парі до сукні.</p>
+        <div class="steps" style="grid-template-columns:1fr;gap:18px;margin-top:22px">
+          <div><h3>Подарунок від нареченої</h3><p>Паше — річ, яку наречена може купити нареченому сама, поки приміряє сукню.</p></div>
+          <div><h3>Нареченому — в тон образу нареченої</h3><p>Частина принтів є і в паше, і у твіллі — наприклад, «Ніжність»: пару можна зібрати в одному малюнку.</p></div>
+          <div><h3>Боярам і батькові</h3><p>Однакові паше для бояр або окремий принт для батька нареченої: у каталозі зараз понад 30 паше з одностороннім друком і близько 20 двосторонніх.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="grid3" style="margin-top:36px">{groom}</div>
+    <div class="wed-cta"><a class="btn btn-gold" href="#request">Отримати оптовий прайс</a><p>Паше 44 × 44: з одностороннім друком — 1 600 грн, двостороннє — 2 400 грн у роздріб. Оптові ціни — у відповідь на запит.</p></div>
+  </div></section>
+
+  <section class="block alt" id="how"><div class="wrap grid2">
+    <div><p class="eyebrow">Як почати</p><h2 style="margin-top:10px">Три кроки до початку співпраці</h2>
+      <div class="steps" style="grid-template-columns:1fr;gap:18px;margin-top:22px">
+        <div><h3>Запит</h3><p>Напишіть назву салону, місто й формат, який цікавить. Решту уточнимо самі.</p></div>
+        <div><h3>Добірка й умови</h3><p>Надішлемо оптовий прайс, добірку речей для ваших наречених і умови обраного формату. Шовк можна подивитися в шоурумі: {SHOWROOM}.</p></div>
+        <div><h3>Старт</h3><p>Відправляємо Новою поштою; строк відправки вашого замовлення й умови дозамовлення підтвердимо у відповіді.</p></div>
+      </div>
+    </div>
+    <figure>{img("photo/wed/bilyi-portret.jpg", "Білий тюрбан і шовкова наволочка з набору «Білий»", sizes="(max-width: 960px) 100vw, 50vw")}</figure>
+  </div></section>
+
+  <section class="block" id="faq"><div class="wrap">
+    <div class="head"><p class="eyebrow">Питання</p><h2>Часті питання</h2></div>
+    <div class="faq">
+      <details open><summary>Що з нерозпроданим?</summary><p>Комплімент до сукні ви замовляєте для своїх наречених, тож залишків товару немає; сертифікат не потребує товару на полиці. Для полиці радимо почати з недорогих речей — резинок, твіллі, масок для сну; розмір першого замовлення узгодимо у відповіді. Чи можливі повернення або обмін залишків, скажемо прямо — до першого замовлення.</p></details>
+      <details><summary>Яка мінімальна партія й оптова ціна?</summary><p>Оптовий прайс і умови щодо мінімального замовлення надсилаємо у відповідь на запит — разом із добіркою для вашого салону.</p></details>
+      <details><summary>Чи можна почати без товару на полиці?</summary><p>Так: сертифікати Obiimy не потребують товару в салоні; умови купівлі для салону — у відповіді на запит. Промокод для наречених — можливість і умови теж уточнимо у відповіді.</p></details>
+      <details><summary>Що з білого й світлого є в каталозі?</summary><p>Набір «Білий» (наволочка 50 × 70, тюрбан, міні-резинка), окремо тюрбан «Білий» і наволочка «Біла». Інші однотонні речі й відтінки підберемо в добірці; хустки, твіллі й резинки — з авторськими принтами.</p></details>
+      <details><summary>Чи можна додати логотип салону?</summary><p>До замовлення подарунків від салону (комплімент до сукні) подарункове пакування й наліпка з логотипом усередині коробки — безкоштовно. Подарункові коробки Obiimy — жовті; наліпка з логотипом салону — всередині коробки. Для інших форматів уточнимо у відповіді. Нашивна бирка, друковані матеріали чи індивідуальний принт — залежно від строків; ціни й строки — у розрахунку.</p></details>
+      <details><summary>Чи буде Obiimy в сусідньому салоні?</summary><p>Напишіть місто — умови саме для вашого салону обговоримо до першого замовлення.</p></details>
+      <details><summary>А якщо на obiimy.world акція?</summary><p>Як співвідносяться ціна в салоні й акції інтернет-магазину, обговоримо у відповіді на запит — до першого замовлення.</p></details>
+      {DOCS_FAQ}
+    </div>
+  </div></section>
+
+  <section class="form-block alt" id="request"><div class="wrap">
+    <div class="contact"><p class="eyebrow">Напишіть нам</p><h2>Отримати оптовий прайс і умови</h2><p>Досить назви салону, міста й формату, який цікавить. У відповіді — оптовий прайс, умови мінімального замовлення, відповідь щодо повернення залишків і строк відправки.</p>
+      <div class="wed-fast"><a class="btn btn-gold" href="{TG}">Написати в Telegram</a><a class="btn btn-line" href="{PHONE_HREF}">Зателефонувати</a></div>
+      <p class="big"><a href="{PHONE_HREF}">{PHONE}</a></p><p><a href="mailto:{MAIL}">{MAIL}</a> · <a href="{TG}">Telegram @OBIIMY_sales</a></p><p class="show">Шоурум: {SHOWROOM} — шовк можна подивитися й торкнутися наживо.</p></div>
+    <div>{form_html("f-wed", "Співпраця з весільним салоном", [
+        ("company", "Салон", "input", True, {"ph": "Назва салону", "ac": "organization"}),
+        ("name", "Ваше ім’я", "input", True, {"ph": "Як до вас звертатись", "ac": "name"}),
+        ("phone", "Телефон", "tel", True, {"ph": "+380", "ac": "tel", "err": "Вкажіть номер телефону"}),
+        ("email", "Email", "email", False, {"ph": "для прайсу й добірки", "ac": "email", "err": "Вкажіть коректний email"}),
+        ("store", "Місто, сайт або Instagram салону", "input", False, {"ph": "наприклад, Львів, @salon", "full": True}),
+        ("format", "Формат співпраці", "select:Комплімент до сукні|Сертифікат від салону|Промокод салону|Полиця Obiimy в салоні|Готові фото|Подія в салоні|Персоналізація|Ще не знаю", False, {}),
+        ("note", "Коментар", "textarea", False, {"ph": "За бажанням: скільки наречених на місяць, що вже продаєте поруч із сукнями, коли хочете почати…"}),
+    ], "Відповідаємо з прайсом і добіркою.")}</div>
+  </div></section>"""
+    return dict(slug="b2b-wedding", skin="maison", title="Obiimy для весільних салонів — сім форматів співпраці",
+        desc="Шовк Obiimy у весільному салоні: комплімент до сукні, сертифікат, промокод, полиця, фото, події. Набір «Білий», блакитна твіллі, паше для нареченого, подарунки дружкам.",
+        og="photo/wed/bilyi-ranok.jpg", nav=[("Навіщо", "why"), ("Формати", "formats"), ("Нареченій", "range"), ("Нареченому", "groom"), ("Як почати", "how"), ("Питання", "faq"), ("Контакт", "request")],
+        cta="Прайс і умови", sticky="Obiimy для весільних салонів · 7 форматів", body=body)
+
+
 # ---------------------------------------------------------------- agencies (Form)
 def agencies():
     body = hero("Для event-, HR- і подарункових агенцій", "Шовк, який легко продати вашому клієнту",
@@ -393,6 +553,6 @@ def atelier():
 
 
 if __name__ == "__main__":
-    b2b.build_all([certificates, agencies, speakers, english])
+    b2b.build_all([certificates, wedding, agencies, speakers, english])
     for slug, fn in (("b2b-garden", garden_b2b), ("b2b-atelier", atelier)):
         html = fn(); (OUT / f"{slug}.html").write_text(html); print(slug, len(html) // 1024, "KB")

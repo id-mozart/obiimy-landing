@@ -12,10 +12,10 @@ NAV = [("discounts", "Знижки", "/discounts"), ("sync", "Синхроніз
        ("promo", "Промокоди", "/promo"), ("popup", "Попап", "/popup"),
        ("portrait", "Аудиторія", "/portrait"), ("customers", "Клієнти", "/customers"), ("contacts", "Контакти", "/contacts"), ("partners", "Партнери", "/partners"),
        ("stats", "Статистика", "/stats"),
-       ("brand", "Бренд", "/brand"), ("deck", "Презентація", "/deck"), ("creatives", "Креативи", "https://obiimy-landing-production.up.railway.app/creatives")]   # the corporate deck editor (this service’s root) and the creatives gallery on the landing service (15.11)
-GROUPS = [("Товари й ціни", ("discounts", "sync", "sets")), ("Промо", ("promo", "popup")), ("Аудиторія й клієнти", ("portrait", "customers", "contacts", "partners")), ("Аналітика", ("stats",)), ("Матеріали", ("brand", "deck", "creatives"))]
+       ("brand", "Бренд", "/brand"), ("deck", "Презентація", "/deck"), ("wedding", "Весільні салони", "/wedding"), ("creatives", "Креативи", "https://obiimy-landing-production.up.railway.app/creatives")]   # the corporate deck editor (this service’s root) and the creatives gallery on the landing service (15.11)
+GROUPS = [("Товари й ціни", ("discounts", "sync", "sets")), ("Промо", ("promo", "popup")), ("Аудиторія й клієнти", ("portrait", "customers", "contacts", "partners")), ("Аналітика", ("stats",)), ("Матеріали", ("brand", "deck", "wedding", "creatives"))]
 LONG = {"discounts": "Знижки й ціни", "promo": "Промокоди Shopify", "popup": "Попап підписки в магазині", "sync": "Синхронізація з Shopify", "sets": "Набори подарунків", "portrait": "Аудиторія: портрет клієнта", "customers": "Клієнти для розсилок", "contacts": "Контакти",
-        "partners": "Партнери", "stats": "Статистика сайту", "brand": "Бренд: логотипи, шрифти", "deck": "Презентація для команд", "creatives": "Креативи для реклами ↗"}   # what the sheet says: the short word of the row, spelled out
+        "partners": "Партнери", "stats": "Статистика сайту", "brand": "Бренд: логотипи, шрифти", "deck": "Презентація для команд", "wedding": "Весільні салони: сторінка й PDF", "creatives": "Креативи для реклами ↗"}   # what the sheet says: the short word of the row, spelled out
 CSS = (".mk{position:sticky;top:0;z-index:50;background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,.35));-webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);border-bottom:1px solid rgba(20,17,16,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 10px 30px -14px rgba(20,17,16,.25)}@supports not (backdrop-filter:blur(1px)){.mk{background:rgba(247,243,236,.96)}}"
        ".mk .in{max-width:1560px;margin:0 auto;padding:0 20px;height:52px;display:flex;align-items:center;gap:16px}.mk img{height:19px;width:auto;display:block}.mk .in>a[title]{flex:none}"
        ".mk .t{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#6b645c;padding-left:14px;border-left:1px solid #e6e0d6;line-height:1}"
@@ -37,7 +37,7 @@ JS = ("(()=>{const h=document.querySelector('.mk');if(!h)return;const k=new URLS
       "const b=h.querySelector('.mb');if(!b)return;const set=o=>{h.classList.toggle('open',o);b.setAttribute('aria-expanded',o)};b.addEventListener('click',e=>{e.stopPropagation();set(!h.classList.contains('open'))});"
       "document.addEventListener('click',e=>{if(!h.contains(e.target)||e.target.classList.contains('bd'))set(false)});document.addEventListener('keydown',e=>{if(e.key==='Escape')set(false)});})();")
 
-GUEST = ("portrait", "contacts", "partners")   # what the advertisers' password opens; a tuple passed as `guest` narrows the menu to those pages («Набори» and «Бренд» have logins of their own)
+GUEST = ("portrait", "contacts", "partners", "wedding")   # what the advertisers' password opens; a tuple passed as `guest` narrows the menu to those pages («Набори» and «Бренд» have logins of their own)
 
 def header(active, guest=False):
     allowed = None if not guest else (guest if isinstance(guest, tuple) else GUEST)

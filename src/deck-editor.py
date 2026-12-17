@@ -22,6 +22,7 @@ import statspanel                                                        # src/s
 import discountpanel                                                     # src/discountpanel.py: the «Знижки» page (GET /discounts, GET|POST /api/discounts)
 import marketingnav                                                      # src/marketingnav.py: the sticky «Маркетинг» header with the menu of the manager pages
 import customerspanel                                                    # src/customerspanel.py: the «Клієнти» page (GET /customers, GET /api/customers, POST /api/customers/refresh)
+import b2bpanel                                                         # src/b2bpanel.py: the «B2B: продажі й склади» page (GET /b2b, GET /api/b2b, POST /api/b2b/costs, POST /api/b2b/snapshot)
 import promopanel                                                        # src/promopanel.py: the «Промокоди» page (GET /promo, GET|POST /api/promo, POST /api/promo/toggle)
 import popuppanel                                                        # src/popuppanel.py: the «Попап підписки» page (GET /popup, GET|POST /api/popup, POST /api/popup/install)
 import syncpanel                                                         # src/syncpanel.py: the «Синхронізація з Shopify» page (GET /sync, GET|POST /api/sync)
@@ -1119,6 +1120,9 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/stats/connect":
             if not statspanel.configured(): return self.send_bytes("GA4_PROPERTY_ID / GA4_CLIENT_ID / GA4_CLIENT_SECRET не заданы.".encode("utf-8"), "text/plain; charset=utf-8", 409)
             self.send_response(302); self.send_header("Location", statspanel.auth_url(self.stats_redirect(), statspanel.state(CORP_PASSWORD))); self.send_header("Cache-Control", "no-store"); self.end_headers(); return
+        if u.path in ("/b2b", "/api/b2b") and not self.keyed(q): return self.need_key()
+        if u.path == "/b2b": return self.send_bytes(marketingnav.wrap(b2bpanel.PAGE, "b2b").encode("utf-8"), "text/html; charset=utf-8")
+        if u.path == "/api/b2b": return self.api(b2bpanel.report)
         if u.path == "/customers": return self.send_bytes(marketingnav.wrap(customerspanel.PAGE, "customers").encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/api/customers": return self.api(customerspanel.customers)
         if u.path == "/api/discounts/log": return self.api(lambda: dict(ok=True, entries=discountpanel.log_entries(store=q.get("store"))))
@@ -1235,6 +1239,13 @@ class Handler(SimpleHTTPRequestHandler):
         data = self.rfile.read(n)
         if u.path in ("/api/sync", "/api/popup", "/api/popup/install", "/api/promo", "/api/promo/toggle", "/api/promo/update", "/api/promo/archive", "/api/promo/delete", "/api/discounts", "/api/discounts/rollback", "/api/discounts/pages", "/discounts/pdf", "/api/discounts/drafts", "/api/discounts/drafts/delete", "/api/customers/refresh") and not self.keyed(q): return self.need_key()
         if u.path == "/api/customers/refresh": return self.api(lambda: customerspanel.refresh(full=q.get("full") == "1"))
+        if u.path in ("/api/b2b/costs", "/api/b2b/snapshot"):
+            if not self.keyed(q): return self.need_key()
+            try:
+                if u.path == "/api/b2b/snapshot": return self.send_json(b2bpanel.save_snapshot(data))
+                return self.send_json(b2bpanel.save_costs(json.loads(data.decode("utf-8") or "{}")))
+            except b2bpanel.Problem as e: return self.send_json(dict(ok=False, error=str(e)), e.status)
+            except ValueError: return self.send_json(dict(ok=False, error="Невірний запит."), 400)
         if u.path == "/api/sync": return self.api(syncpanel.start)
         if u.path in ("/api/popup", "/api/popup/install"):
             try: body = json.loads(data.decode("utf-8") or "{}"); assert isinstance(body, dict)

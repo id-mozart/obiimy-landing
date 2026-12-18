@@ -101,6 +101,8 @@ const server = http.createServer(async (req, res) => {
     else if (u.pathname === '/' || u.pathname === '/index.html' || u.pathname === own.page || u.pathname === own.page + '.html') req.url = own.page + u.search;
     else if (!own.allow.test(u.pathname)) { res.writeHead(302, { Location: '/' }); return res.end(); }
   }
+  // /page/ → /page: the pages link their photos relatively, so under a trailing slash every image would 404 (18.12.2026)
+  if (!own && /^\/[A-Za-z0-9._-]+\/$/.test(u.pathname) && fs.existsSync(path.join(SITE, u.pathname.slice(1, -1) + '.html'))) { res.writeHead(301, { Location: u.pathname.slice(0, -1) + u.search }); return res.end(); }
   const slug = CORP.pages[req.url.split('?')[0].replace(/\.html$/, '')];
   if (slug && (req.method === 'GET' || req.method === 'HEAD') && await corpPage(req, res, u, slug)) return;
   if (u.pathname === PDF && (req.method === 'GET' || req.method === 'HEAD') && await proxied(req, res)) return;

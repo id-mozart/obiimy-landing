@@ -160,21 +160,37 @@ def report():
     kinds_sold = [dict(kind=k, **v) for k, v in sorted(by_kind.items(), key=lambda kv: -kv[1]["sales"])]
     unpaid.sort(key=lambda u: -u["debt"])
     stock = sorted(s["stock"], key=lambda w: -w["sum"])
+    # every direction of sales by month, for the filter of the summary: the two B2B sources from the rows above (shipped and paid by БІмп),
+    # the others from the snapshot's «others» (KeyCRM alone: completed and paid orders); the source of consignment transfers is never among them
+    dm = {}
+    for r in rows:
+        x = dm.setdefault((r["src"], r["month"]), dict(src=r["src"], month=r["month"], sales=0.0, sew=0.0, mat=0.0, orders=set())); x["sales"] += r["sales"]; x["sew"] += r["sew"]; x["mat"] += r["mat"]; x["orders"].add(r["order"])
+    for x in dm.values(): x["orders"] = len(x["orders"])
+    for o in s.get("others") or []:
+        items = o.get("items") or []
+        dm[(o["src"], o["month"])] = dict(src=o["src"], month=o["month"], sales=o["sales"], orders=o.get("orders", 0), sew=sum(c["sewing"].get(k, 0) * q for k, q, _ in items),
+                                          mat=sum(c["material"].get(k, 0) * q if k in unit else line * c["other_pct"] / 100 for k, q, line in items))
+    B2B = ("ПАРТНЕРИ продажі", "Корпоративні")
+    tot = collections.Counter()
+    for x in dm.values(): tot[x["src"]] += x["sales"]
+    dirs = [dict(src=k, b2b=k in B2B, sales=tot[k]) for k in sorted(tot, key=lambda k: (k not in B2B, -tot[k]))]
     # what was handed to partners (KeyCRM source «ПАРТНЕРИ») against what they sold (the sales of this report) and what lies in their warehouses now
     psold, wh, cons = collections.Counter(), {w["name"]: w for w in stock}, None
-    for r in rows:
-        if r["src"] == "ПАРТНЕРИ продажі": psold[r["client"]] += r["sales"]
     if isinstance(s.get("consign"), dict):
+        cs = s["consign"]; alias = cs.get("alias") or {}
+        for r in rows:
+            if r["src"] == "ПАРТНЕРИ продажі": psold[alias.get(r["client"], r["client"])] += r["sales"]
         seen, crows = set(), []
-        for r in s["consign"].get("rows", []):
-            w = wh.get(r.get("wh")) or {}; seen.add(r["client"])
-            crows.append(dict(client=r["client"], given=r["given"], given_n=r["given_n"], back=r["back"], back_n=r["back_n"], sold=psold.get(r["client"], 0.0), left=r["given"] - r["back"] - psold.get(r["client"], 0.0),
+        for r in cs.get("rows", []):
+            w = wh.get(r.get("wh")) or {}; seen.add(r["client"]); sr = r.get("sold_retail", 0.0)
+            crows.append(dict(client=r["client"], given=r["given"], given_n=r["given_n"], back=r["back"], back_n=r["back_n"], sold_retail=sr, sold=psold.get(r["client"], 0.0), left=r["given"] - r["back"] - sr,
                               last=r.get("last") or "", wh=r.get("wh") or "", wh_qty=w.get("qty", 0), wh_sum=w.get("sum", 0)))
         crows.sort(key=lambda r: -r["given"])
-        cons = dict(period=s["consign"].get("period"), rows=crows, direct=sum(v for k, v in psold.items() if k not in seen), wrong=s["consign"].get("sales_in_wrong_source") or [])
+        cons = dict(period=cs.get("period"), rows=crows, direct=sum(v for k, v in psold.items() if k not in seen), wrong=cs.get("sales_in_wrong_source") or [],
+                    excluded=cs.get("excluded") or [], pending=cs.get("pending") or {})
     return dict(ok=True, at=s.get("at"), uploaded_at=s.get("uploaded_at"), sources=s.get("sources"), costs=c, kinds=KINDS, months=months, monthly=monthly, clients=clients,
                 client_months=client_months, unpaid=unpaid, prepaid=prepaid, own=own, stock=stock, sold={k: round(v, 1) for k, v in sold.items()}, skipped=dict(skipped),
-                partial=partial, by_src=sources, by_kind=kinds_sold, consign=cons, sets_at=s.get("sets_at"))
+                partial=partial, by_src=sources, by_kind=kinds_sold, consign=cons, sets_at=s.get("sets_at"), stock_at=s.get("stock_at"), sets_real=s.get("sets_real"), dirs=dirs, dir_months=sorted(dm.values(), key=lambda x: (x["month"], x["src"])), others_note=s.get("others_note"))
 
 
 PAGE = r"""<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -188,6 +204,7 @@ button.ghost,label.ghost{appearance:none;border:1px solid var(--line);border-rad
 button.go{appearance:none;border:0;border-radius:999px;background:var(--yel);color:var(--ink);font:inherit;font-weight:500;padding:9px 18px;cursor:pointer;font-size:14px}button:disabled{opacity:.5;cursor:default}
 .how{font-size:13.5px;color:var(--muted);margin:0 0 12px;max-width:980px}
 .warn{background:var(--mark);border:1px solid #ecd98a;border-radius:12px;padding:10px 14px;font-size:14px;margin:0 0 14px}
+.dirs{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 14px}.dirs .lab{color:var(--muted);font-size:13px;margin-right:4px}.dirs button{border:1px solid var(--line);border-radius:10px;padding:6px 11px;font:inherit;font-size:13.5px;background:#fff;cursor:pointer;color:var(--muted)}.dirs button i{font-style:normal;opacity:.6;font-size:12px;margin-left:4px}.dirs button.on{background:#fff7d6;border-color:#e2c044;color:var(--ink)}.dirs button.lnk{border:0;background:none;text-decoration:underline;padding:6px 4px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}.tabs button{border:1px solid var(--line);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;background:#fff;cursor:pointer;color:var(--muted)}.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0 0 14px}.kp div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}.kp span{display:block;color:var(--muted);font-size:12.5px}.kp b{display:block;font-weight:500;font-size:21px;margin-top:2px;white-space:nowrap}.kp b.neg{color:var(--bad)}
 .card{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:auto;margin:0 0 14px}table{width:100%;border-collapse:collapse}
@@ -209,18 +226,28 @@ input.v{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 8p
 <script>
 const KEY=new URLSearchParams(location.search).get('key')||'';const api=(u,o={})=>fetch(u+(KEY?(u.includes('?')?'&':'?')+'key='+encodeURIComponent(KEY):''),o);const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[<>&"]/g,m=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[m]));const n0=v=>Math.round(v).toLocaleString('uk-UA');
-let D=null,TAB='sum';const TABS=[['sum','Зведення'],['ana','Аналіз'],['cli','Клієнти'],['cm','Клієнти по місяцях'],['cons','Передано партнерам'],['debt','Не оплачено'],['own','Клієнт менеджера №2'],['stock','Склади'],['cost','Собівартість']];
+let D=null,TAB='sum',SEL=null;const TABS=[['sum','Зведення'],['ana','Аналіз'],['cli','Клієнти'],['cm','Клієнти по місяцях'],['cons','Передано партнерам'],['debt','Не оплачено'],['own','Клієнт менеджера №2'],['stock','Склади'],['cost','Собівартість']];
 const td=(v,c)=>'<td class="num'+(v<0?' neg':'')+(c?' '+c:'')+'">'+n0(v)+'</td>';const th=(l,c)=>'<th'+(c?' class="'+c+'"':'')+'>'+l+'</th>';
 const est=()=>D.costs.estimate?' est':'';const sum=(a,k)=>a.reduce((s,r)=>s+(r[k]||0),0);
 const table=(head,rows,tot)=>'<div class="card"><table><tr>'+head+'</tr>'+rows.join('')+(tot||'')+'</table></div>';
 const V={
- sum(){const m=D.monthly,t={s:sum(m,'sales'),w:sum(m,'sew'),mt:sum(m,'mat'),a:sum(m,'pay1'),b:sum(m,'pay2'),p:sum(m,'profit')};const live=D.unpaid.filter(u=>!u.flag),fresh=sum(live.filter(u=>u.days!=null&&u.days<=30),'debt'),late=sum(live,'debt')-fresh,flag=sum(D.unpaid.filter(u=>u.flag),'debt'),pm=D.partial;
-  const y=yr=>{const r=m.filter(x=>x.month.startsWith(yr));return '<div><span>'+yr+': прибуток · продажі '+n0(sum(r,'sales'))+'</span><b class="'+(sum(r,'profit')<0?'neg':'')+'">'+n0(sum(r,'profit'))+'</b></div>'};
-  return '<div class="kp"><div><span>Продажі, грн</span><b>'+n0(t.s)+'</b></div><div><span>Собівартість: матеріали + пошиття</span><b>'+n0(t.mt+t.w)+'</b></div><div><span>Зарплати менеджерів</span><b>'+n0(t.a+t.b)+'</b></div><div><span>Чистий прибуток'+(D.costs.estimate?' (оцінка)':'')+'</span><b class="'+(t.p<0?'neg':'')+'">'+n0(t.p)+'</b></div>'+y('2025')+y('2026')+'<div><span>Очікує оплати: до 30 днів</span><b>'+n0(fresh)+'</b></div><div><span>Прострочено: понад 30 днів</span><b class="'+(late>0?'neg':'')+'">'+n0(late)+'</b></div><div><span>Скасовані рахунки з незнятою реалізацією</span><b>'+n0(flag)+'</b></div></div>'
-  +table(th('Місяць')+th('Продажі','num')+th('Матеріали','num')+th('Пошиття','num')+th('ЗП менеджера №1','num')+th('ЗП менеджера №2','num')+th('Чистий прибуток','num')+th('Клієнтів','num'),
-   m.map(r=>'<tr><td>'+r.month+(r.month===pm?' *':'')+'</td>'+td(r.sales)+td(r.mat,est().trim())+td(r.sew)+td(r.pay1)+td(r.pay2)+td(r.profit)+'<td class="num">'+r.clients+'</td></tr>'),
-   '<tr class="tot"><td>Разом</td>'+td(t.s)+td(t.mt)+td(t.w)+td(t.a)+td(t.b)+td(t.p)+'<td class="num">'+D.clients.length+'</td></tr>')
-  +(pm?'<p class="how">* '+pm+' — неповний місяць: дані до '+esc(D.at)+', звіти партнерів за цей місяць надійдуть пізніше, а зарплати нараховано за повний місяць. Без нього: продажі '+n0(t.s-sum(m.filter(x=>x.month===pm),'sales'))+', чистий прибуток '+n0(t.p-sum(m.filter(x=>x.month===pm),'profit'))+'.</p>':'')+'<p class="how">Не враховано: '+Object.entries(D.skipped).map(([k,v])=>v+' — '+k).join('; ')+'. Частково оплачене замовлення враховано в оплаченій частці.</p>'},
+ sum(){const all=D.dirs||[],b2b=all.filter(d=>d.b2b).map(d=>d.src);if(!SEL)SEL=new Set(b2b);const on=d=>SEL.has(d),full=b2b.length>0&&b2b.every(on),anyB=b2b.some(on),pm=D.partial;
+  const pick=D.dir_months.filter(r=>on(r.src)),M=D.monthly.map(x=>{const r=pick.filter(y=>y.month===x.month),o={month:x.month,sales:sum(r,'sales'),mat:sum(r,'mat'),sew:sum(r,'sew'),orders:sum(r,'orders'),pay1:full?x.pay1:0,pay2:full?x.pay2:0};o.profit=o.sales-o.mat-o.sew-o.pay1-o.pay2;return o});
+  const t={s:sum(M,'sales'),w:sum(M,'sew'),mt:sum(M,'mat'),a:sum(M,'pay1'),b:sum(M,'pay2'),p:sum(M,'profit')},oth=all.some(d=>!d.b2b&&on(d.src)),pl=oth?(full?'Після матеріалів, пошиття й зарплат B2B':'Після матеріалів і пошиття'):(full?'Чистий прибуток':'Прибуток до зарплат'),ps=oth?'після собівартості':(full?'прибуток':'до зарплат');
+  const live=D.unpaid.filter(u=>!u.flag&&on(u.src)),fresh=sum(live.filter(u=>u.days!=null&&u.days<=30),'debt'),late=sum(live,'debt')-fresh,flag=sum(D.unpaid.filter(u=>u.flag&&on(u.src)),'debt');
+  const y=yr=>{const r=M.filter(x=>x.month.startsWith(yr));return '<div><span>'+yr+': '+ps+' · продажі '+n0(sum(r,'sales'))+'</span><b class="'+(sum(r,'profit')<0?'neg':'')+'">'+n0(sum(r,'profit'))+'</b></div>'};
+  const chips='<div class="dirs"><span class="lab">Напрями продажів:</span>'+all.map(d=>'<button data-dir="'+esc(d.src)+'"'+(on(d.src)?' class="on"':'')+'>'+esc(d.src)+' <i>'+n0(d.sales)+'</i></button>').join('')+'<button data-dir="*" class="lnk">усі</button><button data-dir="b2b" class="lnk">лише B2B</button></div>';
+  if(!SEL.size)return chips+'<p class="how">Оберіть хоча б один напрям.</p>';
+  return chips+'<div class="kp"><div><span>Продажі, грн</span><b>'+n0(t.s)+'</b></div><div><span>Собівартість: матеріали + пошиття</span><b>'+n0(t.mt+t.w)+'</b></div>'+(full?'<div><span>Зарплати менеджерів B2B</span><b>'+n0(t.a+t.b)+'</b></div>':'')+'<div><span>'+pl+(D.costs.estimate?' (оцінка)':'')+'</span><b class="'+(t.p<0?'neg':'')+'">'+n0(t.p)+'</b></div>'+y('2025')+y('2026')
+   +(anyB?'<div><span>Очікує оплати: до 30 днів</span><b>'+n0(fresh)+'</b></div><div><span>Прострочено: понад 30 днів</span><b class="'+(late>0?'neg':'')+'">'+n0(late)+'</b></div><div><span>Скасовані рахунки з неснятою реалізацією</span><b>'+n0(flag)+'</b></div>':'')+'</div>'
+  +table(th('Місяць')+th('Продажі','num')+th('Матеріали','num')+th('Пошиття','num')+(full?th('ЗП менеджера №1','num')+th('ЗП менеджера №2','num'):'')+th(pl,'num')+th('Замовлень','num'),
+   M.map(r=>'<tr><td>'+r.month+(r.month===pm?' *':'')+'</td>'+td(r.sales)+td(r.mat,est().trim())+td(r.sew)+(full?td(r.pay1)+td(r.pay2):'')+td(r.profit)+'<td class="num">'+r.orders+'</td></tr>'),
+   '<tr class="tot"><td>Разом</td>'+td(t.s)+td(t.mt)+td(t.w)+(full?td(t.a)+td(t.b):'')+td(t.p)+'<td class="num">'+sum(M,'orders')+'</td></tr>')
+  +'<p class="how"><b>Партнерські продажі</b> — лише те, що партнери продали й оплатили (джерело CRM «ПАРТНЕРИ продажі»). Товар, переданий партнерам під реалізацію (джерело «ПАРТНЕРИ»), сюди не входить за жодного вибору — він на вкладці «Передано партнерам». '
+   +(full?'Зарплати менеджерів стосуються напряму B2B (партнери й корпоративні разом), тому враховані, коли обрано обидва.':'Зарплати менеджерів B2B не віднято: вони рахуються на партнерів і корпоративних разом — оберіть обидва напрями, щоб побачити чистий прибуток.')
+   +(oth?' Для інших напрямів тут тільки продажі мінус матеріали й пошиття: реклама, зарплати, доставка й комісії не враховані, тому це не чистий прибуток. '+esc(D.others_note||''):'')+'</p>'
+  +(pm?'<p class="how">* '+pm+' — неповний місяць: дані до '+esc(D.at)+(anyB?', звіти партнерів за цей місяць надійдуть пізніше'+(full?', а зарплати нараховано за повний місяць':''):'')+'. Без нього: продажі '+n0(t.s-sum(M.filter(x=>x.month===pm),'sales'))+', '+pl.toLowerCase()+' '+n0(t.p-sum(M.filter(x=>x.month===pm),'profit'))+'.</p>':'')
+  +(anyB?'<p class="how">B2B — не враховано: '+Object.entries(D.skipped).map(([k,v])=>v+' — '+k).join('; ')+'. Частково оплачене замовлення враховано в оплаченій частці.</p>':'')},
  ana(){const m=D.monthly,c=D.costs,C=D.clients,S=sum(m,'sales'),W=sum(m,'sew'),M=sum(m,'mat'),A=sum(m,'pay1'),B=sum(m,'pay2'),P=sum(m,'profit');if(!S)return '<p class="how">Продажів у знімку немає.</p>';
   const pc=v=>(Math.round(v*1000)/10).toLocaleString('uk-UA')+'%',gm=(S-W-M)/S,cm=gm-c.m1_pct/100,be1=cm>0?c.m1_base/cm:0,be2=cm>0?(c.m1_base+c.m2_pay)/cm:0;
   const act=m.filter(x=>x.sales>0||x.pay1>0),neg=act.filter(x=>x.profit<0),two=m.filter(x=>x.pay2>0),twoOk=two.filter(x=>x.sales>=be2);
@@ -264,20 +291,22 @@ const V={
   +table(th('Місяць')+th('Продажі клієнту','num')+th('Матеріали','num')+th('Пошиття','num')+th('ЗП менеджера №2','num')+th('Частка ЗП №1','num')+th('На скільки клієнтів ділиться ЗП №1','num')+th('Результат клієнта після зарплат','num'),
    o.map(r=>'<tr><td>'+r.month+'</td>'+td(r.sales)+td(r.mat,est().trim())+td(r.sew)+td(r.pay2)+td(r.share)+'<td class="num">'+r.n+'</td>'+td(r.profit)+'</tr>'),
    '<tr class="tot"><td>Разом</td>'+td(sum(o,'sales'))+td(sum(o,'mat'))+td(sum(o,'sew'))+td(sum(o,'pay2'))+td(sum(o,'share'))+'<td></td>'+td(sum(o,'profit'))+'</tr>')},
- cons(){const c=D.consign;if(!c)return '<p class="how">У знімку немає даних про передачі партнерам. Зберіть знімок заново (consign.py).</p>';const r=c.rows,g=sum(r,'given'),b=sum(r,'back'),sd=sum(r,'sold'),l=g-b-sd,ws=sum(r,'wh_sum');const pc=v=>(g>0?Math.round(v/g*100):0)+'%';
-  return '<p class="how">У CRM є два джерела. <b>«ПАРТНЕРИ»</b> — товар, переданий партнерам під реалізацію, і повернення від них: це не продаж, грошей за ним немає. <b>«ПАРТНЕРИ продажі»</b> — те, що партнери продали й оплатили. У продажі й прибуток цього звіту входить тільки друге. Тут зведено обидва, період передач: '+esc(c.period||'')+'.</p>'
-  +'<div class="kp"><div><span>Передано партнерам, грн</span><b>'+n0(g)+'</b></div><div><span>Повернули</span><b>'+n0(b)+'</b></div><div><span>Продали й оплатили</span><b>'+n0(sd)+'</b></div><div><span>З переданого: продано · повернуто · лишилось</span><b>'+pc(sd)+' · '+pc(b)+' · '+pc(l)+'</b></div><div><span>Різниця: передано − повернуто − продано</span><b>'+n0(l)+'</b></div><div><span>Зараз на складах партнерів за БІмп, роздріб</span><b>'+n0(ws)+'</b></div></div>'
-  +table(th('Партнер')+th('Передано, грн','num')+th('Передач','num')+th('Повернули, грн','num')+th('Продали й оплатили, грн','num')+th('Продано з переданого','num')+th('Різниця, грн','num')+th('Остання передача')+th('На складі за БІмп, шт','num')+th('На складі, роздріб, грн','num'),
-   r.map(x=>'<tr><td class="name">'+esc(x.client)+'</td>'+td(x.given)+'<td class="num">'+x.given_n+'</td>'+td(x.back)+td(x.sold)+'<td class="num">'+(x.given>0?Math.round(x.sold/x.given*100)+'%':'—')+'</td>'+td(x.left)+'<td>'+esc(x.last)+'</td>'+td(x.wh_qty)+td(x.wh_sum)+'</tr>'),
-   '<tr class="tot"><td>Разом</td>'+td(g)+'<td class="num">'+sum(r,'given_n')+'</td>'+td(b)+td(sd)+'<td class="num">'+pc(sd)+'</td>'+td(l)+'<td></td>'+td(sum(r,'wh_qty'))+td(ws)+'</tr>')
-  +'<p class="how">Передачі й повернення — за цінами для партнера (після його знижки), як у CRM; продажі — відвантажене й оплачене за БІмп. «Різниця» — орієнтир, а не точний залишок: передачі до 2025 року сюди не входять, тому в частини партнерів вона від’ємна; фактичний залишок — у колонках складу БІмп (там роздрібні ціни сайту без наборів, тож суми з «Різницею» напряму не порівнюються). Повернення визначено за коментарем і статусом документа. Скасовані передачі не враховано.'
-  +(c.direct>0.5?' Ще '+n0(c.direct)+' грн продажів джерела «ПАРТНЕРИ продажі» припадає на клієнтів, яким товар під реалізацію не передавали: вони купують одразу.':'')
-  +(c.wrong.length?' Продаж, записаний у джерело передач і тому не врахований у звіті: '+c.wrong.map(w=>'№ '+w.order+' — '+esc(w.client)+', '+n0(w.sum)+' грн').join('; ')+'.':'')+'</p>'},
+ cons(){const c=D.consign;if(!c)return '<p class="how">У знімку немає даних про передачі партнерам. Зберіть знімок заново (consign.py).</p>';const r=c.rows,g=sum(r,'given'),b=sum(r,'back'),sr=sum(r,'sold_retail'),sd=sum(r,'sold'),pos=sum(r.filter(x=>x.left>0),'left'),ws=sum(r,'wh_sum'),pe=c.pending||{};
+  const share=x=>{const d=x.given-x.back;if(d<=0)return '—';const v=x.sold_retail/d;return v>1?'понад 100%':Math.round(v*100)+'%'};
+  return '<p class="how">У CRM є два джерела. <b>«ПАРТНЕРИ»</b> — товар, переданий партнерам під реалізацію, і повернення від них: це не продаж. <b>«ПАРТНЕРИ продажі»</b> — те, що партнери продали (або викупили) й оплатили. У продажі й прибуток цього звіту входить тільки друге. Тут зведено обидва за '+esc(c.period||'')+'. Усі суми, крім останньої колонки продажів, — за цінами каталогу до знижки партнера: документи оформлені з різними знижками, тож інакше їх не порівняти.</p>'
+  +'<div class="kp"><div><span>Передано партнерам, за каталогом</span><b>'+n0(g)+'</b></div><div><span>Повернули</span><b>'+n0(b)+'</b></div><div><span>Продали й оплатили, за каталогом</span><b>'+n0(sr)+'</b></div><div><span>Ті самі продажі після знижок партнерів</span><b>'+n0(sd)+'</b></div><div><span>Лишилось у партнерів — сума додатних різниць</span><b>'+n0(pos)+'</b></div><div><span>Зараз на складах партнерів за БІмп, роздріб</span><b>'+n0(ws)+'</b></div></div>'
+  +table(th('Партнер')+th('Передано','num')+th('Передач','num')+th('Повернули','num')+th('Продали, за каталогом','num')+th('Продано з того, що лишилось у партнера','num')+th('Різниця','num')+th('Остання передача')+th('На складі за БІмп, шт','num')+th('На складі, роздріб','num')+th('Продали, після знижки','num'),
+   r.map(x=>'<tr><td class="name">'+esc(x.client)+'</td>'+td(x.given)+'<td class="num">'+x.given_n+'</td>'+td(x.back)+td(x.sold_retail)+'<td class="num">'+share(x)+'</td>'+td(x.left)+'<td>'+esc(x.last)+'</td>'+td(x.wh_qty)+td(x.wh_sum)+td(x.sold)+'</tr>'),
+   '<tr class="tot"><td>Разом</td>'+td(g)+'<td class="num">'+sum(r,'given_n')+'</td>'+td(b)+td(sr)+'<td></td>'+td(g-b-sr)+'<td></td>'+td(sum(r,'wh_qty'))+td(ws)+td(sd)+'</tr>')
+  +'<p class="how"><b>Як читати.</b> «Різниця» = передано − повернули − продали; це орієнтир, а не точний залишок. Від’ємна різниця й «понад 100%» означають, що партнер продавав товар, переданий до 2025 року (ті передачі сюди не завантажено), або викуповує товар одразу, без передачі під реалізацію. Фактичний залишок — у колонках складу БІмп (роздрібні ціни сайту, без наборів); у частини партнерів складу в БІмп немає. Повернення визначено за коментарем менеджера й статусом документа. Дві «накладні на звірку» (2025) пораховано як передачі.</p>'
+  +(c.excluded.length?'<h2>Документи джерела «ПАРТНЕРИ», які не є передачею під реалізацію</h2>'+table(th('Що це')+th('Документів','num')+th('Сума за каталогом, грн','num'),c.excluded.map(e=>'<tr><td class="name">'+esc(e.reason)+'</td><td class="num">'+e.n+'</td>'+td(e.sum)+'</tr>'))+'<p class="how">Їх не враховано ні в «передано», ні в «повернули».'+(pe.n?' Ще '+pe.n+' передач на '+n0(pe.sum)+' грн зібрано, але не відправлено (статуси «ЗІБРАТИ В2В», «ВСЕ Є!») — теж не враховано.':'')
+   +(c.direct>0.5?' Продажі клієнтам джерела «ПАРТНЕРИ продажі», яким у цей період нічого не передавали: '+n0(c.direct)+' грн.':'')
+   +(c.wrong.length?' Продаж, записаний у джерело передач і тому не врахований у звіті: '+c.wrong.map(w=>'№ '+w.order+' — '+esc(w.client)+', '+n0(w.sum)+' грн').join('; ')+'.':'')+'</p>':'')},
  stock(){const s=D.stock.filter(w=>w.qty||w.sets||w.other),q=sum(s,'qty'),v=sum(s,'sum');return '<div class="kp"><div><span>Товару, шт</span><b>'+n0(q)+'</b></div><div><span>За цінами сайту, грн</span><b>'+n0(v)+'</b></div><div><span>Зі знижкою 30%</span><b>'+n0(v*.7)+'</b></div><div><span>Зі знижкою 40%</span><b>'+n0(v*.6)+'</b></div><div><span>Зі знижкою 50%</span><b>'+n0(v*.5)+'</b></div></div>'
-  +table(th('Склад')+th('Товару, шт','num')+th('За цінами сайту, грн','num')+th('Зі знижкою 30%','num')+th('Зі знижкою 40%','num')+th('Зі знижкою 50%','num')+th('Набори (комплекти), шт','num')+th('Набори за складом, грн — довідково','num')+th('Без ціни на сайті, шт або м','num'),
+  +table(th('Склад')+th('Товару, шт','num')+th('За цінами сайту, грн','num')+th('Зі знижкою 30%','num')+th('Зі знижкою 40%','num')+th('Зі знижкою 50%','num')+th('Набори (комплекти), шт','num')+th('Набори за складом, грн — довідково, не додається','num')+th('Без ціни на сайті, шт або м','num'),
    s.map(w=>'<tr><td class="name">'+esc(w.name)+'</td>'+td(w.qty)+td(w.sum)+td(w.sum*.7)+td(w.sum*.6)+td(w.sum*.5)+td(w.sets)+td(w.sets_val||0)+td(w.other)+'</tr>'),
    '<tr class="tot"><td>Разом</td>'+td(q)+td(v)+td(v*.7)+td(v*.6)+td(v*.5)+td(sum(s,'sets'))+td(sum(s.map(w=>({v:w.sets_val||0})),'v'))+td(sum(s,'other'))+'</tr>')
-  +'<p class="how">Це оцінка за роздрібними цінами сайту, не собівартість. <b>Набори</b> оцінено за складом (твіллі + резинка, твіллі + хустка чи паше, маска + резинка) за цінами сайту, але в суму складу їх не додано: у БІмп набір — це комплект, його кількість рахується з наявних складових на тому ж складі. Перевірено на залишках'+(D.sets_at?' від '+esc(D.sets_at):'')+': майже в кожному рядку кількість наборів дорівнює залишку твіллі або меншій зі складових. Тобто це ті самі вироби, що вже пораховані поштучно; додати набори до суми означало б порахувати їх двічі. «Без ціни на сайті» — пакування, коробки, тканина, чохли, штучний шовк тощо: у суму не входять.</p>'},
+  +'<p class="how">'+(D.stock_at?'Залишки складів — БІмп станом на '+esc(D.stock_at)+'. ':'')+'Це оцінка за роздрібними цінами сайту, не собівартість. <b>Набори</b> оцінено за складом (твіллі + резинка, твіллі + хустка чи паше, маска + резинка) за цінами сайту, але в суму складу їх не додано й додавати не можна: у БІмп набір — це комплект, а не окремий товар на полиці. Його кількість рахується з наявних складових на тому ж складі, і одна твіллі входить одразу в кілька наборів (з резинкою, з паше, з хусткою 65 і 88)'+(D.sets_real?': за '+n0(sum(s,'sets'))+' наборами стоїть '+n0(D.sets_real)+' твіллі й масок':'')+'. Ці твіллі, маски й резинки вже пораховані поштучно. У частини наборів другої складової (хустки) на складі немає, тож оцінка наборів — це стеля того, що можна було б зібрати, а не вартість наявного товару. «Без ціни на сайті» — пакування, коробки, тканина, чохли, штучний шовк тощо: у суму не входять.</p>'},
  cost(){const c=D.costs;return '<p class="how">Від цих чисел рахується весь звіт. <b>Матеріали</b> — собівартість одиниці без пошиття: '+(c.estimate?'зараз це оцінка на око.':'середня собівартість виду за БІмп (за залишками на дату знімка). Оцінками лишаються: хустка 75 зі штучного шовку (собівартості в БІмп і ставки пошиття немає) та відсоток для кілець, пакування й дизайну.')+' <b>Пошиття</b> — ставки за одиницю. Після «Зберегти» всі таблиці перераховуються.</p>'
   +'<div class="grid"><div class="box"><h3>Собівартість одиниці, грн</h3><div class="f"><span class="h">Вид товару</span><span class="h" style="text-align:right">Матеріали</span><span class="h" style="text-align:right">Пошиття</span>'
   +D.kinds.map(k=>'<span>'+esc(k)+' <span class="n">· продано '+n0(D.sold[k]||0)+' шт</span></span><input class="v" inputmode="decimal" data-p="material" data-k="'+esc(k)+'" value="'+c.material[k]+'"><input class="v" inputmode="decimal" data-p="sewing" data-k="'+esc(k)+'" value="'+c.sewing[k]+'">').join('')+'</div></div>'
@@ -294,6 +323,7 @@ function draw(){$('tabs').innerHTML=TABS.map(([k,l])=>'<button data-t="'+k+'"'+(
  $('view').innerHTML=V[TAB]()}
 async function load(){const r=await api('/api/b2b',{cache:'no-store'});D=await r.json();draw()}
 $('tabs').onclick=e=>{const t=e.target.dataset.t;if(t){TAB=t;draw()}};
+$('view').addEventListener('click',e=>{const b=e.target.closest('[data-dir]');if(!b||!D||!D.dirs)return;const d=b.dataset.dir;if(d==='*')SEL=new Set(D.dirs.map(x=>x.src));else if(d==='b2b')SEL=new Set(D.dirs.filter(x=>x.b2b).map(x=>x.src));else SEL.has(d)?SEL.delete(d):SEL.add(d);draw()});
 $('view').onclick=async e=>{if(e.target.id!=='save'&&e.target.id!=='reset')return;const body=e.target.id==='reset'?{reset:true}:{material:{},sewing:{},estimate:$('estim').checked};
  if(e.target.id==='reset'&&!confirm('Повернути початкові числа собівартості й зарплат?'))return;
  if(!body.reset){document.querySelectorAll('input[data-p]').forEach(i=>body[i.dataset.p][i.dataset.k]=i.value.replace(',','.').trim());document.querySelectorAll('input[data-s]').forEach(i=>body[i.dataset.s]=i.dataset.s==='m2_client'?i.value.trim():i.value.replace(',','.').trim())}

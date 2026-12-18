@@ -1240,7 +1240,7 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path in ("/api/sync", "/api/popup", "/api/popup/install", "/api/promo", "/api/promo/toggle", "/api/promo/update", "/api/promo/archive", "/api/promo/delete", "/api/discounts", "/api/discounts/rollback", "/api/discounts/pages", "/discounts/pdf", "/api/discounts/drafts", "/api/discounts/drafts/delete", "/api/customers/refresh") and not self.keyed(q): return self.need_key()
         if u.path == "/api/customers/refresh": return self.api(lambda: customerspanel.refresh(full=q.get("full") == "1"))
         if u.path in ("/api/b2b/costs", "/api/b2b/snapshot"):
-            if u.path != "/api/b2b/snapshot" and not self.keyed(q): return self.need_key()   # TEMP: snapshot upload open for one upload, reverted right after
+            if not self.keyed(q): return self.need_key()
             try:
                 if u.path == "/api/b2b/snapshot": return self.send_json(b2bpanel.save_snapshot(data))
                 return self.send_json(b2bpanel.save_costs(json.loads(data.decode("utf-8") or "{}")))

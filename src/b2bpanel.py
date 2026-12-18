@@ -8,7 +8,7 @@ shipments and its items by kind, and the stock of every warehouse. Costs live in
 the share for other goods and the managers' pay; a snapshot may bring a first set of them (`costs`), used only while nothing was saved
 on the «Собівартість» tab. The report is computed here from both files on every request.
 Mounted by src/deck-editor.py: GET /b2b, GET /api/b2b, POST /api/b2b/costs, POST /api/b2b/snapshot — all behind the key."""
-import collections, json, pathlib, time
+import collections, datetime, json, pathlib, time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DIR = ROOT / "data" / "b2b"
 SNAP, COSTS = DIR / "snapshot.json", DIR / "costs.json"
@@ -89,6 +89,7 @@ def report():
     if not s: return dict(ok=True, empty=True, costs=c, kinds=KINDS)
     unit = {k: c["sewing"].get(k, 0) + c["material"].get(k, 0) for k in KINDS}
     rows, unpaid, prepaid, sold = [], [], [], collections.Counter()
+    by_kind = collections.defaultdict(lambda: dict(qty=0.0, sales=0.0, sew=0.0, mat=0.0))
     skipped = collections.Counter()
     for o in s["orders"]:
         shipped = sum(a for _, a in o["reals"]); paid = float(o.get("paid") or 0)
@@ -108,39 +109,60 @@ def report():
             unpaid.append(dict(order=o["id"], client=o["client"], src=o["src"], date=max(d for d, _ in o["reals"]), shipped=shipped, paid=paid, debt=shipped - paid, crm=o.get("crm"), flag=False))
             if paid <= 0.5: continue
             part = paid / shipped            # a partly paid order counts by its paid share
-        for k, q, _ in o["items"]: sold[k] += q * part
+        for k, q, line in o["items"]:
+            sold[k] += q * part; y = by_kind[k if k in unit else "інше"]; y["qty"] += q * part; y["sales"] += line * part
+            y["sew"] += c["sewing"].get(k, 0) * q * part; y["mat"] += (c["material"].get(k, 0) * q if k in unit else line * c["other_pct"] / 100) * part
         for d, a in o["reals"]:
             w = a / shipped * part
             rows.append(dict(month=d[:7], client=o["client"], src=o["src"], order=o["id"], sales=a * part, sew=sew * w, mat=mat * w))
     months = sorted({r["month"] for r in rows} | {f"{y}-{m:02d}" for y in (2025, 2026) for m in range(1, 13)})
     by_m = {m: dict(sales=0.0, sew=0.0, mat=0.0, clients=set()) for m in months}
-    by_cm, by_c = {}, {}
+    by_cm, by_c, by_src = {}, {}, {}
     for r in rows:
         x = by_m[r["month"]]; x["sales"] += r["sales"]; x["sew"] += r["sew"]; x["mat"] += r["mat"]; x["clients"].add(r["client"])
         for key, store in (((r["client"], r["month"]), by_cm), (r["client"], by_c)):
-            y = store.setdefault(key, dict(sales=0.0, sew=0.0, mat=0.0, orders=set(), src=r["src"])); y["sales"] += r["sales"]; y["sew"] += r["sew"]; y["mat"] += r["mat"]; y["orders"].add(r["order"])
+            y = store.setdefault(key, dict(sales=0.0, sew=0.0, mat=0.0, orders=set(), src=r["src"])); y["sales"] += r["sales"]; y["sew"] += r["sew"]; y["mat"] += r["mat"]; y["orders"].add(r["order"]); y.setdefault("srcs", set()).add(r["src"])
+        z = by_src.setdefault(r["src"], dict(sales=0.0, sew=0.0, mat=0.0, orders=set(), clients=set())); z["sales"] += r["sales"]; z["sew"] += r["sew"]; z["mat"] += r["mat"]; z["orders"].add(r["order"]); z["clients"].add(r["client"])
     def pay1(m): return c["m1_base"] + c["m1_pct"] / 100 * by_m[m]["sales"]
     def pay2(m): return c["m2_pay"] if m >= c["m2_from"] else 0
     monthly = []
     for m in months:
         x = by_m[m]; a, b = pay1(m), pay2(m)
         monthly.append(dict(month=m, sales=x["sales"], sew=x["sew"], mat=x["mat"], pay1=a, pay2=b, profit=x["sales"] - x["sew"] - x["mat"] - a - b, clients=len(x["clients"])))
-    clients = [dict(client=k, src=v["src"], sales=v["sales"], sew=v["sew"], mat=v["mat"], profit=v["sales"] - v["sew"] - v["mat"], orders=len(v["orders"]),
-                    months={m: by_cm[(k, m)]["sales"] for m in months if (k, m) in by_cm}) for k, v in by_c.items()]
-    clients.sort(key=lambda r: -r["sales"])
-    client_months = [dict(client=k[0], month=k[1], src=v["src"], sales=v["sales"], sew=v["sew"], mat=v["mat"], profit=v["sales"] - v["sew"] - v["mat"], orders=len(v["orders"])) for k, v in sorted(by_cm.items())]
-    key = str(c["m2_client"]).lower(); own = []
+    key = str(c["m2_client"]).lower()
+    def is_own(cl): return bool(key) and key in cl.lower()
+    def divisor(m):   # clients that share manager №1's pay in a month; manager №2's client is among them from his first month, with or without sales
+        n = len(by_m[m]["clients"])
+        if key and m >= c["m2_from"] and not any(is_own(cl) for cl in by_m[m]["clients"]): n += 1
+        return max(n, 1)
+    def pays(cl, m): return pay1(m) / divisor(m) + (pay2(m) if is_own(cl) else 0)   # the pay a client carries in a month
+    client_months = [dict(client=k[0], month=k[1], src=" + ".join(sorted(v["srcs"])), sales=v["sales"], sew=v["sew"], mat=v["mat"], profit=v["sales"] - v["sew"] - v["mat"], pay=pays(*k),
+                          net=v["sales"] - v["sew"] - v["mat"] - pays(*k), orders=len(v["orders"])) for k, v in sorted(by_cm.items())]
+    own = []
     for m in months:
         if m < c["m2_from"] or not key: continue
-        mine = [v for (cl, mm), v in by_cm.items() if mm == m and key in cl.lower()]
+        mine = [v for (cl, mm), v in by_cm.items() if mm == m and is_own(cl)]
         sales, sew, mat = (sum(v[f] for v in mine) for f in ("sales", "sew", "mat"))
-        n = len(by_m[m]["clients"] | {key}) if not mine else len(by_m[m]["clients"])   # the client is in the divisor in a month without sales too
-        share = pay1(m) / max(n, 1)
-        own.append(dict(month=m, sales=sales, sew=sew, mat=mat, pay2=c["m2_pay"], share=share, n=n, profit=sales - sew - mat - c["m2_pay"] - share))
+        share = pay1(m) / divisor(m)
+        own.append(dict(month=m, sales=sales, sew=sew, mat=mat, pay2=c["m2_pay"], share=share, n=divisor(m), profit=sales - sew - mat - c["m2_pay"] - share))
+    idle = sum(o["pay2"] + o["share"] for o in own if not o["sales"])   # his months without a sale still cost his pay and the share
+    clients = []
+    for k, v in by_c.items():
+        pay = sum(r["pay"] for r in client_months if r["client"] == k) + (idle if is_own(k) else 0)
+        clients.append(dict(client=k, src=" + ".join(sorted(v["srcs"])), sales=v["sales"], sew=v["sew"], mat=v["mat"], profit=v["sales"] - v["sew"] - v["mat"], pay=pay, net=v["sales"] - v["sew"] - v["mat"] - pay,
+                            orders=len(v["orders"]), months={m: by_cm[(k, m)]["sales"] for m in months if (k, m) in by_cm}))
+    clients.sort(key=lambda r: -r["sales"])
+    try: at = datetime.date.fromisoformat(str(s.get("at"))[:10])
+    except ValueError: at = None
+    for u in unpaid: u["days"] = (at - datetime.date.fromisoformat(u["date"])).days if at else None
+    partial = at.strftime("%Y-%m") if at and (at + datetime.timedelta(days=1)).month == at.month else None   # the snapshot's month is not over yet
+    sources = [dict(src=k, sales=v["sales"], sew=v["sew"], mat=v["mat"], orders=len(v["orders"]), clients=len(v["clients"])) for k, v in sorted(by_src.items(), key=lambda kv: -kv[1]["sales"])]
+    kinds_sold = [dict(kind=k, **v) for k, v in sorted(by_kind.items(), key=lambda kv: -kv[1]["sales"])]
     unpaid.sort(key=lambda u: -u["debt"])
     stock = sorted(s["stock"], key=lambda w: -w["sum"])
     return dict(ok=True, at=s.get("at"), uploaded_at=s.get("uploaded_at"), sources=s.get("sources"), costs=c, kinds=KINDS, months=months, monthly=monthly, clients=clients,
-                client_months=client_months, unpaid=unpaid, prepaid=prepaid, own=own, stock=stock, sold={k: round(v, 1) for k, v in sold.items()}, skipped=dict(skipped))
+                client_months=client_months, unpaid=unpaid, prepaid=prepaid, own=own, stock=stock, sold={k: round(v, 1) for k, v in sold.items()}, skipped=dict(skipped),
+                partial=partial, by_src=sources, by_kind=kinds_sold)
 
 
 PAGE = r"""<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -158,53 +180,84 @@ button.go{appearance:none;border:0;border-radius:999px;background:var(--yel);col
 .kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0 0 14px}.kp div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}.kp span{display:block;color:var(--muted);font-size:12.5px}.kp b{display:block;font-weight:500;font-size:21px;margin-top:2px;white-space:nowrap}.kp b.neg{color:var(--bad)}
 .card{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:auto;margin:0 0 14px}table{width:100%;border-collapse:collapse}
 th,td{padding:7px 10px;border-top:1px solid var(--line);text-align:left;font-size:13.5px;white-space:nowrap}th{color:var(--muted);font-weight:500;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;background:#fff;white-space:normal;vertical-align:bottom}
-td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}td.name{white-space:normal;min-width:200px}tr.tot td{font-weight:500;background:#fbf9f5}td.neg{color:var(--bad)}td.est{color:#8a6a00}tr.flag td{background:#fff8e1}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}td.name{white-space:normal;min-width:200px;position:sticky;left:0;background:#fff}tr.flag td.name{background:#fff8e1}tr.tot td{font-weight:500;background:#fbf9f5}td.neg{color:var(--bad)}td.est{color:#8a6a00}tr.flag td{background:#fff8e1}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px}.box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}.box h3{margin:0 0 8px;font-weight:500;font-size:16px}
 .f{display:grid;grid-template-columns:minmax(0,1fr) 96px 96px;gap:6px 10px;align-items:center;font-size:14px}.f .h{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}.f .n{color:var(--muted);font-size:12px}
 input.v{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 8px;font:inherit;font-size:14px;text-align:right;background:#fbf9f5}input.v:focus{outline:2px solid var(--yel);border-color:transparent;background:#fff}
 .f2{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:8px 10px;align-items:center;font-size:14px}
 .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0 0}.msg{font-size:13.5px}.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}
+.ins{margin:0;padding-left:20px}.ins li{margin:0 0 8px;font-size:14.5px;max-width:980px}
 .empty{padding:28px;text-align:center;color:var(--muted)}
 @media(max-width:700px){main{padding:16px 12px 40px}}
 </style></head><body><main>
-<div class="hd"><h1>B2B: продажі й склади</h1><span class="hid" id="at"></span><span class="sp"></span><label class="ghost">Завантажити знімок даних<input type="file" id="file" accept="application/json,.json" hidden></label><button class="ghost" id="csv">Завантажити CSV</button></div>
-<p class="how">Партнери (продажі) й корпоративні клієнти, 2025–2026. У продажі входить лише відвантажене й оплачене; місяць — за датою реалізації в БІмп. Замовлення й клієнти — з KeyCRM, відвантаження, оплати й залишки складів — з БІмп, ціни складів — із сайту без знижок і без наборів. Shopify не враховано. Дані службові: сторінка за ключем.</p>
+<div class="hd"><h1>B2B: продажі й склади</h1><span class="hid" id="at"></span><span class="sp"></span><label class="ghost">Оновити дані (файл знімка)<input type="file" id="file" accept="application/json,.json" hidden></label><button class="ghost" id="csv">Зберегти таблиці (CSV)</button></div>
+<p class="how">Партнери (продажі) й корпоративні клієнти, 2025–2026. У продажі входить лише відвантажене й оплачене; місяць — за датою документа реалізації в БІмп (у партнерів це зазвичай звіт про продажі попереднього місяця). Коли надходить оплата за старе відвантаження, сума того місяця зростає. Чистий прибуток тут — після матеріалів, пошиття й зарплат менеджерів; податки, пакування й доставка не враховані. Усі суми — в гривнях. Замовлення й клієнти — з KeyCRM, відвантаження, оплати й залишки складів — з БІмп, ціни складів — із сайту без знижок і без наборів. Shopify не враховано. Дані службові: сторінка за ключем.</p>
 <div class="warn" id="warn" hidden></div>
 <div class="tabs" id="tabs"></div><div id="view"></div>
 <script>
 const KEY=new URLSearchParams(location.search).get('key')||'';const api=(u,o={})=>fetch(u+(KEY?(u.includes('?')?'&':'?')+'key='+encodeURIComponent(KEY):''),o);const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[<>&"]/g,m=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[m]));const n0=v=>Math.round(v).toLocaleString('uk-UA');
-let D=null,TAB='sum';const TABS=[['sum','Зведення'],['cli','Клієнти'],['cm','Клієнти по місяцях'],['debt','Не оплачено'],['own','Клієнт менеджера №2'],['stock','Склади'],['cost','Собівартість']];
+let D=null,TAB='sum';const TABS=[['sum','Зведення'],['ana','Аналіз'],['cli','Клієнти'],['cm','Клієнти по місяцях'],['debt','Не оплачено'],['own','Клієнт менеджера №2'],['stock','Склади'],['cost','Собівартість']];
 const td=(v,c)=>'<td class="num'+(v<0?' neg':'')+(c?' '+c:'')+'">'+n0(v)+'</td>';const th=(l,c)=>'<th'+(c?' class="'+c+'"':'')+'>'+l+'</th>';
 const est=()=>D.costs.estimate?' est':'';const sum=(a,k)=>a.reduce((s,r)=>s+(r[k]||0),0);
 const table=(head,rows,tot)=>'<div class="card"><table><tr>'+head+'</tr>'+rows.join('')+(tot||'')+'</table></div>';
 const V={
- sum(){const m=D.monthly,t={s:sum(m,'sales'),w:sum(m,'sew'),mt:sum(m,'mat'),a:sum(m,'pay1'),b:sum(m,'pay2'),p:sum(m,'profit')};const debt=sum(D.unpaid.filter(u=>!u.flag),'debt'),flag=sum(D.unpaid.filter(u=>u.flag),'debt');
-  const y=yr=>{const r=m.filter(x=>x.month.startsWith(yr));return '<div><span>'+yr+': прибуток при продажах '+n0(sum(r,'sales'))+'</span><b class="'+(sum(r,'profit')<0?'neg':'')+'">'+n0(sum(r,'profit'))+'</b></div>'};
-  return '<div class="kp"><div><span>Продажі, грн</span><b>'+n0(t.s)+'</b></div><div><span>Собівартість: матеріали + пошиття</span><b>'+n0(t.mt+t.w)+'</b></div><div><span>Зарплати менеджерів</span><b>'+n0(t.a+t.b)+'</b></div><div><span>Чистий прибуток'+(D.costs.estimate?' (оцінка)':'')+'</span><b class="'+(t.p<0?'neg':'')+'">'+n0(t.p)+'</b></div>'+y('2025')+y('2026')+'<div><span>Заморожено: відвантажено, не оплачено</span><b>'+n0(debt)+'</b></div><div><span>Під питанням: скасовано в CRM</span><b>'+n0(flag)+'</b></div></div>'
+ sum(){const m=D.monthly,t={s:sum(m,'sales'),w:sum(m,'sew'),mt:sum(m,'mat'),a:sum(m,'pay1'),b:sum(m,'pay2'),p:sum(m,'profit')};const live=D.unpaid.filter(u=>!u.flag),fresh=sum(live.filter(u=>u.days!=null&&u.days<=30),'debt'),late=sum(live,'debt')-fresh,flag=sum(D.unpaid.filter(u=>u.flag),'debt'),pm=D.partial;
+  const y=yr=>{const r=m.filter(x=>x.month.startsWith(yr));return '<div><span>'+yr+': прибуток · продажі '+n0(sum(r,'sales'))+'</span><b class="'+(sum(r,'profit')<0?'neg':'')+'">'+n0(sum(r,'profit'))+'</b></div>'};
+  return '<div class="kp"><div><span>Продажі, грн</span><b>'+n0(t.s)+'</b></div><div><span>Собівартість: матеріали + пошиття</span><b>'+n0(t.mt+t.w)+'</b></div><div><span>Зарплати менеджерів</span><b>'+n0(t.a+t.b)+'</b></div><div><span>Чистий прибуток'+(D.costs.estimate?' (оцінка)':'')+'</span><b class="'+(t.p<0?'neg':'')+'">'+n0(t.p)+'</b></div>'+y('2025')+y('2026')+'<div><span>Очікує оплати: до 30 днів</span><b>'+n0(fresh)+'</b></div><div><span>Прострочено: понад 30 днів</span><b class="'+(late>0?'neg':'')+'">'+n0(late)+'</b></div><div><span>Скасовані рахунки з незнятою реалізацією</span><b>'+n0(flag)+'</b></div></div>'
   +table(th('Місяць')+th('Продажі','num')+th('Матеріали','num')+th('Пошиття','num')+th('ЗП менеджера №1','num')+th('ЗП менеджера №2','num')+th('Чистий прибуток','num')+th('Клієнтів','num'),
-   m.map(r=>'<tr><td>'+r.month+'</td>'+td(r.sales)+td(r.mat,est().trim())+td(r.sew)+td(r.pay1)+td(r.pay2)+td(r.profit)+'<td class="num">'+r.clients+'</td></tr>'),
+   m.map(r=>'<tr><td>'+r.month+(r.month===pm?' *':'')+'</td>'+td(r.sales)+td(r.mat,est().trim())+td(r.sew)+td(r.pay1)+td(r.pay2)+td(r.profit)+'<td class="num">'+r.clients+'</td></tr>'),
    '<tr class="tot"><td>Разом</td>'+td(t.s)+td(t.mt)+td(t.w)+td(t.a)+td(t.b)+td(t.p)+'<td class="num">'+D.clients.length+'</td></tr>')
-  +'<p class="how">Не враховано: '+Object.entries(D.skipped).map(([k,v])=>v+' — '+k).join('; ')+'. Частково оплачене замовлення враховано в оплаченій частці.</p>'},
- cli(){const c=D.clients;return table(th('Клієнт')+th('Джерело')+th('Продажі','num')+th('Матеріали','num')+th('Пошиття','num')+th('Прибуток до зарплат','num')+th('Замовлень','num')+D.months.map(m=>th(m.slice(2),'num')).join(''),
-   c.map(r=>'<tr><td class="name">'+esc(r.client)+'</td><td>'+esc(r.src)+'</td>'+td(r.sales)+td(r.mat,est().trim())+td(r.sew)+td(r.profit)+'<td class="num">'+r.orders+'</td>'+D.months.map(m=>'<td class="num">'+(r.months[m]?n0(r.months[m]):'')+'</td>').join('')+'</tr>'),
-   '<tr class="tot"><td>Разом</td><td></td>'+td(sum(c,'sales'))+td(sum(c,'mat'))+td(sum(c,'sew'))+td(sum(c,'profit'))+'<td class="num">'+sum(c,'orders')+'</td>'+D.months.map(m=>td(sum(D.monthly.filter(x=>x.month===m),'sales'))).join('')+'</tr>')},
- cm(){const c=D.client_months;return table(th('Клієнт')+th('Місяць')+th('Джерело')+th('Продаж за місяць','num')+th('Матеріали','num')+th('Пошиття','num')+th('Прибуток до зарплат','num')+th('Замовлень','num'),
-   c.map(r=>'<tr><td class="name">'+esc(r.client)+'</td><td>'+r.month+'</td><td>'+esc(r.src)+'</td>'+td(r.sales)+td(r.mat,est().trim())+td(r.sew)+td(r.profit)+'<td class="num">'+r.orders+'</td></tr>'))},
- debt(){const u=D.unpaid,p=D.prepaid;return '<h2>Відвантажено, але не оплачено</h2>'+table(th('Клієнт')+th('Джерело')+th('Замовлення')+th('Відвантажено')+th('Відвантажено, грн','num')+th('Оплачено, грн','num')+th('Заморожено, грн','num')+th('Статус у CRM')+th('Примітка'),
-   u.map(r=>'<tr'+(r.flag?' class="flag"':'')+'><td class="name">'+esc(r.client)+'</td><td>'+esc(r.src)+'</td><td>№ '+r.order+'</td><td>'+r.date+'</td>'+td(r.shipped)+td(r.paid)+td(r.debt)+'<td>'+esc(r.crm)+'</td><td>'+(r.flag?'Скасовано в CRM, реалізація в БІмп не знята — перевірити повернення':'')+'</td></tr>'),
-   '<tr class="tot"><td>Разом</td><td></td><td></td><td></td>'+td(sum(u,'shipped'))+td(sum(u,'paid'))+td(sum(u,'debt'))+'<td></td><td></td></tr>')
-  +'<h2>Оплачено, але ще не відвантажено</h2>'+(p.length?table(th('Клієнт')+th('Джерело')+th('Замовлення')+th('Дата')+th('Сума, грн','num')+th('Оплачено, грн','num')+th('Статус у CRM'),p.map(r=>'<tr><td class="name">'+esc(r.client)+'</td><td>'+esc(r.src)+'</td><td>№ '+r.order+'</td><td>'+r.date+'</td>'+td(r.sum)+td(r.paid)+'<td>'+esc(r.crm)+'</td></tr>')):'<p class="how">Таких замовлень немає.</p>')},
+  +(pm?'<p class="how">* '+pm+' — неповний місяць: дані до '+esc(D.at)+', звіти партнерів за цей місяць надійдуть пізніше, а зарплати нараховано за повний місяць. Без нього: продажі '+n0(t.s-sum(m.filter(x=>x.month===pm),'sales'))+', чистий прибуток '+n0(t.p-sum(m.filter(x=>x.month===pm),'profit'))+'.</p>':'')+'<p class="how">Не враховано: '+Object.entries(D.skipped).map(([k,v])=>v+' — '+k).join('; ')+'. Частково оплачене замовлення враховано в оплаченій частці.</p>'},
+ ana(){const m=D.monthly,c=D.costs,C=D.clients,S=sum(m,'sales'),W=sum(m,'sew'),M=sum(m,'mat'),A=sum(m,'pay1'),B=sum(m,'pay2'),P=sum(m,'profit');if(!S)return '<p class="how">Продажів у знімку немає.</p>';
+  const pc=v=>(Math.round(v*1000)/10).toLocaleString('uk-UA')+'%',gm=(S-W-M)/S,cm=gm-c.m1_pct/100,be1=cm>0?c.m1_base/cm:0,be2=cm>0?(c.m1_base+c.m2_pay)/cm:0;
+  const act=m.filter(x=>x.sales>0||x.pay1>0),neg=act.filter(x=>x.profit<0),two=m.filter(x=>x.pay2>0),twoOk=two.filter(x=>x.sales>=be2);
+  const top=n=>sum(C.slice(0,n),'sales')/S,loss=C.filter(x=>x.net<0),one=C.filter(x=>x.orders===1),ord=sum(C,'orders');
+  const debt=sum(D.unpaid.filter(u=>!u.flag),'debt'),flag=sum(D.unpaid.filter(u=>u.flag),'debt'),old=D.unpaid.map(u=>u.date).sort()[0];
+  const own=D.own,oS=sum(own,'sales'),oP=sum(own,'profit'),oG=oS-sum(own,'sew')-sum(own,'mat'),oCost=sum(own,'pay2')+sum(own,'share');
+  const age=[[0,30,'до 30 днів'],[31,90,'31–90 днів'],[91,180,'91–180 днів'],[181,1e9,'понад 180 днів']].map(([a,b,l])=>[l,sum(D.unpaid.filter(u=>!u.flag&&u.days>=a&&u.days<=b),'debt')]);
+  const had=y=>C.filter(x=>Object.keys(x.months).some(k=>k.startsWith(y))),c5=had('2025'),c6=had('2026'),kept=c5.filter(x=>c6.includes(x)),fresh6=c6.filter(x=>!c5.includes(x)),steady=C.filter(x=>Object.keys(x.months).length>=6);
+  const yr=y=>{const r=m.filter(x=>x.month.startsWith(y));return {s:sum(r,'sales'),p:sum(r,'profit'),pay:sum(r,'pay1')+sum(r,'pay2')}},y5=yr('2025'),y6=yr('2026');
+  const best=[...m].sort((a,b)=>b.sales-a.sales).slice(0,3),bestShare=sum(best,'sales')/S;
+  const li=[];
+  li.push('<b>Напрям '+(P>0?'прибутковий':'збитковий')+':</b> чистий прибуток '+n0(P)+' грн, це '+pc(P/S)+' від продажів. Сам товар заробляє добре — після матеріалів і пошиття лишається '+pc(gm)+' від продажів; майже все інше забирають зарплати ('+pc((A+B)/S)+' від продажів).');
+  if(y5.s&&y6.s)li.push('<b>Рік до року:</b> продажі '+n0(y5.s)+' → '+n0(y6.s)+' ('+(y6.s>=y5.s?'+':'')+pc(y6.s/y5.s-1)+'), прибуток '+n0(y5.p)+' → '+n0(y6.p)+', зарплати '+n0(y5.pay)+' → '+n0(y6.pay)+'.');
+  li.push('<b>Точка беззбитковості:</b> '+n0(be1)+' грн продажів на місяць з одним менеджером'+(c.m2_pay?' і '+n0(be2)+' грн — із двома':'')+'. Збиткових місяців: '+neg.length+' із '+act.length+'.'+(two.length?' З двома менеджерами поріг пройдено: '+twoOk.length+' міс. із '+two.length+'.':''));
+  if(own.length)li.push('<b>Менеджер №2 і його клієнт:</b> за '+own.length+' міс. витрати '+n0(oCost)+' грн, продажі клієнту '+n0(oS)+' грн, заробіток на товарі '+n0(oG)+' грн — результат '+n0(oP)+' грн. Щоб він окупався, клієнт має купувати на '+n0(gm>0?(c.m2_pay+sum(own,'share')/own.length)/gm:0)+' грн на місяць.');
+  li.push('<b>Залежність від великих клієнтів:</b> найбільший клієнт дає '+pc(top(1))+' продажів, 5 найбільших — '+pc(top(5))+', 10 найбільших — '+pc(top(10))+'. Три найсильніші місяці ('+best.map(x=>x.month).join(', ')+') — це '+pc(bestShare)+' усіх продажів: прибуток роблять великі разові замовлення.');
+  li.push('<b>Клієнти, що не покривають свою частку зарплат:</b> '+loss.length+' із '+C.length+', разом '+n0(sum(loss,'net'))+' грн. Це не означає, що їх треба прибрати, — але менеджер витрачає на них час, який не окупається.');
+  li.push('<b>Постійні й разові:</b> постійних клієнтів (купували в шести й більше місяцях) — '+steady.length+', вони дали '+pc(sum(steady,'sales')/S)+' продажів; разових (одне замовлення) — '+one.length+', це '+pc(sum(one,'sales')/S)+' продажів.'+(c5.length&&c6.length?' Із '+c5.length+' клієнтів 2025 року у 2026 купували '+kept.length+'; нових у 2026 — '+fresh6.length+' (вони дали '+n0(sum(fresh6,'sales'))+' грн).':''));
+  if(debt+flag>0)li.push('<b>Гроші в дорозі:</b> відвантажено й не оплачено '+n0(debt)+' грн ('+pc(debt/S)+' від продажів), ще '+n0(flag)+' грн — замовлення, скасовані в CRM без повернення в БІмп. Найстаріше відвантаження без оплати — '+old+'.');
+  return '<div class="kp"><div><span>Заробіток на товарі до зарплат</span><b>'+pc(gm)+'</b></div><div><span>Зарплати від продажів</span><b>'+pc((A+B)/S)+'</b></div><div><span>Чистий прибуток від продажів</span><b class="'+(P<0?'neg':'')+'">'+pc(P/S)+'</b></div><div><span>Беззбитковість, грн на місяць</span><b>'+n0(c.m2_pay?be2:be1)+'</b></div><div><span>Збиткових місяців</span><b>'+neg.length+' із '+act.length+'</b></div><div><span>Частка 5 найбільших клієнтів</span><b>'+pc(top(5))+'</b></div></div>'
+  +'<div class="box" style="margin:0 0 14px"><h3>Висновки</h3><ul class="ins">'+li.map(x=>'<li>'+x+'</li>').join('')+'</ul></div>'
+  +'<h2>Куди йде кожна гривня продажів</h2>'+table(th('Стаття')+th('Сума, грн','num')+th('Частка продажів','num'),[['Продажі',S],['Матеріали',-M],['Пошиття',-W],['Зарплата менеджера №1',-A],['Зарплата менеджера №2',-B],['Чистий прибуток',P]].map(([l,v],i)=>'<tr'+(i===5?' class="tot"':'')+'><td>'+l+'</td>'+td(v)+'<td class="num">'+pc(v/S)+'</td></tr>'))
+  +'<h2>За джерелом</h2>'+table(th('Джерело')+th('Клієнтів','num')+th('Замовлень','num')+th('Продажі, грн','num')+th('Середнє замовлення, грн','num')+th('Прибуток до зарплат, грн','num')+th('Заробіток на товарі','num'),
+   D.by_src.map(v=>'<tr><td>'+esc(v.src)+'</td><td class="num">'+v.clients+'</td><td class="num">'+v.orders+'</td>'+td(v.sales)+td(v.sales/Math.max(v.orders,1))+td(v.sales-v.mat-v.sew)+'<td class="num">'+pc((v.sales-v.mat-v.sew)/v.sales)+'</td></tr>'))
+  +'<h2>За видом товару</h2>'+table(th('Вид')+th('Продано, шт','num')+th('Продажі, грн','num')+th('Матеріали, грн','num')+th('Пошиття, грн','num')+th('Заробіток на товарі, грн','num')+th('Заробіток на товарі','num'),D.by_kind.map(v=>'<tr><td>'+esc(v.kind)+'</td>'+td(v.qty)+td(v.sales)+td(v.mat)+td(v.sew)+td(v.sales-v.mat-v.sew)+'<td class="num">'+(v.sales?pc((v.sales-v.mat-v.sew)/v.sales):'')+'</td></tr>'))
+  +'<p class="how">Продажі за видом — за цінами замовлень у CRM, тому сума може трохи відрізнятися від відвантаженого.</p>'
+  +'<h2>Неоплачені відвантаження за віком</h2>'+table(th('Вік')+th('Сума, грн','num'),age.map(([l,v])=>'<tr><td>'+l+'</td>'+td(v)+'</tr>').concat(['<tr><td>Скасовані рахунки з незнятою реалізацією</td>'+td(flag)+'</tr>']))
+  +'<h2>Клієнти за чистим прибутком</h2>'+table(th('Клієнт')+th('Джерело')+th('Продажі, грн','num')+th('Частка продажів','num')+th('Замовлень','num')+th('Прибуток до зарплат, грн','num')+th('Частка зарплат, грн','num')+th('Чистий прибуток, грн','num'),
+   [...C].sort((a,b)=>b.net-a.net).map(r=>'<tr><td class="name">'+esc(r.client)+'</td><td>'+esc(r.src)+'</td>'+td(r.sales)+'<td class="num">'+pc(r.sales/S)+'</td><td class="num">'+r.orders+'</td>'+td(r.profit)+td(r.pay)+td(r.net)+'</tr>'))
+  +'<p class="how">Частка зарплат клієнта: зарплата менеджера №1 за місяць ділиться порівну між клієнтами з продажами в цьому місяці; зарплата менеджера №2 повністю лягає на його клієнта. Сума чистого прибутку клієнтів дорівнює чистому прибутку напряму.</p>'},
+ cli(){const c=D.clients;return table(th('Клієнт')+th('Джерело')+th('Продажі','num')+th('Матеріали','num')+th('Пошиття','num')+th('Прибуток до зарплат','num')+th('Частка зарплат','num')+th('Чистий прибуток','num')+th('Замовлень','num')+D.months.map(m=>th(m.slice(5)+'.'+m.slice(2,4),'num')).join(''),
+   c.map(r=>'<tr><td class="name">'+esc(r.client)+'</td><td>'+esc(r.src)+'</td>'+td(r.sales)+td(r.mat,est().trim())+td(r.sew)+td(r.profit)+td(r.pay)+td(r.net)+'<td class="num">'+r.orders+'</td>'+D.months.map(m=>'<td class="num">'+(r.months[m]?n0(r.months[m]):'')+'</td>').join('')+'</tr>'),
+   '<tr class="tot"><td>Разом</td><td></td>'+td(sum(c,'sales'))+td(sum(c,'mat'))+td(sum(c,'sew'))+td(sum(c,'profit'))+td(sum(c,'pay'))+td(sum(c,'net'))+'<td class="num">'+sum(c,'orders')+'</td>'+D.months.map(m=>td(sum(D.monthly.filter(x=>x.month===m),'sales'))).join('')+'</tr>')},
+ cm(){const c=D.client_months;return table(th('Клієнт')+th('Місяць')+th('Джерело')+th('Продаж за місяць','num')+th('Матеріали','num')+th('Пошиття','num')+th('Прибуток до зарплат','num')+th('Частка зарплат','num')+th('Чистий прибуток','num')+th('Замовлень','num'),
+   c.map(r=>'<tr><td class="name">'+esc(r.client)+'</td><td>'+r.month+'</td><td>'+esc(r.src)+'</td>'+td(r.sales)+td(r.mat,est().trim())+td(r.sew)+td(r.profit)+td(r.pay)+td(r.net)+'<td class="num">'+r.orders+'</td></tr>'),'<tr class="tot"><td>Разом</td><td></td><td></td>'+td(sum(c,'sales'))+td(sum(c,'mat'))+td(sum(c,'sew'))+td(sum(c,'profit'))+td(sum(c,'pay'))+td(sum(c,'net'))+'<td></td></tr>')+(sum(D.clients,'pay')-sum(c,'pay')>1?'<p class="how">У таблиці немає місяців, коли клієнт менеджера №2 нічого не купив. Витрати на нього за ці місяці — '+n0(sum(D.clients,'pay')-sum(c,'pay'))+' грн — враховано у вкладках «Клієнти» та «Клієнт менеджера №2».</p>':'')},
+ debt(){const u=D.unpaid,p=D.prepaid,ST={canceled:'Скасовано',completed:'Виконано',did_not_arrange_price:'Не влаштувала ціна'},st=v=>esc(ST[v]||v);return '<h2>Відвантажено, але не оплачено</h2>'+table(th('Клієнт')+th('Джерело')+th('Замовлення')+th('Дата відвантаження')+th('Днів без оплати','num')+th('Відвантажено, грн','num')+th('Оплачено, грн','num')+th('Заморожено, грн','num')+th('Статус у CRM')+th('Примітка'),
+   u.map(r=>'<tr'+(r.flag?' class="flag"':'')+'><td class="name">'+esc(r.client)+'</td><td>'+esc(r.src)+'</td><td>№ '+r.order+'</td><td>'+r.date+'</td><td class="num">'+(r.days??'')+'</td>'+td(r.shipped)+td(r.paid)+td(r.debt)+'<td>'+st(r.crm)+'</td><td>'+(r.flag?'Рахунок скасовано в CRM, а реалізація в БІмп не знята — виправити в обліку':'')+'</td></tr>'),
+   '<tr class="tot"><td>Разом</td><td></td><td></td><td></td><td></td>'+td(sum(u,'shipped'))+td(sum(u,'paid'))+td(sum(u,'debt'))+'<td></td><td></td></tr>')
+  +'<p class="how">Оплати беруться з БІмп за кожним замовленням окремо. Якщо клієнт заплатив одним платежем за кілька рахунків і оплату рознесено на інше замовлення, рахунок потрапить сюди, хоча боргу немає — такі рядки варто звірити.</p><h2>Оплачено без документа реалізації</h2>'+(p.length?table(th('Клієнт')+th('Джерело')+th('Замовлення')+th('Дата')+th('Сума, грн','num')+th('Оплачено, грн','num')+th('Статус у CRM'),p.map(r=>'<tr><td class="name">'+esc(r.client)+'</td><td>'+esc(r.src)+'</td><td>№ '+r.order+'</td><td>'+r.date+'</td>'+td(r.sum)+td(r.paid)+'<td>'+st(r.crm)+'</td></tr>')):'<p class="how">Таких замовлень немає.</p>')},
  own(){const o=D.own;if(!D.costs.m2_client)return '<p class="how">Клієнта менеджера №2 не вказано — додайте його назву на вкладці «Собівартість».</p>';return '<p class="how">Клієнт менеджера №2: «'+esc(D.costs.m2_client)+'» (пошук за назвою). У витрати входить його зарплата з '+D.costs.m2_from+' і рівна частка зарплати менеджера №1: зарплата місяця, поділена на кількість клієнтів із продажами в цьому місяці.</p>'
-  +table(th('Місяць')+th('Продажі клієнту','num')+th('Матеріали','num')+th('Пошиття','num')+th('ЗП менеджера №2','num')+th('Частка ЗП №1','num')+th('Клієнтів у місяці','num')+th('Результат','num'),
+  +table(th('Місяць')+th('Продажі клієнту','num')+th('Матеріали','num')+th('Пошиття','num')+th('ЗП менеджера №2','num')+th('Частка ЗП №1','num')+th('На скільки клієнтів ділиться ЗП №1','num')+th('Результат клієнта після зарплат','num'),
    o.map(r=>'<tr><td>'+r.month+'</td>'+td(r.sales)+td(r.mat,est().trim())+td(r.sew)+td(r.pay2)+td(r.share)+'<td class="num">'+r.n+'</td>'+td(r.profit)+'</tr>'),
    '<tr class="tot"><td>Разом</td>'+td(sum(o,'sales'))+td(sum(o,'mat'))+td(sum(o,'sew'))+td(sum(o,'pay2'))+td(sum(o,'share'))+'<td></td>'+td(sum(o,'profit'))+'</tr>')},
- stock(){const s=D.stock.filter(w=>w.qty||w.sets||w.other),q=sum(s,'qty'),v=sum(s,'sum');return '<div class="kp"><div><span>Товару, шт</span><b>'+n0(q)+'</b></div><div><span>Без знижки, грн</span><b>'+n0(v)+'</b></div><div><span>Зі знижкою 30%</span><b>'+n0(v*.7)+'</b></div><div><span>Зі знижкою 40%</span><b>'+n0(v*.6)+'</b></div><div><span>Зі знижкою 50%</span><b>'+n0(v*.5)+'</b></div></div>'
-  +table(th('Склад')+th('Товару, шт','num')+th('Без знижки, грн','num')+th('Зі знижкою 30%','num')+th('Зі знижкою 40%','num')+th('Зі знижкою 50%','num')+th('Набори (не враховано), шт','num')+th('Без ціни на сайті, од.','num'),
+ stock(){const s=D.stock.filter(w=>w.qty||w.sets||w.other),q=sum(s,'qty'),v=sum(s,'sum');return '<div class="kp"><div><span>Товару, шт</span><b>'+n0(q)+'</b></div><div><span>За цінами сайту, грн</span><b>'+n0(v)+'</b></div><div><span>Зі знижкою 30%</span><b>'+n0(v*.7)+'</b></div><div><span>Зі знижкою 40%</span><b>'+n0(v*.6)+'</b></div><div><span>Зі знижкою 50%</span><b>'+n0(v*.5)+'</b></div></div>'
+  +table(th('Склад')+th('Товару, шт','num')+th('За цінами сайту, грн','num')+th('Зі знижкою 30%','num')+th('Зі знижкою 40%','num')+th('Зі знижкою 50%','num')+th('Набори (не враховано), шт','num')+th('Без ціни на сайті, шт або м','num'),
    s.map(w=>'<tr><td class="name">'+esc(w.name)+'</td>'+td(w.qty)+td(w.sum)+td(w.sum*.7)+td(w.sum*.6)+td(w.sum*.5)+td(w.sets)+td(w.other)+'</tr>'),
    '<tr class="tot"><td>Разом</td>'+td(q)+td(v)+td(v*.7)+td(v*.6)+td(v*.5)+td(sum(s,'sets'))+td(sum(s,'other'))+'</tr>')
-  +'<p class="how">Ціна — роздрібна з сайту. Набори не враховано: у БІмп вони обліковуються окремо від складових. «Без ціни на сайті» — пакування, коробки, тканина, чохли, штучний шовк тощо: у суму не входять.</p>'},
- cost(){const c=D.costs;return '<p class="how">Від цих чисел рахується весь звіт. <b>Матеріали</b> — шовк і друк на одиницю, без пошиття: зараз це оцінка на око, бо БІмп не віддає собівартість цьому обліковому запису. <b>Пошиття</b> — ставки за одиницю. Після «Зберегти» всі таблиці перераховуються.</p>'
+  +'<p class="how">Це оцінка за роздрібними цінами сайту, не собівартість. Набори не враховано: у БІмп вони обліковуються окремо від складових. «Без ціни на сайті» — пакування, коробки, тканина, чохли, штучний шовк тощо: у суму не входять.</p>'},
+ cost(){const c=D.costs;return '<p class="how">Від цих чисел рахується весь звіт. <b>Матеріали</b> — собівартість одиниці без пошиття: '+(c.estimate?'зараз це оцінка на око.':'середня собівартість виду за БІмп (за залишками на дату знімка). Оцінками лишаються: хустка 75 зі штучного шовку (собівартості в БІмп і ставки пошиття немає) та відсоток для кілець, пакування й дизайну.')+' <b>Пошиття</b> — ставки за одиницю. Після «Зберегти» всі таблиці перераховуються.</p>'
   +'<div class="grid"><div class="box"><h3>Собівартість одиниці, грн</h3><div class="f"><span class="h">Вид товару</span><span class="h" style="text-align:right">Матеріали</span><span class="h" style="text-align:right">Пошиття</span>'
   +D.kinds.map(k=>'<span>'+esc(k)+' <span class="n">· продано '+n0(D.sold[k]||0)+' шт</span></span><input class="v" inputmode="decimal" data-p="material" data-k="'+esc(k)+'" value="'+c.material[k]+'"><input class="v" inputmode="decimal" data-p="sewing" data-k="'+esc(k)+'" value="'+c.sewing[k]+'">').join('')+'</div></div>'
   +'<div class="box"><h3>Інше й зарплати</h3><div class="f2"><span>Кільця, коробки, пакування, дизайн: собівартість, % від ціни продажу</span><input class="v" inputmode="decimal" data-s="other_pct" value="'+c.other_pct+'">'
@@ -214,9 +267,9 @@ const V={
   +'<div class="bar"><button class="go" id="save">Зберегти й перерахувати</button><button class="ghost" id="reset">Повернути початкові</button><span class="msg" id="msg"></span></div>'
   +(c.saved_at?'<p class="hid" style="margin:10px 0 0">Останнє збереження: '+esc(c.saved_at)+'</p>':'')+'</div></div>'}};
 function draw(){$('tabs').innerHTML=TABS.map(([k,l])=>'<button data-t="'+k+'"'+(k===TAB?' class="on"':'')+'>'+l+'</button>').join('');
- if(!D||D.empty){$('view').innerHTML='<div class="card"><div class="empty">Даних ще немає. Натисніть «Завантажити знімок даних» і виберіть файл знімка.</div></div>';$('warn').hidden=true;return}
+ if(!D||D.empty){$('view').innerHTML='<div class="card"><div class="empty">Даних ще немає. Натисніть «Оновити дані (файл знімка)» і виберіть файл знімка.</div></div>';$('warn').hidden=true;return}
  $('at').textContent='Дані станом на '+(D.at||'—')+(D.uploaded_at?' · завантажено '+D.uploaded_at:'');
- $('warn').hidden=!D.costs.estimate;$('warn').innerHTML='<b>Собівартість матеріалів — оцінка на око.</b> БІмп не віддає собівартість, тому прибуток у таблицях приблизний. Числа правляться на вкладці «Собівартість».';
+ $('warn').hidden=!D.costs.estimate;$('warn').innerHTML='<b>Собівартість матеріалів — оцінка на око.</b> Прибуток у таблицях приблизний. Числа правляться на вкладці «Собівартість».';
  $('view').innerHTML=V[TAB]()}
 async function load(){const r=await api('/api/b2b',{cache:'no-store'});D=await r.json();draw()}
 $('tabs').onclick=e=>{const t=e.target.dataset.t;if(t){TAB=t;draw()}};
@@ -226,7 +279,7 @@ $('view').onclick=async e=>{if(e.target.id!=='save'&&e.target.id!=='reset')retur
  e.target.disabled=true;const r=await api('/api/b2b/costs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();
  if(!d.ok){e.target.disabled=false;$('msg').textContent=d.error||'Помилка';$('msg').className='msg bad';return}D=d;draw();const m=$('msg');if(m){m.textContent='Збережено, звіт перераховано.';m.className='msg ok'}};
 $('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const r=await api('/api/b2b/snapshot',{method:'POST',headers:{'Content-Type':'application/json'},body:await f.text()});const d=await r.json();e.target.value='';if(!d.ok){alert(d.error||'Помилка');return}D=d;draw()};
-$('csv').onclick=()=>{if(!D||D.empty)return;const t=document.querySelector('#view table');if(!t)return;const rows=[...t.rows].map(r=>[...r.cells].map(c=>'"'+c.textContent.replace(/ | /g,'').replace(/"/g,'""')+'"').join(';'));
+$('csv').onclick=()=>{if(!D||D.empty)return;const ts=[...document.querySelectorAll('#view table')];if(!ts.length)return;const rows=ts.flatMap((t,i)=>(i?['']:[]).concat([...t.rows].map(r=>[...r.cells].map(c=>'"'+c.textContent.replace(/ | /g,'').replace(/"/g,'""')+'"').join(';'))));
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+rows.join('\r\n')],{type:'text/csv'}));a.download='obiimy-b2b-'+TAB+'.csv';a.click()};
 load();
 </script></main></body></html>"""

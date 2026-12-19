@@ -4,7 +4,10 @@
 No price on the banners (06.11: the price lives only in the order section of the page). Art: the client's print and its cut-outs
 (photo/edem) — the figure, the medallion, the pendants, the scarf; palette from the sale page (ink #16100C, cream #F3E9D8, gold #D9B86A).
   python3 edem/build_home.py                                   → edem/home.html
-  cd ads && VW=2000 ADS=edem/home.html OUT=edem/out-home node render.mjs"""
+  cd ads && VW=2000 ADS=edem/home.html OUT=edem/out-home node render.mjs
+The tall phone slide of the Shopify store (19.12.2026: the 5 : 2 phone slide is 156 px high on a 390 px screen and cannot be read) —
+1080 × 1350 (4 : 5), English, its own file so that the frames of home.html are not re-rendered:
+  cd ads && DPR=2 VW=1200 QUALITY=85 ADS=edem/home-tall.html OUT=edem/out-shopify-mobile-tall node render.mjs   → edem-shopify-mobile-tall.jpg (2160 × 2700)"""
 import pathlib, sys
 HERE = pathlib.Path(__file__).parent
 sys.path.insert(0, str(HERE.parent / "solo"))
@@ -172,3 +175,26 @@ HEAD = """<!DOCTYPE html>
 <style>""" + CSS + "</style></head><body>"
 (HERE / "home.html").write_text(HEAD + "".join(ads) + "\n</body></html>")
 print(len(ads), "edem home banners")
+
+# The tall phone slide, 1080 × 1350 (4 : 5; 2160 × 2700 at DPR 2), shown some 390 px wide (× 0,36): «Trypillia» 270 px (97 on the
+# phone), the italic line 96 px (35), the partners' line, the pill and the drawn button 42 px (15). The light frame (home-e-canvas-light):
+# the lock-up on top, the print on its own cream under it with the medallion whole. Nothing that matters within 6 % of the edges;
+# the lowest 9 % carries the print only.
+TALL_CSS = """<style>
+.ad.tall { width: 1080px; height: 1350px; }
+.tall .lock { left: 65px; top: 98px; transform: none; }
+.tall .lock .k { font-size: 42px; letter-spacing: .16em; } .tall .lock .k i { font-size: 48px; margin: 0 14px; }
+.tall .lock .s { font-size: 270px; margin-top: 10px; margin-left: -10px; } .tall .lock .t { font-size: 96px; margin-top: 22px; }
+.ad.tall .pill { font-size: 42px; padding: 24px 36px; margin-top: 48px; }
+.ad.tall .more { font-size: 42px; padding: 23px 44px 23px 46px; margin-top: 26px; gap: 22px; border-width: 3px; } .ad.tall .more::after { font-size: 42px; }
+</style>"""
+t1, t2, t3, t4 = LOCK_T["en"]
+tall = f"""
+<section class="ad light tall" id="edem-shopify-mobile-tall">
+  <img src="{E('art-2400.webp')}" alt="" style="left:-100px;top:445px;width:1280px;height:1280px">
+  <div style="left:0;right:0;top:0;height:900px;background:linear-gradient(180deg,{PAPER} 0,{PAPER} 86%,rgba(245,234,215,0))"></div>
+  <div class="lock"><p class="k">KRAЇNA EDEM<i>×</i>OBIIMY</p><p class="s">{t1}</p><p class="t">{t2}</p><p class="pill">{t3}</p><p class="more">{t4}</p></div>
+</section>"""
+(HERE / "out-shopify-mobile-tall").mkdir(exist_ok=True)
+(HERE / "home-tall.html").write_text(HEAD.replace("EDEM home banners", "EDEM · Shopify tall phone slide").replace("</head>", TALL_CSS + "</head>") + tall + "\n</body></html>")
+print("→ home-tall.html")

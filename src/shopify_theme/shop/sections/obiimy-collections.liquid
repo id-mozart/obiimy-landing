@@ -1,0 +1,57 @@
+{%- comment -%}
+  OBIIMY 19.12.2026 («подчеркнуть страницы коллекций»): collection tiles as a plain grid — every collection is visible at
+  once (the old section was a slider of four-tile pages, so half of the collections sat behind an arrow).
+  Style "feature": large picture tiles with the name on them (print collections). Style "compact": a picture with the
+  name under it (categories).
+{%- endcomment -%}
+<div class="obi-cols obi-cols--{{ section.settings.style }} color-{{ section.settings.color_scheme }} gradient">
+  <div class="page-width">
+    <div class="obi-cols__head">
+      <div>
+        {%- if section.settings.title != blank -%}<h2 class="obi-cols__title h2">{{ section.settings.title | escape }}</h2>{%- endif -%}
+        {%- if section.settings.subtitle != blank -%}<p class="obi-cols__sub">{{ section.settings.subtitle | escape }}</p>{%- endif -%}
+      </div>
+      {%- if section.settings.all_label != blank and section.settings.all_link != blank -%}
+        <a class="obi-cols__all" href="{{ section.settings.all_link }}">{{ section.settings.all_label | escape }} <span aria-hidden="true">→</span></a>
+      {%- endif -%}
+    </div>
+    <ul class="obi-cols__grid" role="list" style="--obi-cols: {{ section.settings.columns_desktop }};">
+      {%- for block in section.blocks -%}
+        {%- assign c = block.settings.collection -%}
+        {%- if c != blank -%}
+          {%- assign img = c.image | default: c.featured_image | default: c.products.first.featured_image -%}
+          <li class="obi-cols__item" {{ block.shopify_attributes }}>
+            <a class="obi-cols__link" href="{{ c.url }}">
+              <span class="obi-cols__img">
+                {%- if img -%}
+                  {{ img | image_url: width: 900 | image_tag: loading: 'lazy', widths: '330, 500, 700, 900', sizes: '(min-width: 990px) 25vw, 50vw', alt: '' }}
+                {%- endif -%}
+              </span>
+              <span class="obi-cols__cap">
+                <span class="obi-cols__name">{{ c.title | escape }}</span>
+                {%- if section.settings.show_count -%}<span class="obi-cols__count">{{ c.products_count }} pieces</span>{%- endif -%}
+              </span>
+            </a>
+          </li>
+        {%- endif -%}
+      {%- endfor -%}
+    </ul>
+  </div>
+</div>
+{% schema %}
+{
+  "name": "OBIIMY: collections",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Heading", "default": "Collections" },
+    { "type": "text", "id": "subtitle", "label": "Line under the heading" },
+    { "type": "select", "id": "style", "label": "Style", "default": "feature", "options": [{ "value": "feature", "label": "Large tiles, name on the picture" }, { "value": "compact", "label": "Picture with the name under it" }] },
+    { "type": "range", "id": "columns_desktop", "min": 2, "max": 6, "step": 1, "default": 5, "label": "Columns on desktop" },
+    { "type": "checkbox", "id": "show_count", "label": "Show the number of products", "default": false },
+    { "type": "text", "id": "all_label", "label": "Link label" },
+    { "type": "url", "id": "all_link", "label": "Link" },
+    { "type": "color_scheme", "id": "color_scheme", "label": "Color scheme", "default": "scheme-1" }
+  ],
+  "blocks": [{ "type": "collection", "name": "Collection", "settings": [{ "type": "collection", "id": "collection", "label": "Collection" }] }],
+  "presets": [{ "name": "OBIIMY: collections" }]
+}
+{% endschema %}

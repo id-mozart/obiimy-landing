@@ -20,7 +20,14 @@ DATA = ROOT / "data" / "horoshop"
 sys.path.insert(0, str(ROOT / "src")); import horoshop as H
 sys.path.insert(0, str(ROOT / "shopify")); import shop
 
-THEME = "gid://shopify/OnlineStoreTheme/159253233885"
+class _Theme:
+    """The live theme, found by its role when first needed (19.12.2026: the id used to be written here; the theme published
+    for the advertisers' tasks has another one)."""
+    _id = None
+    def __str__(self):
+        if not _Theme._id: _Theme._id = next(t["id"] for t in shop.gql("{ themes(first: 20) { nodes { id role } } }")["themes"]["nodes"] if t["role"] == "MAIN")
+        return _Theme._id
+THEME = _Theme()
 APPLY = "--apply" in sys.argv
 
 # Horoshop category id → Shopify tag (= the store's existing tags where a collection already exists) and collection handle
@@ -168,11 +175,13 @@ SLIDES_ALL = [
 SLIDES = [s for s in SLIDES_ALL if s[0] in ("solo", "scarf-2d", "sale", "gifts", "singing-soul")]   # Dawn: 5 slides max
 
 def theme_file(name):
-    f = shop.gql('query($id: ID!, $n: [String!]!) { theme(id: $id) { files(filenames: $n) { nodes { body { ... on OnlineStoreThemeFileBodyText { content } } } } } }', {"id": THEME, "n": [name]})
+    f = shop.gql('query($id: ID!, $n: [String!]!) { theme(id: $id) { files(filenames: $n) { nodes { body { ... on OnlineStoreThemeFileBodyText { content } } } } } }', {"id": str(THEME), "n": [name]})
     return f["theme"]["files"]["nodes"][0]["body"]["content"]
 
 def cmd_home():
-    raw = theme_file("templates/index.json"); head = re.match(r"^\s*/\*.*?\*/\s*", raw, re.S); head = head.group(0) if head else ""
+    raw = theme_file("templates/index.json")
+    if '"obi_facts"' in raw: sys.exit("templates/index.json of the live theme is built by src/shopify_theme/shop_build.py now (sections obi_*): this step would overwrite it. Change the home page there.")
+    head = re.match(r"^\s*/\*.*?\*/\s*", raw, re.S); head = head.group(0) if head else ""
     j = json.loads(raw[len(head):])
     have = {c["handle"] for c in shop.gql("{ collections(first: 100) { nodes { handle } } }")["collections"]["nodes"]}
     missing = [l.split("/")[-1] for _, _, _, l in SLIDES if l.split("/")[-1] not in have] + [CATS[c][1] for c in PRINTS if CATS[c][1] not in have]
@@ -222,7 +231,7 @@ def cmd_home():
     j["order"] = new_order; j["sections"].pop("image_banner", None)
     body = head + json.dumps(j, ensure_ascii=False, indent=2)
     r = shop.gql("mutation($id: ID!, $f: [OnlineStoreThemeFilesUpsertFileInput!]!) { themeFilesUpsert(themeId: $id, files: $f) { upsertedThemeFiles { filename } userErrors { field message } } }",
-                 {"id": THEME, "f": [{"filename": "templates/index.json", "body": {"type": "TEXT", "value": body}}]})["themeFilesUpsert"]
+                 {"id": str(THEME), "f": [{"filename": "templates/index.json", "body": {"type": "TEXT", "value": body}}]})["themeFilesUpsert"]
     print("  index.json:", r["userErrors"] or "ok", "| порядок:", j["order"])
 
 # ─── menus ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────

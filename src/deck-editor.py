@@ -17,6 +17,7 @@ import portraitpage                                                      # src/p
 import partnerspage                                                      # src/partnerspage.py: the «Партнери» directory (GET /partners, GET /api/partners)
 import setsfeed                                                          # src/setsfeed.py: the «Набори» page and the hourly XML feed of the gift sets (GET /sets, GET /api/sets, GET /sets.xml)
 import weddingpage                                                       # src/weddingpage.py: «Весільні салони» — the proposal as a page and a PDF to download (GET /wedding, GET /wedding/obiimy-vesilnym-salonam.pdf)
+import shoptaskspage                                                     # src/shoptaskspage.py: «Задачі Shopify» — the advertisers' task list with statuses (GET /shopify-tasks)
 import brandpage                                                         # src/brandpage.py: the «Бренд» kit (GET /brand, GET /brand/obiimy-brand.zip)
 import statspanel                                                        # src/statspanel.py: the «Статистика» GA4 report (GET /stats, GET /api/stats, GET /stats/connect, GET /stats/oauth)
 import discountpanel                                                     # src/discountpanel.py: the «Знижки» page (GET /discounts, GET|POST /api/discounts)
@@ -1085,13 +1086,14 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/login":   # «Вхід для команди» in the guest menu: asks for the key, then opens the same start page with the full menu
             if not self.keyed(q): return self.need_key()
             self.send_response(302); self.send_header("Location", "/portrait"); self.send_header("Cache-Control", "no-store"); self.end_headers(); return
-        if u.path in ("/portrait", "/contacts", "/api/contacts", "/partners", "/api/partners", "/wedding", "/wedding/obiimy-vesilnym-salonam.pdf") and not (self.keyed(q) or self.guest(q)): return self.need_key(guest=True)
+        if u.path in ("/portrait", "/contacts", "/api/contacts", "/partners", "/api/partners", "/wedding", "/wedding/obiimy-vesilnym-salonam.pdf", "/shopify-tasks") and not (self.keyed(q) or self.guest(q)): return self.need_key(guest=True)
         if u.path in ("/brand", "/brand/obiimy-brand.zip") and not (self.keyed(q) or self.brand_user()): return self.brand_login_page()   # its own login form; the guest password does not open it
         if u.path in ("/sets", "/api/sets", "/sets.xml") and not (self.keyed(q) or self.sets_user()):
             return self.sets_login_page() if u.path == "/sets" else self.need_key(sets=True)   # the page → its own form; the feed → 401 Basic, for systems
         if u.path == "/portrait": return self.send_bytes(marketingnav.wrap(portraitpage.PAGE, "portrait", guest=not self.keyed(q)).encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/partners": return self.send_bytes(marketingnav.wrap(partnerspage.PAGE, "partners", guest=not self.keyed(q)).encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/api/partners": return self.api(partnerspage.rows)
+        if u.path == "/shopify-tasks": return self.send_bytes(marketingnav.wrap(shoptaskspage.PAGE, "shoptasks", guest=not self.keyed(q)).encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/wedding": return self.send_bytes(marketingnav.wrap(weddingpage.PAGE, "wedding", guest=not self.keyed(q)).encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/wedding/obiimy-vesilnym-salonam.pdf":   # the proposal for wedding salons: a download, or ?inline=1 to read it in the tab
             data = weddingpage.pdf_bytes()

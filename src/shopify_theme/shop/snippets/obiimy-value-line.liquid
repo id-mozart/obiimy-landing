@@ -1,0 +1,14 @@
+{%- comment -%}
+  OBIIMY 19.12.2026 (reviewers: nothing near the price said what the piece is). One line under the price, for the silk
+  accessories only (scarves, twillies, pocket squares, scrunchies, sleep masks, gift sets); «Original print» when the title
+  carries a print's name in quotes.
+  Facts: review/SITE-FACTS.md — natural silk, original (author's) prints, made in Ukraine.
+{%- endcomment -%}
+{%- liquid
+  assign silk_types = 'Scarf,Scarf 2D,Twilly,Pocket square,Scrunchie,Sleeping masks,Gift sets' | split: ','
+  assign t = product.title | replace: '“', '"' | replace: '”', '"' | replace: '«', '"' | replace: '»', '"'
+  assign parts = t | split: '"'
+-%}
+{%- if silk_types contains product.type -%}
+  <p class="obi-value">Natural silk{% if parts.size > 1 %} · Original print{% endif %} · Made in Ukraine</p>
+{%- endif -%}

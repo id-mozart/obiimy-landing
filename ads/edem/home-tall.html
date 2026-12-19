@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>Obiimy · EDEM · Shopify tall phone slide</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;1,300;1,400&display=swap">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #666; font-family: 'Montserrat', sans-serif; -webkit-font-smoothing: antialiased; }
+.ad { width: 1920px; height: 576px; position: relative; overflow: hidden; background: #16100C; margin: 20px auto; color: #F3E9D8; }
+.ad > * { position: absolute; margin: 0; }
+.ad p { margin: 0; }
+.ad::after { content: ""; position: absolute; inset: 0; z-index: 90; pointer-events: none; opacity: .16; mix-blend-mode: soft-light; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+.ph { overflow: hidden; } .ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cut img { display: block; width: 100%; height: auto; }
+.lock { left: 84px; top: 50%; transform: translateY(-50%); line-height: 1; }
+.lock .k { font-size: 24px; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; color: #D9B86A; }
+.lock .k i { font-style: normal; font-family: 'Cormorant Garamond', serif; font-weight: 400; font-size: 28px; letter-spacing: 0; margin: 0 10px; opacity: .8; }
+.lock .s { font-family: 'Cormorant Garamond', serif; font-weight: 400; font-size: 168px; letter-spacing: -.005em; margin-top: 16px; margin-left: -6px; }
+.lock .t { font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 400; font-size: 64px; letter-spacing: .005em; margin-top: 2px; color: rgba(243,233,216,.72); }
+.ad .pill { display: inline-block; margin-top: 34px; font-size: 26px; font-weight: 500; letter-spacing: .01em; padding: 17px 28px; border-radius: 999px; background: #D9B86A; color: #16100C; line-height: 1; }
+.ad .more { display: flex; width: max-content; align-items: center; gap: 14px; margin-top: 18px; font-size: 26px; font-weight: 500; letter-spacing: .02em; padding: 15px 28px 15px 30px; border: 1.5px solid rgba(243,233,216,.8); border-radius: 999px; color: #F3E9D8; }
+.ad .more::after { content: "→"; font-weight: 400; font-size: 24px; line-height: 1; transform: translateY(-1px); }
+.ad.mobile { height: 768px; }
+.light { background: #F5EAD7; color: #16100C; } .light .lock .k { color: #9A7430; font-weight: 600; } .light .lock .t { color: rgba(22,16,12,.72); }
+.light .more { color: #16100C; border-color: rgba(22,16,12,.7); }
+.glow { border-radius: 50%; filter: blur(70px); opacity: .55; background: radial-gradient(circle, rgba(217,184,106,.55), rgba(217,184,106,0) 70%); }
+.shadow { filter: drop-shadow(0 30px 40px rgba(22,16,12,.28)); }
+/* G · the landing's header: the light page (--bg #F7F1E6, ink text, gold #B48A3A), the mandala faint behind, the scarf as a tilted card */
+.hero { background: radial-gradient(70% 60% at 68% 45%, rgba(180,138,58,.18), transparent 65%), #F7F1E6; color: #2A2017; }
+.hero .mandala { opacity: .14; filter: sepia(.4) saturate(.7); } .hero .mandala img { width: 100%; height: auto; display: block; }
+.hero .card { perspective: 1400px; } .hero .card img { width: 100%; height: auto; display: block; transform: rotateY(-11deg) rotateX(5deg); filter: drop-shadow(0 40px 50px rgba(58,42,28,.42)) drop-shadow(0 4px 10px rgba(58,42,28,.2)); }
+.hero .sheen { position: absolute; inset: 6% 10%; background: linear-gradient(115deg, transparent 38%, rgba(255,255,255,.26) 48%, transparent 58%); mix-blend-mode: screen; transform: rotateY(-11deg) rotateX(5deg); }
+.hero .orn img { width: 100%; height: auto; display: block; filter: drop-shadow(0 18px 20px rgba(58,42,28,.3)); }
+.hero .dust { width: 4px; height: 4px; border-radius: 50%; background: #B48A3A; box-shadow: 0 0 6px rgba(180,138,58,.9); }
+.hero .copy { left: 84px; top: 50%; transform: translateY(-50%); line-height: 1; }
+.hero .logos { display: flex; align-items: center; gap: 18px; } .hero .logos img { display: block; height: 26px; width: auto; } .hero .logos img.edem { height: 72px; margin-top: -6px; } .hero .logos i { font-family: 'Cormorant Garamond', serif; font-style: normal; font-size: 22px; opacity: .55; }
+.hero .eyebrow { margin-top: 24px; font-size: 19px; font-weight: 600; letter-spacing: .28em; text-transform: uppercase; color: #8A6628; }
+.hero h1 { margin: 10px 0 0 -4px; font-family: 'Cormorant Garamond', serif; font-weight: 400; font-size: 88px; line-height: .98; letter-spacing: -.005em; } .hero h1 i { font-style: italic; color: #B48A3A; }
+.hero .lead { margin-top: 18px; max-width: 640px; font-family: 'Cormorant Garamond', serif; font-weight: 300; font-size: 31px; line-height: 1.3; color: rgba(42,32,23,.68); }
+.hero .btn { display: inline-block; margin-top: 28px; font-size: 19px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; padding: 21px 30px; background: #B48A3A; color: #F7F1E6; }
+.hero .facts { margin-top: 24px; display: flex; gap: 28px; font-size: 16px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: rgba(42,32,23,.68); } .hero .facts b { color: #B48A3A; font-weight: 600; }
+</style><style>
+.ad.tall { width: 1080px; height: 1350px; }
+.tall .lock { left: 65px; top: 98px; transform: none; }
+.tall .lock .k { font-size: 42px; letter-spacing: .16em; } .tall .lock .k i { font-size: 48px; margin: 0 14px; }
+.tall .lock .s { font-size: 270px; margin-top: 10px; margin-left: -10px; } .tall .lock .t { font-size: 96px; margin-top: 22px; }
+.ad.tall .pill { font-size: 42px; padding: 24px 36px; margin-top: 48px; }
+.ad.tall .more { font-size: 42px; padding: 23px 44px 23px 46px; margin-top: 26px; gap: 22px; border-width: 3px; } .ad.tall .more::after { font-size: 42px; }
+</style></head><body>
+<section class="ad light tall" id="edem-shopify-mobile-tall">
+  <img src="../../photo/edem/art-2400.webp" alt="" style="left:-100px;top:445px;width:1280px;height:1280px">
+  <div style="left:0;right:0;top:0;height:900px;background:linear-gradient(180deg,#F5EAD7 0,#F5EAD7 86%,rgba(245,234,215,0))"></div>
+  <div class="lock"><p class="k">KRAЇNA EDEM<i>×</i>OBIIMY</p><p class="s">Trypillia</p><p class="t">The Art of Origins</p><p class="pill">Silk · 88 × 88 cm · limited edition</p><p class="more">Order the scarf</p></div>
+</section>
+</body></html>

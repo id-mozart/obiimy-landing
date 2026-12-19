@@ -1,0 +1,64 @@
+{%- comment -%}
+  OBIIMY 19.12.2026: a data-only section. Asked for as /search?type=product&q=<print name>&section_id=obiimy-print-results,
+  it returns the storefront search results for that name as JSON (up to 50 products) — assets/obiimy-shop.js reads it for
+  the "same print" block of a product page and for the suggestion in the cart. (The predictive search endpoint returns
+  10 products at most, so a print with look-alike names — «Energy» / «Winter energy» — lost its own pieces.)
+{%- endcomment -%}
+{%- paginate search.results by 50 -%}
+<script type="application/json" data-obi-print-results>
+[
+{%- for item in search.results -%}
+  {%- if item.object_type == 'product' -%}
+    {%- liquid
+      assign v = item.selected_or_first_available_variant
+      comment
+        the price shown is the lowest among the sizes in stock (the product's overall minimum may belong to a sold-out size)
+      endcomment
+      assign low = nil
+      assign high = nil
+      for x in item.variants
+        if x.available
+          if low == nil or x.price < low
+            assign low = x.price
+          endif
+          if high == nil or x.price > high
+            assign high = x.price
+          endif
+        endif
+      endfor
+      if low == nil
+        assign low = item.price_min
+        assign high = item.price_max
+      endif
+      assign varies = false
+      if high > low
+        assign varies = true
+      endif
+    -%}
+    {
+      "id": {{ item.id | json }},
+      "title": {{ item.title | json }},
+      "type": {{ item.type | json }},
+      "url": {{ item.url | split: '?' | first | json }},
+      "available": {{ item.available | json }},
+      "image": {% if item.featured_image %}{{ item.featured_image | image_url: width: 480 | json }}{% else %}""{% endif %},
+      "alt": {{ item.featured_image.alt | default: item.title | json }},
+      "price": {{ low | json }},
+      "price_text": {{ low | money | json }},
+      "varies": {{ varies | json }},
+      "compare": {{ item.compare_at_price_min | default: 0 | json }},
+      "compare_text": {{ item.compare_at_price_min | money | json }},
+      "variant": {{ v.id | json }},
+      "variant_title": {{ v.title | json }},
+      "variant_price": {{ v.price | json }},
+      "variant_price_text": {{ v.price | money | json }},
+      "variants": {{ item.variants.size | json }}
+    }{% unless forloop.last %},{% endunless %}
+  {%- endif -%}
+{%- endfor -%}
+]
+</script>
+{%- endpaginate -%}
+{% schema %}
+{ "name": "OBIIMY: print data", "settings": [] }
+{% endschema %}

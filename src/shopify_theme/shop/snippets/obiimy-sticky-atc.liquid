@@ -1,0 +1,13 @@
+{%- comment -%}
+  OBIIMY 19.12.2026 (advertisers: «кнопка Добавить в корзину должна быть на первом экране… закрепить внизу экрана»).
+  A bar fixed to the bottom of a product page. It does not add to the cart by itself: it presses the page's own
+  Add to cart button, so the form, the variant, the cart and every tracking event stay the theme's own.
+  Rendered from a custom_liquid block of templates/product.json. Script: assets/obiimy-shop.js.
+{%- endcomment -%}
+<div class="obi-sticky" data-obi-sticky data-section="{{ section.id }}" role="region" aria-label="Add to cart" hidden>
+  <div class="obi-sticky__info">
+    <span class="obi-sticky__title">{{ product.title | escape }}</span>
+    <span class="obi-sticky__meta"><span data-obi-sticky-variant></span><s data-obi-sticky-was hidden></s> <span class="obi-sticky__price" data-obi-sticky-price></span></span>
+  </div>
+  <button type="button" class="obi-sticky__btn button button--primary" data-obi-sticky-btn>{{ 'products.product.add_to_cart' | t }}</button>
+</div>

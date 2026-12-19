@@ -1,0 +1,8 @@
+{%- comment -%}
+  OBIIMY 19.12.2026: a strip of four facts under the home slideshow. The facts themselves live in
+  snippets/obiimy-delivery-note.liquid (variant "strip") — the one place for the store's delivery numbers.
+{%- endcomment -%}
+{%- render 'obiimy-delivery-note', variant: 'strip' -%}
+{% schema %}
+{ "name": "OBIIMY: facts strip", "settings": [], "presets": [{ "name": "OBIIMY: facts strip" }] }
+{% endschema %}

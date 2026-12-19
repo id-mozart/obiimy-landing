@@ -6,7 +6,11 @@ Wide frames are drawn at 1920 px and rendered at DPR 2; the 5:3 frame is drawn a
   python3 solo/build_horoshop.py                      → solo/horoshop.html
   DPR=2 VW=2000 ADS=solo/horoshop.html OUT=solo/out-horoshop ONLY=hs-desktop,hs-mobile node render.mjs   (nine frames: uk, -ru, -en)
   DPR=1 VW=2000 ADS=solo/horoshop.html OUT=solo/out-horoshop ONLY=hs-line2 node render.mjs
-  python3 solo/build_horoshop.py finish               → solo/out-horoshop/final/*.jpg|webp (named by placement and size)"""
+  python3 solo/build_horoshop.py finish               → solo/out-horoshop/final/*.jpg|webp (named by placement and size)
+The tall phone slide of the Shopify store (19.12.2026: the 5 : 2 phone slide is 156 px high on a 390 px screen and cannot be read) —
+1080 × 1350 (4 : 5), English, its own file so that the frames above are not re-rendered:
+  python3 solo/build_horoshop.py                      → solo/horoshop-tall.html (too)
+  DPR=2 VW=1200 QUALITY=80 ADS=solo/horoshop-tall.html OUT=solo/out-shopify-mobile-tall node render.mjs   → solo-shopify-mobile-tall.jpg (2160 × 2700; quality 80 keeps the photo frame under 600 KB)"""
 import os, pathlib, sys
 HERE = pathlib.Path(__file__).parent
 sys.path.insert(0, str(HERE))
@@ -52,6 +56,36 @@ for lang in T:
   <div style="inset:0;background:{INK}"></div>
   {photo(470, 440, "42% 40%")}
   {lock_l(lang)}""", note=f"LINE 2 / LINE 3 · 1440 × 864 · {lang}")
+
+# The tall phone slide, 1080 × 1350 (4 : 5; 2160 × 2700 at DPR 2), shown some 390 px wide (× 0,36): «SOLO» 250 px (90 on the phone),
+# the lines around it 60 px (22), the pill and the drawn button 42 px (15). The lock-up on ink on top, the same studio close-up under
+# it melting upwards into the ink. The frame starts under the chin (the source cuts the face at the lips — no cut-off face here).
+# Nothing that matters within 6 % of the edges; the lowest 9 % carries the picture only.
+def tall_src():
+    """The close-up for the tall frame: src/ is not in git, so the frame is made from the photographer's original when it is missing."""
+    dst = HERE / "src/reblum-avantiura-tall.webp"
+    if not dst.exists():
+        from PIL import Image
+        dst.parent.mkdir(exist_ok=True)
+        im = Image.open(HERE / "ref/new/F44A3254_reblum.jpg").convert("RGB"); im = im.resize((2160, round(im.height * 2160 / im.width)), Image.LANCZOS)
+        im.save(dst, "WEBP", quality=92, method=6)
+    return "src/reblum-avantiura-tall.webp"
+TALL_CSS = """<style>
+.ad.tall { width: 1080px; height: 1350px; }
+.tall .lock { left: 65px; top: 100px; transform: none; }
+.tall .lock .k, .ad.tall .lock .t { font-size: 60px; } .ad.tall .lock .s { font-size: 250px; margin-top: 18px; margin-left: -13px; } .ad.tall .lock .t { margin-top: 12px; }
+.ad.tall .pill { font-size: 42px; padding: 24px 34px; margin-top: 52px; letter-spacing: 0; }
+.ad.tall .more { font-size: 42px; padding: 24px 44px 24px 46px; margin-top: 26px; gap: 22px; border-width: 3px; background: rgba(20,17,16,.55); } .ad.tall .more::after { font-size: 44px; }
+</style>"""
+def tall(lang="en"):
+    kk, so, t, pill, more = T[lang]; top, h = 640, 1620       # the photo 1080 px wide is 1620 high; the window starts at 12 % of it
+    return (f'\n<section class="ad tall" id="solo-shopify-mobile-tall"><div style="inset:0;background:{INK}"></div>'
+            f'<div class="ph" style="left:0;right:0;top:{top}px;bottom:0;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 260px);mask-image:linear-gradient(180deg,transparent 0,#000 260px)"><img src="{tall_src()}" alt="" style="position:absolute;left:0;top:{-round(h * .12)}px;width:1080px;height:{h}px"></div>'
+            f'<div class="lock"><p class="k">{kk}</p><p class="s">{so}</p><p class="t">{t}</p><p class="pill">{pill}</p><p class="more">{more}</p></div>\n</section>')
+if "finish" not in sys.argv:
+    (HERE / "out-shopify-mobile-tall").mkdir(exist_ok=True)
+    (HERE / "horoshop-tall.html").write_text(HEAD.replace("SOLO home banners", "SOLO · Shopify tall phone slide").replace("</head>", TALL_CSS + "</head>") + tall() + "\n</body></html>")
+    print("→ horoshop-tall.html")
 
 if "finish" in sys.argv:
     from PIL import Image

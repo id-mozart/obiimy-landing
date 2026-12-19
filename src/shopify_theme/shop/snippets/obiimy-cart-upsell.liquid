@@ -1,0 +1,11 @@
+{%- comment -%}
+  OBIIMY 19.12.2026 (advertisers' "ideal cart": one suggested product in the cart). The suggestion is the least expensive
+  in-stock product with the same print as the first item of the cart (found by the print's name with the storefront search)
+  that is not in the cart yet and is not a kind of piece the cart already holds (a set with a scrunchie is not offered a
+  scrunchie); if there is none — the first of Shopify's own recommendations. Loaded when the drawer opens, once per visit.
+  Filled in by assets/obiimy-shop.js; hidden when there is nothing to suggest.
+{%- endcomment -%}
+{%- if cart.item_count > 0 and cart.requires_shipping -%}
+  {%- capture obi_titles -%}[{% for item in cart.items %}{{ item.product.title | json }}{% unless forloop.last %},{% endunless %}{% endfor %}]{%- endcapture -%}
+  <obi-cart-upsell class="obi-upsell" hidden data-product-id="{{ cart.items.first.product_id }}" data-titles="{{ obi_titles | escape }}" data-in-cart="{% for item in cart.items %}{{ item.product_id }}{% unless forloop.last %},{% endunless %}{% endfor %}"></obi-cart-upsell>
+{%- endif -%}

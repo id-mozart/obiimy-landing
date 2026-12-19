@@ -1,0 +1,73 @@
+{%- comment -%}
+  OBIIMY 19.12.2026 — THE ONE PLACE for the delivery facts of the store (advertisers: «не читабельно про доставку…
+  стоимость, а не "calculated"», «срок доставки тоже важен»). Every block that states the shipping cost, the delivery
+  time or the return period is rendered from here, so the numbers are changed in this file only (plus the line above
+  the header: "announcement" in src/shopify_theme/shop_build.py).
+  Source of the facts: Settings → Shipping (one zone, FedEx, flat $20, no conditions — checked through the API on
+  19.12.2026), the Shipping policy (2–4 weeks, ships from Kyiv, duties paid by the recipient) and the Refund policy (14 days).
+  Usage: {% render 'obiimy-delivery-note', variant: 'product' %}   product | cart | tab | strip
+{%- endcomment -%}
+{%- liquid
+  assign obi_ship_cents = 2000
+  assign obi_ship_text = '$20'
+  assign obi_weeks = '2–4 weeks'
+  assign obi_return_days = '14'
+  assign obi_policy_url = shop.shipping_policy.url | default: '/policies/shipping-policy'
+-%}
+{%- capture obi_icon_truck -%}<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5h11v10H3z"/><path d="M14 9.5h3.6L21 13v3.5h-7z"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/></svg>{%- endcapture -%}
+{%- capture obi_icon_clock -%}<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>{%- endcapture -%}
+{%- capture obi_icon_return -%}<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4.5v4h4"/></svg>{%- endcapture -%}
+{%- capture obi_icon_silk -%}<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2.5 3.2 5.5 6 5.5 10a5.5 5.5 0 0 1-11 0C6.5 9 9.5 6.2 12 3z"/></svg>{%- endcapture -%}
+{%- case variant -%}
+  {%- when 'cart' -%}
+    {%- if cart.item_count > 0 and cart.requires_shipping -%}
+      <div class="obi-cart-ship">
+        <div class="obi-cart-ship__row">
+          <span>Subtotal</span>
+          <span class="obi-money">{{ cart.total_price | money }}</span>
+        </div>
+        <div class="obi-cart-ship__row">
+          <span>Shipping <small>FedEx, flat rate per order</small></span>
+          <span class="obi-money">{% if cart.currency.iso_code == 'USD' %}{{ obi_ship_cents | money }}{% else %}{{ obi_ship_text }}.00 USD{% endif %}</span>
+        </div>
+        {%- if cart.currency.iso_code == 'USD' -%}
+          <div class="obi-cart-ship__row obi-cart-ship__row--total">
+            <span>Total with shipping</span>
+            <span class="obi-money">{{ cart.total_price | plus: obi_ship_cents | money_with_currency }}</span>
+          </div>
+        {%- endif -%}
+        <p class="obi-cart-ship__note">
+          Estimated delivery {{ obi_weeks }}. Import duties, if any, are paid on delivery.
+          <a href="{{ obi_policy_url }}">Shipping policy</a>
+        </p>
+      </div>
+    {%- endif -%}
+  {%- when 'tab' -%}
+    <ul>
+      <li>Flat rate of {{ obi_ship_text }} per order, however many pieces are in it.</li>
+      <li>Delivered by FedEx from Kyiv, Ukraine. Estimated delivery time is {{ obi_weeks }}, depending on the destination and customs clearance.</li>
+      <li>We email you the tracking number once your order ships.</li>
+      <li>Import duties and taxes, if your country charges them, are paid by the recipient.</li>
+    </ul>
+    <p><a href="{{ obi_policy_url }}">Shipping policy</a></p>
+  {%- when 'returns' -%}
+    <p>You can return or exchange any item within {{ obi_return_days }} days of receiving your order, provided that it has not been used, is in its original condition and has its original packaging intact.</p>
+    <p>To start, write to us at <a href="mailto:sale@obiimy.world">sale@obiimy.world</a> with your order number — we will reply with instructions.</p>
+    <p><a href="{{ shop.refund_policy.url | default: '/policies/refund-policy' }}">Refund policy</a></p>
+  {%- when 'strip' -%}
+    <div class="obi-facts">
+      <ul class="obi-facts__list" role="list">
+        <li class="obi-facts__item">{{ obi_icon_silk }}<span><strong>Natural silk</strong><span>Original prints, made in Ukraine</span></span></li>
+        <li class="obi-facts__item">{{ obi_icon_truck }}<span><strong>{{ obi_ship_text }} flat-rate shipping</strong><span>Per order, by FedEx</span></span></li>
+        <li class="obi-facts__item">{{ obi_icon_clock }}<span><strong>Delivery in {{ obi_weeks }}</strong><span>Tracking number by email</span></span></li>
+        <li class="obi-facts__item">{{ obi_icon_return }}<span><strong>{{ obi_return_days }}-day returns</strong><span>And exchanges</span></span></li>
+      </ul>
+    </div>
+  {%- else -%}
+    <ul class="obi-delivery" role="list">
+      <li>{{ obi_icon_truck }}<span><strong>{{ obi_ship_text }} flat-rate shipping per order</strong> — one piece or five, by FedEx</span></li>
+      <li>{{ obi_icon_clock }}<span><strong>Estimated delivery {{ obi_weeks }}</strong>, tracking number by email</span></li>
+      <li>{{ obi_icon_return }}<span><strong>{{ obi_return_days }}-day returns</strong> and exchanges</span></li>
+      <li class="obi-delivery__fine"><span>Import duties, if any, are paid on delivery · <a href="{{ obi_policy_url }}">Shipping policy</a></span></li>
+    </ul>
+{%- endcase -%}

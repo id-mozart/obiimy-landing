@@ -1,0 +1,92 @@
+{%- comment -%}
+  OBIIMY 19.12.2026 (advertisers: «добавить отзывы, их можно подтянуть с Etsy»).
+  Each review is a block typed in by hand from a real review (the source and its date are shown). No block — no section:
+  nothing is shown until real reviews are entered. On a product page a block with a "print" word is shown only on
+  products whose title contains that word; blocks without it are shown everywhere.
+{%- endcomment -%}
+{%- liquid
+  assign shown = 0
+  for block in section.blocks
+    assign ok = true
+    if template.name == 'product' and block.settings.match != blank
+      assign m = block.settings.match | downcase
+      assign pt = product.title | downcase
+      unless pt contains m
+        assign ok = false
+      endunless
+    endif
+    if ok and block.settings.text != blank
+      assign shown = shown | plus: 1
+    endif
+  endfor
+-%}
+{%- if shown > 0 -%}
+<div class="obi-reviews color-{{ section.settings.color_scheme }} gradient">
+  <div class="page-width">
+    <div class="obi-reviews__head">
+      <h2 class="obi-reviews__title h2">{{ section.settings.title | escape }}</h2>
+      {%- if section.settings.subtitle != blank -%}<p class="obi-reviews__sub">{{ section.settings.subtitle }}</p>{%- endif -%}
+    </div>
+    <ul class="obi-reviews__list" role="list">
+      {%- for block in section.blocks -%}
+        {%- liquid
+          assign ok = true
+          if template.name == 'product' and block.settings.match != blank
+            assign m = block.settings.match | downcase
+            assign pt = product.title | downcase
+            unless pt contains m
+              assign ok = false
+            endunless
+          endif
+        -%}
+        {%- if ok and block.settings.text != blank -%}
+          <li class="obi-review" {{ block.shopify_attributes }}>
+            <div class="obi-review__stars" role="img" aria-label="{{ block.settings.rating }} out of 5 stars">
+              {%- for i in (1..5) -%}<span class="{% if i <= block.settings.rating %}is-on{% endif %}">★</span>{%- endfor -%}
+            </div>
+            <blockquote class="obi-review__text">{{ block.settings.text | escape | newline_to_br }}</blockquote>
+            <p class="obi-review__who">
+              <strong>{{ block.settings.author | escape }}</strong>
+              {%- if block.settings.date != blank %} · {{ block.settings.date | escape }}{% endif -%}
+            </p>
+            {%- if block.settings.item != blank -%}<p class="obi-review__item">Bought: {{ block.settings.item | escape }}</p>{%- endif -%}
+            {%- if block.settings.source != blank -%}
+              <p class="obi-review__src">
+                {%- if block.settings.source_url != blank -%}<a href="{{ block.settings.source_url }}" target="_blank" rel="noopener nofollow">{{ block.settings.source | escape }}</a>{%- else -%}{{ block.settings.source | escape }}{%- endif -%}
+              </p>
+            {%- endif -%}
+          </li>
+        {%- endif -%}
+      {%- endfor -%}
+    </ul>
+  </div>
+</div>
+{%- endif -%}
+{% schema %}
+{
+  "name": "OBIIMY: reviews",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Heading", "default": "What customers say" },
+    { "type": "inline_richtext", "id": "subtitle", "label": "Line under the heading" },
+    { "type": "color_scheme", "id": "color_scheme", "label": "Color scheme", "default": "scheme-2" }
+  ],
+  "blocks": [
+    {
+      "type": "review",
+      "name": "Review",
+      "settings": [
+        { "type": "paragraph", "content": "Only real reviews, word for word, with their source." },
+        { "type": "textarea", "id": "text", "label": "Review text" },
+        { "type": "text", "id": "author", "label": "Author" },
+        { "type": "text", "id": "date", "label": "Date" },
+        { "type": "range", "id": "rating", "min": 1, "max": 5, "step": 1, "default": 5, "label": "Stars" },
+        { "type": "text", "id": "item", "label": "Item bought" },
+        { "type": "text", "id": "source", "label": "Source", "default": "Review on Etsy" },
+        { "type": "url", "id": "source_url", "label": "Link to the source" },
+        { "type": "text", "id": "match", "label": "Print word", "info": "On product pages: show only on products whose title contains this word. Empty: show everywhere." }
+      ]
+    }
+  ],
+  "presets": [{ "name": "OBIIMY: reviews" }]
+}
+{% endschema %}

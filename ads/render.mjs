@@ -12,7 +12,7 @@ const only = (process.env.ONLY || '').split(',').filter(Boolean);
 const ids = (await page.$$eval('.ad', els => els.map(e => e.id))).filter(id => !only.length || only.some(o => id.startsWith(o)));
 for (const id of ids) {
   const el = await page.$('#' + id);
-  await el.screenshot({ path: path.join(here, process.env.OUT || 'out', `${id}.jpg`), type: 'jpeg', quality: 92 });
+  await el.screenshot({ path: path.join(here, process.env.OUT || 'out', `${id}.jpg`), type: 'jpeg', quality: Number(process.env.QUALITY || 92) });
   console.log('rendered', id);
 }
 await browser.close();

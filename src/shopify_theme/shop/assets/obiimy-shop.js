@@ -1,0 +1,193 @@
+/* OBIIMY — storefront additions for the advertisers' list of 19.12.2026. Source: src/shopify_theme/shop/assets/obiimy-shop.js.
+   Nothing here adds to the cart or talks to checkout on its own path: the sticky bar presses the theme's own button, the
+   cart suggestion uses the theme's own /cart/add endpoint and the drawer's own re-render. */
+(function () {
+  'use strict';
+  var root = (window.Shopify && Shopify.routes && Shopify.routes.root) || '/';
+  /* a print's name for comparing: lower case, straight quotes, no leading article — «The Awakening» and «Awakening» are one print */
+  var norm = function (s) { return String(s || '').toLowerCase().replace(/[“”«»„]/g, '"').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim(); };
+  var bare = function (s) { return norm(s).replace(/^the\s+/, ''); };
+  var printOf = function (title) { var m = norm(title).match(/"([^"]+)"/); return m ? bare(m[1]) : ''; };
+  var cache = {};
+  /* every product whose title carries this print's name in quotes (storefront search → sections/obiimy-print-results.liquid) */
+  function samePrint(name) {
+    var key = bare(name); if (!key) return Promise.resolve([]);
+    if (!cache[key]) {
+      var page = function (n, acc) {                                   // 50 results a page; a common word («Energy») can fill the first one
+        return fetch(root + 'search?type=product&options[prefix]=last&q=' + encodeURIComponent(key) + '&page=' + n + '&section_id=obiimy-print-results', { headers: { Accept: 'text/html' } })
+          .then(function (r) { if (!r.ok) throw new Error('search ' + r.status); return r.text(); })
+          .then(function (html) {
+            var doc = new DOMParser().parseFromString(html, 'text/html'); var el = doc.querySelector('[data-obi-print-results]');
+            var list = el ? JSON.parse(el.textContent) : [];
+            acc = acc.concat(list);
+            return (list.length >= 50 && n < 3) ? page(n + 1, acc) : acc;
+          });
+      };
+      cache[key] = page(1, []).then(function (list) { return list.filter(function (p) { return p && printOf(p.title) === key; }); });
+      cache[key].catch(function () { delete cache[key]; });
+    }
+    return cache[key];
+  }
+
+  /* ---------- 1. Sticky "Add to cart" bar on product pages ---------- */
+  function sticky() {
+    var bar = document.querySelector('[data-obi-sticky]');
+    if (!bar) return;
+    var sid = bar.getAttribute('data-section');
+    var main = document.getElementById('ProductSubmitButton-' + sid);
+    if (!main) return;
+    document.body.appendChild(bar);                                    // out of the product column: position:fixed must not be clipped
+    var btn = bar.querySelector('[data-obi-sticky-btn]');
+    var priceBox = bar.querySelector('[data-obi-sticky-price]');
+    var wasBox = bar.querySelector('[data-obi-sticky-was]');
+    var varBox = bar.querySelector('[data-obi-sticky-variant]');
+    function sync() {
+      main = document.getElementById('ProductSubmitButton-' + sid) || main;
+      var label = main.querySelector('span');
+      btn.textContent = (label ? label.textContent : main.textContent).trim();
+      btn.setAttribute('aria-disabled', main.disabled ? 'true' : 'false');
+      btn.classList.toggle('is-off', !!main.disabled);
+      var box = document.getElementById('price-' + sid);
+      var onSale = box && box.querySelector('.price--on-sale');
+      var price = box && (onSale ? box.querySelector('.price__sale .price-item--sale') : box.querySelector('.price__regular .price-item--regular'));
+      var was = box && onSale ? box.querySelector('.price__sale s.price-item--regular, .price__sale .price-item--regular') : null;
+      priceBox.textContent = price ? price.textContent.trim() : '';
+      wasBox.textContent = was ? was.textContent.trim() : ''; wasBox.hidden = !was;
+      var picked = Array.prototype.map.call(document.querySelectorAll('#MainProduct-' + sid + ' variant-selects input[type=radio]:checked'), function (i) { return i.value; });
+      var sel = Array.prototype.map.call(document.querySelectorAll('#MainProduct-' + sid + ' variant-selects select'), function (s) { return s.value; });
+      var v = picked.concat(sel).join(' · ');
+      varBox.textContent = (v && document.querySelectorAll('#MainProduct-' + sid + ' variant-selects input[type=radio], #MainProduct-' + sid + ' variant-selects option').length > 1) ? v + ' · ' : '';
+    }
+    btn.addEventListener('click', function () {
+      main = document.getElementById('ProductSubmitButton-' + sid) || main;
+      if (main.disabled) {                                             // sold out or no such variant: take the visitor to the choice of size
+        var pick = document.querySelector('#MainProduct-' + sid + ' variant-selects') || main;
+        pick.scrollIntoView({ block: 'center', behavior: 'smooth' }); return;
+      }
+      main.click();
+    });
+    var shown = null;
+    function toggle(show) {
+      if (show === shown) return;
+      shown = show; bar.hidden = false;
+      bar.classList.toggle('is-on', show);
+      if (show) bar.removeAttribute('inert'); else bar.setAttribute('inert', '');
+      document.documentElement.classList.toggle('obi-sticky-on', show);
+    }
+    toggle(false);
+    if ('IntersectionObserver' in window) {
+      // the bar is ~72 px tall: the page's own button counts as visible only when it is fully clear of the bar
+      new IntersectionObserver(function (es) { toggle(es[0].intersectionRatio < 1); }, { threshold: [0, 0.5, 1], rootMargin: '0px 0px -76px 0px' }).observe(main);
+    } else { toggle(true); }
+    sync();
+    var info = document.getElementById('ProductInfo-' + sid) || document.querySelector('product-info');
+    if (info && 'MutationObserver' in window) {
+      var t; new MutationObserver(function () { clearTimeout(t); t = setTimeout(sync, 60); }).observe(info, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['disabled'] });
+    }
+  }
+
+  /* ---------- 2. "The same print in other pieces" ---------- */
+  function family() {
+    var box = document.querySelector('[data-obi-family]');
+    if (!box) return;
+    var name = box.getAttribute('data-print'); var grid = box.querySelector('[data-obi-family-grid]');
+    if (!name || !grid) return;
+    var id = String(box.getAttribute('data-product-id')); var limit = parseInt(box.getAttribute('data-limit'), 10) || 8;
+    var onlyLink = function () {                                       // nothing found or the search failed: keep the link to the collection
+      var more = box.querySelector('.obi-family__more'); if (!more) return;
+      ['.obi-family__title', '.obi-family__sub'].forEach(function (s) { var e = box.querySelector(s); if (e) e.remove(); });
+      grid.remove(); more.classList.add('obi-family__more--solo'); box.hidden = false;
+    };
+    samePrint(name).then(function (all) {
+      var list = all.filter(function (p) { return String(p.id) !== id && p.available; }).slice(0, limit);
+      if (!list.length) return onlyLink();
+      list.forEach(function (p) {
+        var li = document.createElement('li'); li.className = 'obi-family__item';
+        var a = document.createElement('a'); a.href = p.url; a.className = 'obi-family__link';
+        var w = document.createElement('span'); w.className = 'obi-family__img';
+        if (p.image) { var img = document.createElement('img'); img.src = p.image; img.alt = p.alt || p.title; img.loading = 'lazy'; img.width = 480; img.height = 480; w.appendChild(img); }
+        var t = document.createElement('span'); t.className = 'obi-family__name'; t.textContent = p.title;
+        var pr = document.createElement('span'); pr.className = 'obi-family__price';
+        if (p.varies) pr.appendChild(document.createTextNode('From ')); var now = document.createElement('span'); now.className = 'obi-family__now'; now.textContent = p.price_text; pr.appendChild(now);
+        if (p.compare > p.price && !p.varies) { var s = document.createElement('s'); s.textContent = p.compare_text; pr.appendChild(document.createTextNode(' ')); pr.appendChild(s); }
+        a.appendChild(w); a.appendChild(t); a.appendChild(pr); li.appendChild(a); grid.appendChild(li);
+      });
+      grid.style.setProperty('--obi-n', String(Math.min(list.length, 6)));
+      box.hidden = false;
+    }).catch(onlyLink);
+  }
+
+  /* ---------- 3. One suggested product in the cart drawer ---------- */
+  /* piece kinds by the words of a title: a set that holds a twilly and a scrunchie is not offered a scrunchie */
+  var KINDS = [['scrunchie'], ['twilly', 'twill'], ['pocket square', 'pache'], ['scarf', 'shawl'], ['mask'], ['turban'], ['pillowcase'], ['ring', 'hoop'], ['shirt'], ['pajama']];
+  var kindsOf = function (title) { var t = norm(title); return KINDS.map(function (g, i) { return g.some(function (w) { return t.indexOf(w) !== -1; }) ? i : -1; }).filter(function (i) { return i >= 0; }); };
+  if (!customElements.get('obi-cart-upsell')) {
+    customElements.define('obi-cart-upsell', class extends HTMLElement {
+      connectedCallback() {
+        var self = this; if (this.dataset.done) return;
+        try { if (sessionStorage.getItem('obi-upsell-used')) return; } catch (e) {}
+        var drawer = this.closest('cart-drawer'); if (!drawer) return;
+        var go = function () { if (self.dataset.done) return; self.dataset.done = '1'; self.load(); };
+        if (drawer.classList.contains('active')) return go();           // the drawer was re-rendered while open
+        var mo = new MutationObserver(function () { if (drawer.classList.contains('active')) { mo.disconnect(); go(); } });
+        mo.observe(drawer, { attributes: true, attributeFilter: ['class'] });
+      }
+      load() {
+        var self = this; var pid = this.getAttribute('data-product-id'); if (!pid) return;
+        var inCart = (this.getAttribute('data-in-cart') || '').split(',');
+        var titles = []; try { titles = JSON.parse(this.getAttribute('data-titles') || '[]'); } catch (e) {}
+        var have = {}; titles.forEach(function (t) { kindsOf(t).forEach(function (k) { have[k] = 1; }); });
+        var name = printOf(titles[0] || '');
+        var related = function () {
+          fetch(root + 'recommendations/products.json?product_id=' + pid + '&limit=6&intent=related').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+            var p = ((d && d.products) || []).filter(function (x) { return x.available && inCart.indexOf(String(x.id)) === -1; })[0]; if (!p) return;
+            var v = (p.variants || []).filter(function (x) { return x.available; })[0]; if (!v) return;
+            var money = function (c) { return String(window.obiMoneyFormat || '${{amount}}').replace(/\{\{\s*amount[a-z_]*\s*\}\}/, (c / 100).toFixed(2)); };
+            self.show({ title: p.title, url: p.url, image: p.featured_image ? p.featured_image + (String(p.featured_image).indexOf('?') === -1 ? '?' : '&') + 'width=200' : '', variant: v.id, variant_title: v.title, variant_price_text: money(v.price), variants: (p.variants || []).length });
+          }).catch(function () {});
+        };
+        if (!name) return related();
+        samePrint(name).then(function (all) {
+          var list = all.filter(function (p) { return p.available && p.variant && inCart.indexOf(String(p.id)) === -1 && !kindsOf(p.title).some(function (k) { return have[k]; }); });
+          list.sort(function (x, y) { return x.price - y.price; });
+          if (!list.length) return related();
+          self.show(list[0]);
+        }).catch(related);
+      }
+      show(p) {
+        var self = this;
+        this.innerHTML = '<p class="obi-upsell__eyebrow">Add a piece — shipping stays the same</p><div class="obi-upsell__row"><a class="obi-upsell__img"><img alt="" loading="lazy" width="80" height="80"></a><div class="obi-upsell__body"><a class="obi-upsell__name"></a><span class="obi-upsell__price"><span class="obi-upsell__vt"></span><span class="obi-upsell__amount"></span></span></div><button type="button" class="obi-upsell__btn button button--secondary">Add</button></div><p class="obi-upsell__err" role="alert" hidden></p>';
+        var href = String(p.url || '').split('?')[0];
+        var a = this.querySelector('.obi-upsell__img'); if (p.image) { var im = a.querySelector('img'); im.src = p.image; im.alt = p.title; a.href = href; } else { a.remove(); }
+        var n = this.querySelector('.obi-upsell__name'); n.textContent = p.title; n.href = href;
+        this.querySelector('.obi-upsell__vt').textContent = p.variants > 1 ? p.variant_title + ' · ' : '';
+        this.querySelector('.obi-upsell__amount').textContent = p.variant_price_text;
+        var b = this.querySelector('.obi-upsell__btn'); b.setAttribute('aria-label', 'Add ' + p.title + ' to cart');
+        b.addEventListener('click', function () { if (!b.disabled) self.add(p.variant, b); });
+        this.hidden = false;
+      }
+      add(variantId, b) {
+        var self = this; var drawer = document.querySelector('cart-drawer');
+        var sections = drawer && drawer.getSectionsToRender ? drawer.getSectionsToRender().map(function (s) { return s.id; }) : [];
+        var fail = function (msg) { var e = self.querySelector('.obi-upsell__err'); e.textContent = msg || 'Could not add this item. Please try again.'; e.hidden = false; b.disabled = false; b.classList.remove('loading'); };
+        b.disabled = true; b.classList.add('loading');
+        fetch((window.routes && window.routes.cart_add_url ? window.routes.cart_add_url : '/cart/add') + '.js', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify({ items: [{ id: variantId, quantity: 1 }], sections: sections, sections_url: window.location.pathname }) })
+          .then(function (r) { return r.json(); }).then(function (d) {
+            if (d.status) return fail(d.description || d.message);
+            try { sessionStorage.setItem('obi-upsell-used', '1'); } catch (e) {}     // one suggestion per visit: after it is taken, no new one replaces it
+            if (drawer && d.sections && drawer.renderContents) { drawer.renderContents(d); }
+            else { window.location.href = (window.routes && window.routes.cart_url) || '/cart'; }
+          }).catch(function () { fail(); });
+      }
+    });
+  }
+
+  /* ---------- 4. "Continue shopping" in the cart drawer ---------- */
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-obi-drawer-close]') : null; if (!t) return;
+    var d = t.closest('cart-drawer'); if (d && d.close) { e.preventDefault(); d.close(); }
+  });
+
+  function init() { sticky(); family(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();

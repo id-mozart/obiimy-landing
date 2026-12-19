@@ -12,10 +12,10 @@ NAV = [("discounts", "Знижки", "/discounts"), ("sync", "Синхроніз
        ("promo", "Промокоди", "/promo"), ("popup", "Попап", "/popup"),
        ("portrait", "Аудиторія", "/portrait"), ("customers", "Клієнти", "/customers"), ("contacts", "Контакти", "/contacts"), ("partners", "Партнери", "/partners"),
        ("stats", "Статистика", "/stats"), ("b2b", "B2B-фінанси", "/b2b"),
-       ("brand", "Бренд", "/brand"), ("deck", "Презентація", "/deck"), ("wedding", "Весільні салони", "/wedding"), ("creatives", "Креативи", "https://obiimy-landing-production.up.railway.app/creatives")]   # the corporate deck editor (this service’s root) and the creatives gallery on the landing service (15.11)
-GROUPS = [("Товари й ціни", ("discounts", "sync", "sets")), ("Промо", ("promo", "popup")), ("Аудиторія й клієнти", ("portrait", "customers", "contacts", "partners")), ("Аналітика", ("stats", "b2b")), ("Матеріали", ("brand", "deck", "wedding", "creatives"))]
+       ("brand", "Бренд", "/brand"), ("deck", "Презентація", "/deck"), ("wedding", "Весільні салони", "/wedding"), ("shoptasks", "Задачі Shopify", "/shopify-tasks"), ("creatives", "Креативи", "https://obiimy-landing-production.up.railway.app/creatives")]   # the corporate deck editor (this service’s root) and the creatives gallery on the landing service (15.11)
+GROUPS = [("Товари й ціни", ("discounts", "sync", "sets")), ("Промо", ("promo", "popup")), ("Аудиторія й клієнти", ("portrait", "customers", "contacts", "partners")), ("Аналітика", ("stats", "b2b")), ("Матеріали", ("brand", "deck", "wedding", "shoptasks", "creatives"))]
 LONG = {"discounts": "Знижки й ціни", "promo": "Промокоди Shopify", "popup": "Попап підписки в магазині", "sync": "Синхронізація з Shopify", "sets": "Набори подарунків", "portrait": "Аудиторія: портрет клієнта", "customers": "Клієнти для розсилок", "contacts": "Контакти",
-        "partners": "Партнери", "stats": "Статистика сайту", "b2b": "B2B: продажі й склади", "brand": "Бренд: логотипи, шрифти", "deck": "Презентація для команд", "wedding": "Весільні салони: сторінка й PDF", "creatives": "Креативи для реклами ↗"}   # what the sheet says: the short word of the row, spelled out
+        "partners": "Партнери", "stats": "Статистика сайту", "b2b": "B2B: продажі й склади", "brand": "Бренд: логотипи, шрифти", "deck": "Презентація для команд", "wedding": "Весільні салони: сторінка й PDF", "shoptasks": "Задачі рекламістів для Shopify", "creatives": "Креативи для реклами ↗"}   # what the sheet says: the short word of the row, spelled out
 CSS = (".mk{position:sticky;top:0;z-index:50;background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,.35));-webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);border-bottom:1px solid rgba(20,17,16,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 10px 30px -14px rgba(20,17,16,.25)}@supports not (backdrop-filter:blur(1px)){.mk{background:rgba(247,243,236,.96)}}"
        ".mk .in{max-width:1560px;margin:0 auto;padding:0 20px;height:52px;display:flex;align-items:center;gap:16px}.mk img{height:19px;width:auto;display:block}.mk .in>a[title]{flex:none}"
        ".mk .t{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#6b645c;padding-left:14px;border-left:1px solid #e6e0d6;line-height:1}"
@@ -32,12 +32,13 @@ CSS = (".mk{position:sticky;top:0;z-index:50;background:linear-gradient(rgba(255
        ".mk .tm{margin-left:auto;flex:none;font-size:13px;color:#6b645c;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;padding:8px 2px}.mk .tm:hover{color:#141110}"
        "@media(max-width:700px){.mk .in{height:48px;gap:10px;padding:0 12px}.mk .t{display:none}.mk .sh{max-height:calc(100dvh - 48px)}.mk .sh .w{padding:10px 16px 18px;gap:4px 16px}.mk.few nav a{padding:6px 9px;font-size:13px}}"
        "@media(max-width:420px){.mk .sh .w{grid-template-columns:minmax(0,1fr)}.mk .sh h4{margin-top:12px}}"
+       "@media(max-width:480px){.mk:not(.few) .tm{font-size:12px;white-space:nowrap;padding-left:6px;padding-right:6px}.mk:not(.few) .mb b{max-width:6.5ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mk:not(.few) .in{gap:8px;padding:0 12px}}"   # the guest menu grew to five pages (19.12.2026) and got the button: it must still fit a phone with the team link beside it
        "@media print{.mk{display:none}}")
 JS = ("(()=>{const h=document.querySelector('.mk');if(!h)return;const k=new URLSearchParams(location.search).get('key');if(k)h.querySelectorAll('a[href^=\"/\"]').forEach(a=>{a.href+=(a.href.includes('?')?'&':'?')+'key='+encodeURIComponent(k);});"
       "const b=h.querySelector('.mb');if(!b)return;const set=o=>{h.classList.toggle('open',o);b.setAttribute('aria-expanded',o)};b.addEventListener('click',e=>{e.stopPropagation();set(!h.classList.contains('open'))});"
       "document.addEventListener('click',e=>{if(!h.contains(e.target)||e.target.classList.contains('bd'))set(false)});document.addEventListener('keydown',e=>{if(e.key==='Escape')set(false)});})();")
 
-GUEST = ("portrait", "contacts", "partners", "wedding")   # what the advertisers' password opens; a tuple passed as `guest` narrows the menu to those pages («Набори» and «Бренд» have logins of their own)
+GUEST = ("portrait", "contacts", "partners", "wedding", "shoptasks")   # what the advertisers' password opens; a tuple passed as `guest` narrows the menu to those pages («Набори» and «Бренд» have logins of their own)
 
 def header(active, guest=False):
     allowed = None if not guest else (guest if isinstance(guest, tuple) else GUEST)

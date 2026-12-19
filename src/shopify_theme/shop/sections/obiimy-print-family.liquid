@@ -1,0 +1,52 @@
+{%- comment -%}
+  OBIIMY 19.12.2026 (advertisers: «показать все вариации товара с этим узором», «с этой же коллекции добавить товар как предложение»).
+  The print's name is the part of the product title in quotes; the other products with the same name are found with the
+  storefront's own search (assets/obiimy-shop.js) — nothing is listed by hand. Under them: a link to the print collection
+  the product belongs to. The section stays hidden when the search finds nothing.
+{%- endcomment -%}
+{%- liquid
+  assign t = product.title | replace: '“', '"' | replace: '”', '"' | replace: '«', '"' | replace: '»', '"'
+  assign parts = t | split: '"'
+  assign print_name = ''
+  if parts.size > 1
+    assign print_name = parts[1] | strip
+    assign print_low = print_name | downcase | slice: 0, 4
+    if print_low == 'the '
+      assign print_name = print_name | slice: 4, 200
+    endif
+  endif
+  assign print_handles = 'the-call-of-the-soul,awakening,solo-a-journey-within,wild-elements,the-singing-soul' | split: ','
+  assign print_collection = nil
+  for c in product.collections
+    if print_handles contains c.handle
+      assign print_collection = c
+      break
+    endif
+  endfor
+-%}
+{%- if print_name != '' or print_collection -%}
+<div class="obi-family page-width color-{{ section.settings.color_scheme }} gradient" data-obi-family data-print="{{ print_name | escape }}" data-product-id="{{ product.id }}" data-limit="{{ section.settings.limit }}" {% if print_name != '' %}hidden{% endif %}>
+  {%- if print_name != '' -%}
+    <h2 class="obi-family__title h2">The “{{ print_name | escape }}” print in other pieces</h2>
+    <p class="obi-family__sub">The same print on other OBIIMY pieces — to wear together or to give as a set.</p>
+    <ul class="obi-family__grid" role="list" data-obi-family-grid></ul>
+  {%- endif -%}
+  {%- if print_collection -%}
+    <a class="obi-family__more{% if print_name == '' %} obi-family__more--solo{% endif %}" href="{{ print_collection.url }}">
+      <span>From the collection</span>
+      <strong>{{ print_collection.title | escape }}</strong>
+      <span class="obi-family__arrow" aria-hidden="true">→</span>
+    </a>
+  {%- endif -%}
+</div>
+{%- endif -%}
+{% schema %}
+{
+  "name": "OBIIMY: same print",
+  "settings": [
+    { "type": "range", "id": "limit", "min": 2, "max": 10, "step": 1, "default": 8, "label": "Products to show" },
+    { "type": "color_scheme", "id": "color_scheme", "label": "Color scheme", "default": "scheme-1" }
+  ],
+  "presets": [{ "name": "OBIIMY: same print" }]
+}
+{% endschema %}

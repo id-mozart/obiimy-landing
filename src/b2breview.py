@@ -15,11 +15,14 @@ CSS = b2bplan.PAGE.split("<style>", 1)[1].split("</style>", 1)[0] + (
     "#app td:not(.num){white-space:normal}#app td.wide{min-width:300px}#app td.name{min-width:170px}"
     ".v{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12.5px;border:1px solid;white-space:nowrap}"
     ".v-ok{color:#1f7a3a;border-color:#b9dcc3;background:#effaf2}.v-part{color:#7a5a00;border-color:#ecd98a;background:#fff8e1}"
-    ".v-no{color:#b3261e;border-color:#efc2bd;background:#fdf1ef}.v-na{color:#6b645c;border-color:var(--line);background:#fbf9f5}"
-    ".rec p b{font-weight:500}.box ul{max-width:960px}")
+    ".v-no{color:#b3261e;border-color:#efc2bd;background:#fdf1ef}.v-na,.v-calc{color:#6b645c;border-color:var(--line);background:#fbf9f5}"
+    ".rec p b{font-weight:500}.box ul{max-width:960px}"
+    "@media(max-width:760px){#app td.name{min-width:120px;max-width:160px}#app td.wide{min-width:240px}}")
 SHELL = ('<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-         '<title>B2B: коментар до звіту</title><style>' + CSS + '</style></head><body><main id="app"><!--BODY--></main>'
-         "<script>(()=>{const k=new URLSearchParams(location.search).get('key');if(k)document.querySelectorAll('#app a[href^=\"/\"]').forEach(a=>{a.href+=(a.href.includes('?')?'&':'?')+'key='+encodeURIComponent(k)});"
+         '<title>Звіт B2B: коментар</title><style>' + CSS + '</style></head><body><main id="app"><!--BODY--></main>'
+         "<script>(()=>{const k=new URLSearchParams(location.search).get('key');if(k)document.querySelectorAll('#app a[href^=\"/\"]').forEach(a=>{const u=new URL(a.href);u.searchParams.set('key',k);a.href=u.href});"
+         "document.querySelectorAll('#app .chart').forEach(c=>{if(c.scrollWidth>c.clientWidth+4){c.scrollLeft=c.scrollWidth;const h=document.createElement('div');h.className='swipe';h.textContent='Графік ширший за екран — гортайте вбік ←';c.before(h)}});"
+         "document.querySelectorAll('#app .card').forEach(c=>{if(c.scrollWidth>c.clientWidth+4){const h=document.createElement('div');h.className='swipe';h.textContent='Таблиця ширша за екран — гортайте вбік →';c.before(h)}});"
          "document.querySelectorAll('.chart').forEach(ch=>{const tip=document.createElement('div');tip.className='tip';ch.appendChild(tip);"
          "ch.querySelectorAll('[data-tip]').forEach(el=>{el.addEventListener('mousemove',ev=>{const L=el.dataset.tip.split('\\n');tip.replaceChildren();L.forEach((s,i)=>{const d=document.createElement(i?'div':'b');d.textContent=s;tip.appendChild(d)});"
          "tip.style.display='block';const b=ch.getBoundingClientRect();let x=ev.clientX-b.left+14;if(x+tip.offsetWidth>b.width)x=ev.clientX-b.left-tip.offsetWidth-14;tip.style.left=x+'px';tip.style.top=(ev.clientY-b.top-10)+'px'});"

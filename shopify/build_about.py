@@ -104,7 +104,7 @@ FOUNDER = f"""
         <p class="k">The founder</p>
         <h2>Svitlana Snizhko</h2>
         <p class="role">Entrepreneur, philanthropist, artist</p>
-        <p>Every Obiimy print begins as one of Svitlana's paintings — her artworks became the basis of the brand's first collections. With over 15 years in business, she built Obiimy from scratch into a brand with a Ukrainian identity that is sold internationally, and she develops it as a cultural product that carries that identity into the world.</p>
+        <p>Svitlana's paintings became the basis of the brand's first collections. With over 15 years in business, she built Obiimy from scratch into a brand with a Ukrainian identity that is sold internationally, and she develops it as a cultural product that carries that identity into the world.</p>
         <ul>
           <li>Patron of the Olos Foundation since 2019; named «Philanthropist of the Year 2024»</li>
           <li>Supports the restoration of the Trypillia culture museum in Lehedzyne and of the mosaics of Saint Sophia Cathedral in Kyiv</li>
@@ -127,14 +127,14 @@ BODY = f"""{CSS}
       <div class="ph">{img("founder")}</div>
       <div class="ob-txt">
         <p class="k">Who we are</p>
-        <p class="ob-lead">Obiimy is an independent Ukrainian brand of natural silk products with original prints by artist and founder Svitlana Snizhko.</p>
+        <p class="ob-lead">Obiimy is a Ukrainian brand of natural silk products with original prints by artist and founder Svitlana Snizhko.</p>
         <p style="margin-top:2rem">We create things that combine beauty, art and care — and give emotions from the first touch. Obiimy is about love for yourself, nature and people. Each box is a hug that reminds you that you are worthy of beauty.</p>
         <p>Our brand is not only about beauty, but also about health. Silk is soft and gentle to the skin and does not cause irritation or allergic reactions — that is why it makes the best sleep masks, among other things.</p>
       </div>
     </div>
     <div class="ob-facts">
-      <div><b>100% silk</b><p>Premium natural silk with a delicate shine and soft texture. Scarves are printed on both sides.</p></div>
-      <div><b>Original prints</b><p>Every print starts as a painting by Svitlana Snizhko. No stock patterns, no licensed designs.</p></div>
+      <div><b>100% silk</b><p>Premium natural silk with a delicate shine and soft texture.</p></div>
+      <div><b>Original prints</b><p>Svitlana Snizhko's paintings became the basis of the first Obiimy collections.</p></div>
       <div><b>Finished by hand</b><p>Seamstresses finish the corners of every scarf by hand, so the edge is even all the way round. Made in Ukraine.</p></div>
       <div><b>Founded in wartime</b><p>Obiimy was born during the war and takes part in charitable initiatives for the military and those affected.</p></div>
     </div>
@@ -144,9 +144,9 @@ BODY = f"""{CSS}
     <p class="k">How a scarf is made</p>
     <h2>From a painting to your silk</h2>
     <div class="ob-steps">
-      <div><div class="ph">{img("print")}</div><h3>1 · The print</h3><p>Svitlana paints the artwork; it becomes a print with its own name and story — like «Avantiura», «Tysha» or «Iskra».</p></div>
+      <div><div class="ph">{img("print")}</div><h3>1 · The print</h3><p>Each print starts as an artwork and gets its own name and story — like «Avantiura», «Tysha» or «Iskra».</p></div>
       <div><div class="ph">{img("edge")}</div><h3>2 · Silk and hand finishing</h3><p>The print goes onto 100% Italian silk. Seamstresses work on the corners of every scarf by hand, so the density along the edge is the same everywhere.</p></div>
-      <div><div class="ph">{img("box")}</div><h3>3 · The yellow box</h3><p>Each piece comes in Obiimy's gift packaging — ready to give, or to keep for yourself.</p></div>
+      <div><div class="ph">{img("box")}</div><h3>3 · Ready to give</h3><p>Gift sets come in Obiimy's yellow box; every scarf ships in individual packaging.</p></div>
     </div>
   </section>
 
@@ -222,7 +222,7 @@ BODY_B = f"""{CSS}
     <div class="ob-steps">
       <div><div class="ph">{img("print")}</div><h3>1 · The print</h3><p>Svitlana paints the artwork; it becomes a print with its own name and story — «Avantiura», «Tysha», «Iskra».</p></div>
       <div><div class="ph">{img("edge")}</div><h3>2 · Silk and hand finishing</h3><p>The print goes onto 100% Italian silk. Seamstresses work on the corners of every scarf by hand, so the density along the edge is the same everywhere.</p></div>
-      <div><div class="ph">{img("box")}</div><h3>3 · The yellow box</h3><p>Each piece comes in Obiimy's gift packaging — ready to give, or to keep for yourself.</p></div>
+      <div><div class="ph">{img("box")}</div><h3>3 · Ready to give</h3><p>Gift sets come in Obiimy's yellow box; every scarf ships in individual packaging.</p></div>
     </div>
     <a class="ob-btn y" href="/collections/all">Shop the collection</a>
   </section>

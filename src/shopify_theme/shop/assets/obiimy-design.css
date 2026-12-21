@@ -1,0 +1,224 @@
+/* OBIIMY — design pass of 21.12.2026 («доработай еще дизайн сайта на шопифай»).
+   Loaded after obiimy-shop.css from layout/theme.liquid; take that one line out to switch all of this off.
+   Source: src/shopify_theme/shop/assets/obiimy-design.css in the obiimy repo (build: src/shopify_theme/shop_build.py).
+   1) the brand serif (Playfair Display, already in the theme for the popup) for headings;
+   2) one cream mat under every product picture: white studio backgrounds melt into it (multiply), so a grid of
+      cut-outs and photos reads as one set instead of white squares;
+   3) calmer product cards, an editorial home band, a grouped /collections page, an ink footer. */
+
+/* the @font-face rules for 'OBIIMY Playfair' and a preload of the regular face are in layout/theme.liquid (asset_url, so
+   the preloaded file and the used file are the same URL) */
+:root {
+  --font-heading-family: 'OBIIMY Playfair', 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-heading-weight: 400; --font-heading-style: normal;
+  --obi-mat: #F4F0E8; --obi-mat-deep: #EDE6D9; --obi-serif: 'OBIIMY Playfair', 'Playfair Display', Georgia, serif;
+  --obi-soft: #F4F0E8;   /* the delivery box, the upsell, «From the collection» — the same cream as the mat */
+}
+
+/* ---------- 1. Headings ---------- */
+h1, h2, h3, .h0, .h1, .h2, .h3, .title, .obi-cols__title, .obi-reviews__title, .obi-family__title { letter-spacing: 0; }
+h1, h2, .h0, .h1, .h2, .title, .obi-story__title { text-wrap: balance; }
+main h2.title, main h2.collection-list-title, .obi-cols__title, .obi-reviews__title, .obi-family__title, .related-products__heading, .obi-colpage__title { font-family: var(--obi-serif); font-weight: 400; font-size: 2.8rem; line-height: 1.15; }
+@media screen and (min-width: 750px) { main h2.title, main h2.collection-list-title, .obi-cols__title, .obi-reviews__title, .obi-family__title, .related-products__heading, .obi-colpage__title { font-size: 3.6rem; } }
+h4, h5, h6, .h4, .h5, .h6, .card__heading, .caption-with-letter-spacing { font-family: var(--font-body-family); }
+.product__title h1 { font-family: var(--obi-serif); font-weight: 400; line-height: 1.12; letter-spacing: 0; font-size: 2.8rem; }
+@media screen and (min-width: 750px) { .product__title h1 { font-size: 3.8rem; } }
+.collection-hero__title, .main-page-title, .title--primary, .blog__title, .article-template__title, .drawer__heading, .cart__empty-text, .footer-block__heading, .newsletter-form__heading, .footer-block--newsletter .footer-block__heading { font-family: var(--obi-serif); font-weight: 400; letter-spacing: 0; }
+.share-button__button { font-family: var(--font-body-family); font-size: 1.25rem; letter-spacing: .12em; text-transform: uppercase; }
+
+/* one style for every «see more» link: small caps, underlined, an arrow */
+.obi-cols__all, .obi-story__link, .collection__view-all .button { font-family: var(--font-body-family); font-size: 1.25rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; color: rgb(var(--obi-ink)); text-decoration: none; border-bottom: 1px solid rgb(var(--obi-ink)); }
+.obi-cols__all { display: inline-flex; align-items: center; gap: .6rem; min-height: 4.4rem; text-decoration: none; }
+.mobile-facets__open { min-height: 4.8rem; }
+@media screen and (max-width: 749px) { .policies li { display: inline-flex; align-items: center; min-height: 4.4rem; } }
+
+/* ---------- 2. Header ---------- */
+.header__menu-item { letter-spacing: .04em; }
+.header__menu-item span { text-underline-offset: .6rem; }
+.header__active-menu-item { text-decoration-thickness: 1px; }
+@media screen and (max-width: 749px) { .header-wrapper .header { padding-top: .6rem; padding-bottom: .6rem; } }
+
+/* ---------- 3. Product cards: the cream mat, no buttons in the way ---------- */
+.product-card-wrapper .card__inner.gradient, .product-card-wrapper .card__inner, .product-card-wrapper .card__media, .product-card-wrapper .card__media .media { background: var(--obi-mat); }
+.product-card-wrapper .card__media .media img { mix-blend-mode: multiply; }
+.product-card-wrapper .card--standard .card__inner:after { box-shadow: none; }
+.product-card-wrapper .card__inner { border-radius: 4px; overflow: hidden; }
+.product-card-wrapper .card__content { padding-top: .2rem; }
+.product-card-wrapper .card__information { padding-top: 1.2rem; row-gap: .4rem; }
+.product-card-wrapper .card__heading { font-size: 1.45rem; font-weight: 400; color: rgba(var(--obi-ink), .88); letter-spacing: .01em; }
+.product-card-wrapper .card__heading a:hover { text-decoration: underline; text-underline-offset: .3rem; }
+/* the price reads as the price (Assistant is loaded in 400 and 700 only — 500 drew as 400, like the title) */
+.product-card-wrapper .card-information .price, .product-card-wrapper .card-information .price .price-item { font-weight: 700; }
+.product-card-wrapper .card__badge .badge { border-radius: 999px; font-size: 1.15rem; letter-spacing: .06em; padding: .5rem 1.1rem; background: rgb(var(--obi-ink)); color: #fff; border: 0; }
+/* the quick-add button: over the bottom of the picture when a mouse rests on the card (or the keyboard reaches it);
+   margin-top in % counts from the card's width, and the picture is ratio-percent of it. On touch screens the card itself
+   leads to the product page (big yellow Add to cart + the sticky bar). */
+@media (hover: hover) and (pointer: fine) and (min-width: 990px) {
+  .product-card-wrapper .quick-add { position: absolute; top: 0; left: 1.2rem; right: 1.2rem; margin: calc(var(--ratio-percent, 100%) - 5.4rem) 0 0 !important; z-index: 3; opacity: 0; transform: translateY(.6rem); transition: opacity .2s ease, transform .2s ease; pointer-events: none; }
+  .product-card-wrapper:hover .quick-add, .product-card-wrapper:focus-within .quick-add { opacity: 1; transform: none; pointer-events: auto; }
+  .product-card-wrapper .quick-add__submit.button { background: rgba(255, 255, 255, .94); color: rgb(var(--obi-ink)); min-height: 4.2rem; }
+  .product-card-wrapper .quick-add__submit.button:hover { background: rgb(var(--obi-ink)); color: #fff; }
+}
+@media (hover: none), (pointer: coarse), (max-width: 989px) { .product-card-wrapper .quick-add { display: none; } }
+.product-card-wrapper .quick-add__submit.button { font-size: 1.3rem; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; }
+
+/* the same mat wherever a product picture stands alone */
+.obi-family__img, .obi-upsell__img, .predictive-search__image, .thumbnail-list .thumbnail { background: var(--obi-mat); }
+.obi-family__img img, .obi-upsell__img img, .predictive-search__image, .thumbnail-list .thumbnail img { mix-blend-mode: multiply; }
+/* cart rows: the mat sits on the picture's own box, not on the table cell (the cell is as tall as the row) */
+.cart-item__media { background: none; overflow: visible; border-radius: 0; }
+.cart-item__image-container, .cart-item__image-container.gradient { background: var(--obi-mat) !important; border-radius: 4px; overflow: hidden !important; line-height: 0; }
+.cart-item__image { mix-blend-mode: multiply; }
+/* the drawer has no picture box (the image sits right in the cell, which is a grid item there) */
+.cart-drawer .cart-item__media { align-self: start; background: var(--obi-mat); border-radius: 4px; overflow: hidden; line-height: 0; }
+
+/* ---------- 4. Product page ---------- */
+.product__media-wrapper .product-media-container, .product__media-wrapper .product-media-container .media { background: var(--obi-mat); }
+/* the main photo keeps its true colours (a print's colour is what the customer buys; the zoom shows it unblended too);
+   the cream only shows around a photo of other proportions */
+@media screen and (min-width: 750px) {
+  .product__media-wrapper .product-media-container { border-radius: 4px; overflow: hidden; --media-border-width: 0px; border: 0; }
+  .product__media-wrapper .product-media-container::after { box-shadow: none; }
+  .thumbnail-list .thumbnail { border-radius: 4px; }
+}
+/* phones: a square frame when the first photo is square (most product shots) — no cream bands above and below it,
+   and the title and price move up into the first screen; portrait first photos keep the 4:5 frame */
+@media screen and (max-width: 749px) {
+  .product__media-wrapper.obi-gal-sq .product-media-container .media { padding-top: 100% !important; }
+  [class*="__main-padding"]:has(.product__media-wrapper) { padding-top: 0; }
+}
+.obi-value { text-transform: uppercase; font-size: 1.3rem; letter-spacing: .1em; color: rgba(var(--obi-ink), .8); margin: .2rem 0 1.6rem; }
+.product__info-container .price--large { font-size: 2.2rem; letter-spacing: .01em; }
+.product__description { font-size: 1.6rem; line-height: 1.7; color: rgba(var(--obi-ink), .86); max-width: 62ch; }
+.product__description p { margin: 0 0 1.2rem; }
+.product__accordion .accordion__title { font-family: var(--font-body-family); font-weight: 600; letter-spacing: .02em; }
+.product-form__input .form__label { text-transform: uppercase; font-size: 1.15rem; letter-spacing: .14em; color: rgba(var(--obi-ink), .7); }
+.product-form__input--pill input[type=radio] + label { border-radius: 999px; }
+
+/* ---------- 5. Home ---------- */
+.obi-facts { background: #fff; }
+.obi-facts__item strong { font-weight: 600; letter-spacing: .01em; }
+/* collection tiles: the name under the picture, in the serif (white text on busy prints did not read) */
+.obi-cols--feature .obi-cols__img, .obi-cols--compact .obi-cols__img { border-radius: 4px; background: var(--obi-mat); }
+.obi-cols--feature .obi-cols__cap { position: static; background: none; color: rgb(var(--obi-ink)); padding: 1.1rem .1rem 0; border-radius: 0; }
+.obi-cols--feature .obi-cols__name { font-family: var(--obi-serif); font-weight: 400; font-size: 2.1rem; line-height: 1.15; text-shadow: none; }
+.obi-cols--compact .obi-cols__img img, .obi-cols--feature .obi-cols__img img { mix-blend-mode: multiply; }
+/* print tiles: the scarf shots have pale edges — a slight zoom hides them */
+.obi-cols--feature .obi-cols__img img, .obi-colpage--prints .obi-cols__img img { transform: scale(1.05); }
+.obi-cols--feature .obi-cols__link:hover .obi-cols__img img, .obi-colpage--prints .obi-cols__link:hover .obi-cols__img img { transform: scale(1.09); }
+.obi-cols--compact .obi-cols__name { font-weight: 400; font-size: 1.6rem; letter-spacing: .01em; }
+.obi-cols--compact .obi-cols__cap { padding-top: 1rem; }
+@media screen and (max-width: 749px) {
+  .obi-cols--feature .obi-cols__name { font-size: 1.8rem; }
+  .obi-cols__head { flex-direction: column; align-items: flex-start; gap: .2rem; }
+  .obi-cols__sub { line-height: 1.5; }
+  .obi-cols--compact .obi-cols__name { font-size: 1.45rem; }
+  /* categories on a phone: two swipeable rows (ten tiles were five rows, ~1100 px of scrolling; one row hid all but 2.5) */
+  .obi-cols--compact .obi-cols__grid { grid-auto-flow: column; grid-template-columns: none; grid-template-rows: repeat(2, auto); grid-auto-columns: 40%; gap: 1.2rem; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -1.5rem; padding: 0 1.5rem .6rem; scroll-padding-left: 1.5rem; scrollbar-width: none; }
+  .obi-cols--compact .obi-cols__grid::-webkit-scrollbar { display: none; }
+  .obi-cols--compact .obi-cols__item { scroll-snap-align: start; }
+}
+
+/* «View all» under a product row: the same link style as «All collections →» */
+.collection__view-all { margin-top: 2.4rem; }
+.collection__view-all .button { background: none; min-height: 4.4rem; min-width: 0; padding: 0; border-radius: 0; box-shadow: none; }
+.collection__view-all .button::after { content: " →"; position: static; inset: auto; box-shadow: none; margin-left: .4rem; }
+.collection__view-all .button::before { display: none; }
+.collection__view-all .button:hover { background: none; color: rgb(var(--obi-ink)); opacity: .7; }
+
+/* the story band */
+.obi-story-section { margin-top: 6.4rem; }
+.obi-story { padding: 4.8rem 0; background: var(--obi-mat); }
+.obi-story__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6.4rem; align-items: center; }
+.obi-story--reverse .obi-story__media { order: 2; }
+.obi-story__media { position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 4px; background: var(--obi-mat-deep); }
+.obi-story__media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.obi-story--mat .obi-story__media img { mix-blend-mode: multiply; }
+.obi-story__tag { position: absolute; left: 1.6rem; bottom: 1.6rem; display: inline-flex; align-items: baseline; gap: .6rem; max-width: calc(100% - 3.2rem); min-height: 4.4rem; padding: 1.1rem 1.6rem; background: rgba(255, 255, 255, .94); border-radius: 999px; color: rgb(var(--obi-ink)); text-decoration: none; font-size: 1.35rem; line-height: 1.3; }
+.obi-story__tag-k { font-size: 1.1rem; letter-spacing: .14em; text-transform: uppercase; color: rgba(var(--obi-ink), .7); }
+.obi-story__tag:hover { background: #fff; }
+.obi-story__text { max-width: 50rem; }
+.obi-story__eyebrow { margin: 0 0 1.6rem; font-size: 1.2rem; letter-spacing: .18em; text-transform: uppercase; color: rgba(var(--obi-ink), .7); }
+.obi-story__title { margin: 0; font-family: var(--obi-serif); font-weight: 400; font-size: 4.4rem; line-height: 1.08; letter-spacing: 0; color: rgb(var(--obi-ink)); }
+.obi-story__lead { margin: 2rem 0 0; font-size: 1.7rem; line-height: 1.65; color: rgba(var(--obi-ink), .84); }
+.obi-story__facts { list-style: none; margin: 2.8rem 0 0; padding: 0; display: grid; border-top: 1px solid var(--obi-line); }
+.obi-story__facts li { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1.6rem; padding: 1.3rem 0; border-bottom: 1px solid var(--obi-line); font-size: 1.5rem; line-height: 1.5; }
+.obi-story__facts strong { font-weight: 600; color: rgb(var(--obi-ink)); }
+.obi-story__facts span { color: rgba(var(--obi-ink), .8); }
+.obi-story__link { display: inline-flex; align-items: center; gap: .8rem; min-height: 4.4rem; margin-top: 2.4rem; }
+.obi-story__link:hover { opacity: .7; }
+@media screen and (min-width: 990px) { .obi-story { padding: 7.2rem 0; } .obi-story__title { font-size: 5.2rem; } }
+@media screen and (max-width: 989px) { .obi-story__grid { gap: 3.6rem; } .obi-story__facts li { grid-template-columns: 12rem minmax(0, 1fr); } }
+@media screen and (max-width: 749px) {
+  .obi-story-section { margin-top: 4rem; }
+  .obi-story { padding: 1.5rem 0 4rem; }
+  .obi-story__grid { grid-template-columns: minmax(0, 1fr); gap: 2.4rem; padding: 0 1.5rem; }
+  .obi-story--reverse .obi-story__media { order: 0; }
+  .obi-story__media { aspect-ratio: 4 / 3; }
+  .obi-story__media img { object-position: 50% 30%; }
+  .obi-story__tag { left: 1rem; bottom: 1rem; max-width: calc(100% - 2rem); font-size: 1.25rem; padding: .9rem 1.3rem; }
+  .obi-story__title { font-size: 3.4rem; }
+  .obi-story__lead { font-size: 1.6rem; margin-top: 1.4rem; }
+  .obi-story__facts { margin-top: 2rem; }
+  .obi-story__facts li { grid-template-columns: minmax(0, 1fr); gap: .2rem; padding: 1rem 0; }
+  .obi-story__facts li:first-child { display: none; }   /* «Natural silk» is already in the facts strip under the banner */
+  .obi-story__link { margin-top: 1.6rem; }
+}
+
+/* ---------- 6. Collection page ---------- */
+.collection-hero__title { font-weight: 400; line-height: 1.08; }
+.collection-hero__description { font-size: 1.6rem; line-height: 1.7; color: rgba(var(--obi-ink), .8); }
+@media screen and (max-width: 749px) {
+  .js-coll-desc:not(.expanded) > p:first-of-type { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .collection-hero__description { font-size: 1.5rem; }
+}
+.coll-desc-toggle { appearance: none; background: none; border: 0; padding: 0; margin-top: .4rem; min-height: 4.4rem; font-family: var(--font-body-family); font-size: 1.25rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; color: rgb(var(--obi-ink)); text-decoration: underline; text-underline-offset: .4rem; cursor: pointer; }
+.facets-container, .facets__form-vertical { font-size: 1.4rem; }
+/* the filter bar: hairlines instead of a grey box */
+.facets-container { background: transparent !important; border-top: 1px solid var(--obi-line); border-bottom: 1px solid var(--obi-line); border-radius: 0 !important; padding-left: 0 !important; padding-right: 0 !important; margin-bottom: 2.4rem; }
+.facets__summary, .facet-filters__label, .facets__heading, .product-count__text { letter-spacing: .06em; }
+
+/* ---------- 7. /collections — snippets/obiimy-collections-page.liquid and obiimy-collection-tile.liquid ---------- */
+.obi-colpage__title { margin: 4rem 0 2rem; }
+.obi-colpage__title:first-of-type { margin-top: 3.2rem; }
+.obi-colpage { list-style: none; margin: 0 0 2rem; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3.2rem 2rem; }
+.obi-colpage > li { width: auto; max-width: none; padding: 0; }
+.obi-colpage .obi-cols__link { display: block; text-decoration: none; color: rgb(var(--obi-ink)); }
+.obi-colpage .obi-cols__img { display: block; aspect-ratio: 1; overflow: hidden; border-radius: 4px; background: var(--obi-mat); }
+.obi-colpage .obi-cols__img img { width: 100%; height: 100%; object-fit: cover; display: block; mix-blend-mode: multiply; transition: transform .45s ease; }
+.obi-colpage .obi-cols__link:hover .obi-cols__img img { transform: scale(1.04); }
+.obi-colpage .obi-cols__cap { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding-top: 1.2rem; }
+.obi-colpage .obi-cols__name { font-family: var(--obi-serif); font-size: 2rem; line-height: 1.2; font-weight: 400; }
+.obi-colpage .obi-cols__count { flex: none; font-size: 1.2rem; letter-spacing: .1em; text-transform: uppercase; color: rgba(var(--obi-ink), .7); opacity: 1; }
+@media screen and (min-width: 990px) { .obi-colpage--prints, .obi-colpage--cats { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3.2rem 1.6rem; } .obi-colpage--prints .obi-cols__name, .obi-colpage--cats .obi-cols__name { font-size: 1.9rem; } }
+@media screen and (max-width: 989px) { .obi-colpage { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media screen and (max-width: 749px) {
+  .obi-colpage__title { margin: 3.2rem 0 1.4rem; }
+  .obi-colpage { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.4rem 1.2rem; }
+  .obi-colpage .obi-cols__cap { flex-direction: column; gap: .2rem; padding-top: .9rem; }
+  .obi-colpage .obi-cols__name { font-size: 1.7rem; }
+  .obi-colpage .obi-cols__count { font-size: 1.1rem; }
+  .obi-colpage > li:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+  .obi-colpage > li:first-child:nth-last-child(odd) .obi-cols__img { aspect-ratio: 16 / 10; }
+}
+
+/* ---------- 8. Footer: ink (colour scheme 4, set in footer-group.json), the yellow logo as on the box ---------- */
+.footer { border-top: 0; }
+.footer-block__heading { font-size: 2rem; margin-bottom: 1.6rem; }
+.footer-block__details-content .list-menu__item--link { font-size: 1.45rem; padding: .5rem 0; color: rgba(var(--color-foreground), .78); }
+.footer-block__details-content .list-menu__item--link:hover { color: rgb(var(--color-foreground)); text-decoration: underline; text-underline-offset: .3rem; }
+.footer-block__brand-info, .footer-block__details-content.rte { font-size: 1.45rem; line-height: 1.75; color: rgba(var(--color-foreground), .8); }
+.footer__content-bottom { border-top: 1px solid rgba(var(--color-foreground), .14); }
+.footer__copyright, .footer__copyright a, .policies li a { color: rgba(var(--color-foreground), .7); }
+.footer__copyright .copyright__content, .footer__copyright .policies li { font-size: 1.2rem; }
+@media screen and (max-width: 749px) {
+  .footer__content-top { padding-left: 1.5rem; padding-right: 1.5rem; }
+  .footer-block--menu .footer-block__details-content:has(> li:nth-child(6)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.6rem; }
+  .footer-block--menu .footer-block__details-content .list-menu__item--link { padding: .9rem 0; min-height: 4.4rem; display: flex; align-items: center; }
+}
+
+/* ---------- 9. Blog, cart drawer ---------- */
+.blog-articles .article-card .card__media img { object-position: 0 50%; }   /* the banners carry their words on the left */
+.article-card .card__heading, .blog-articles .card__heading { font-family: var(--obi-serif); font-weight: 400; font-size: 2.2rem; line-height: 1.25; letter-spacing: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.drawer__heading { font-size: 2.6rem; }
+.cart-item__name { font-size: 1.45rem; text-decoration: none; }

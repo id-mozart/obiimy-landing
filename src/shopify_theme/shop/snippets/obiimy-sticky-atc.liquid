@@ -6,7 +6,16 @@
 {%- endcomment -%}
 <div class="obi-sticky" data-obi-sticky data-section="{{ section.id }}" role="region" aria-label="Add to cart" hidden>
   <div class="obi-sticky__info">
-    <span class="obi-sticky__title">{{ product.title | escape }}</span>
+    {%- liquid
+      assign obi_t = product.title | replace: '“', '"' | replace: '”', '"' | replace: '«', '"' | replace: '»', '"'
+      assign obi_parts = obi_t | split: '"'
+      if obi_parts.size > 1 and obi_parts[1] != blank
+        assign obi_name = '“' | append: obi_parts[1] | append: '”'
+      else
+        assign obi_name = product.title
+      endif
+    -%}
+    <span class="obi-sticky__title">{{ obi_name | escape }}</span>
     <span class="obi-sticky__meta"><span data-obi-sticky-variant></span><s data-obi-sticky-was hidden></s> <span class="obi-sticky__price" data-obi-sticky-price></span></span>
   </div>
   <button type="button" class="obi-sticky__btn button button--primary" data-obi-sticky-btn>{{ 'products.product.add_to_cart' | t }}</button>

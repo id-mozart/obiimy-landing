@@ -1,0 +1,23 @@
+{%- comment -%}
+  OBIIMY 21.12.2026: one tile of the /collections page — the picture on the cream mat, the name under it in the brand
+  serif and, where it means something, the number of pieces (the count of what this visitor's market sees).
+  Params: c — the collection; eager — true for the first row; show_count — true to print «N pieces».
+{%- endcomment -%}
+{%- assign img = c.image | default: c.featured_image | default: c.products.first.featured_image -%}
+<a class="obi-cols__link" href="{{ c.url }}">
+  <span class="obi-cols__img">
+    {%- if img -%}
+      {%- if eager -%}
+        {{ img | image_url: width: 900 | image_tag: widths: '330, 500, 700, 900', sizes: '(min-width: 990px) 25vw, 50vw', alt: '' }}
+      {%- else -%}
+        {{ img | image_url: width: 900 | image_tag: loading: 'lazy', widths: '330, 500, 700, 900', sizes: '(min-width: 990px) 25vw, 50vw', alt: '' }}
+      {%- endif -%}
+    {%- endif -%}
+  </span>
+  <span class="obi-cols__cap">
+    <span class="obi-cols__name">{{ c.title | escape }}</span>
+    {%- if show_count and c.products_count > 0 -%}
+      <span class="obi-cols__count">{{ c.products_count }} {% if c.products_count == 1 %}piece{% else %}pieces{% endif %}</span>
+    {%- endif -%}
+  </span>
+</a>

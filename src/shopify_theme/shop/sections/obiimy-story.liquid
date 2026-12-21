@@ -1,0 +1,62 @@
+{%- comment -%}
+  OBIIMY 21.12.2026 («доработай еще дизайн сайта на шопифай»): an editorial band — one large real photo of the brand and
+  a few lines of text beside it. Texts come from the published About us page and review/SITE-FACTS.md only.
+  Setting "mat": the picture sits on the cream mat and its white background melts into it (product shots); off for
+  location photos. Setting "reverse": the picture on the right.
+{%- endcomment -%}
+<section class="obi-story{% if section.settings.reverse %} obi-story--reverse{% endif %}{% if section.settings.mat %} obi-story--mat{% endif %}" aria-labelledby="ObiStory-{{ section.id }}">
+  <div class="obi-story__grid page-width">
+    <div class="obi-story__media">
+      {%- if section.settings.image != blank -%}
+        {{ section.settings.image | image_url: width: 1600 | image_tag: loading: 'lazy', widths: '500, 800, 1100, 1600', sizes: '(min-width: 990px) 50vw, 100vw', alt: section.settings.image_alt }}
+      {%- endif -%}
+      {%- assign p = section.settings.product -%}
+      {%- if p != blank and p.available -%}
+        {%- assign p_name = p.title | replace: ' "', ' “' | replace: '"', '”' -%}
+        <a class="obi-story__tag" href="{{ p.url }}"><span class="obi-story__tag-k">On her</span> {{ p_name | escape }}<span aria-hidden="true">→</span></a>
+      {%- endif -%}
+    </div>
+    <div class="obi-story__text">
+      {%- if section.settings.eyebrow != blank -%}<p class="obi-story__eyebrow">{{ section.settings.eyebrow | escape }}</p>{%- endif -%}
+      <h2 class="obi-story__title" id="ObiStory-{{ section.id }}">{{ section.settings.title | escape }}</h2>
+      {%- if section.settings.text != blank -%}<p class="obi-story__lead">{{ section.settings.text | escape }}</p>{%- endif -%}
+      {%- if section.blocks.size > 0 -%}
+        <ul class="obi-story__facts" role="list">
+          {%- for block in section.blocks -%}
+            <li {{ block.shopify_attributes }}><strong>{{ block.settings.title | escape }}</strong><span>{{ block.settings.text | escape }}</span></li>
+          {%- endfor -%}
+        </ul>
+      {%- endif -%}
+      {%- if section.settings.link_label != blank and section.settings.link != blank -%}
+        <a class="obi-story__link" href="{{ section.settings.link }}">{{ section.settings.link_label | escape }}<span aria-hidden="true">→</span></a>
+      {%- endif -%}
+    </div>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "OBIIMY story band",
+  "tag": "div",
+  "class": "section obi-story-section",
+  "settings": [
+    { "type": "image_picker", "id": "image", "label": "Photo" },
+    { "type": "text", "id": "image_alt", "label": "Photo description" },
+    { "type": "product", "id": "product", "label": "The piece in the photo (a small link over it)" },
+    { "type": "checkbox", "id": "reverse", "label": "Photo on the right", "default": false },
+    { "type": "checkbox", "id": "mat", "label": "Photo on the cream mat (product shots)", "default": false },
+    { "type": "text", "id": "eyebrow", "label": "Small line above the title" },
+    { "type": "text", "id": "title", "label": "Title", "default": "Silk hugs, made in Ukraine" },
+    { "type": "textarea", "id": "text", "label": "Text" },
+    { "type": "text", "id": "link_label", "label": "Link text" },
+    { "type": "url", "id": "link", "label": "Link" }
+  ],
+  "blocks": [
+    { "type": "fact", "name": "Fact", "settings": [
+      { "type": "text", "id": "title", "label": "Title" },
+      { "type": "text", "id": "text", "label": "Text" }
+    ] }
+  ],
+  "presets": [{ "name": "OBIIMY story band" }]
+}
+{% endschema %}

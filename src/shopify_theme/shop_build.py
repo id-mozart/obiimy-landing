@@ -4,6 +4,8 @@
   python3 src/shopify_theme/shop_build.py build                 baseline copy + src/shopify_theme/shop/* + patches → data/shopify-theme/work
   python3 src/shopify_theme/shop_build.py push <theme gid>      uploads the files that differ from the baseline to that theme
   python3 src/shopify_theme/shop_build.py diff                  lists the files that differ from the baseline
+  python3 src/shopify_theme/shop_build.py changes <dir>         lists the files that differ from a download of the target theme
+  python3 src/shopify_theme/shop_build.py push <gid> --against <dir>   uploads only those (safer: a theme already carrying earlier patches)
 
 The baseline is a download of the live theme (data/shopify-theme/live-20261219, not in git). Every change to a file of the
 theme itself is a string patch below, so the whole set can be re-applied to a fresh download or taken out again.
@@ -37,7 +39,7 @@ def build():
 
     # layout: the stylesheet after the polish one, the script before </body>
     p = WORK / "layout/theme.liquid"; s = rd(p)
-    s = once(s, "{{ 'obiimy-polish.css' | asset_url | stylesheet_tag }}", "{{ 'obiimy-polish.css' | asset_url | stylesheet_tag }}\n    {{ 'obiimy-shop.css' | asset_url | stylesheet_tag }}", "layout css")
+    s = once(s, "{{ 'obiimy-polish.css' | asset_url | stylesheet_tag }}", "{{ 'obiimy-polish.css' | asset_url | stylesheet_tag }}\n    {{ 'obiimy-shop.css' | asset_url | stylesheet_tag }}\n    {{ 'obiimy-design.css' | asset_url | stylesheet_tag }}", "layout css")   # obiimy-design.css: 21.12.2026
     s = once(s, "    {% render 'obiimy-newsletter-popup' %}", "    <script>window.obiMoneyFormat = {{ shop.money_format | json }};</script>\n    <script src=\"{{ 'obiimy-shop.js' | asset_url }}\" defer=\"defer\"></script>\n\n    {% render 'obiimy-newsletter-popup' %}", "layout js")
     wr(p, s)
 
@@ -83,6 +85,7 @@ def build():
     jsave(p, head, d)
 
     home(extra)
+    design_20261221()
     return WORK
 
 def fill_reviews(sec, extra):
@@ -100,12 +103,24 @@ def home(extra):
     S["obi_reviews"] = {"type": "obiimy-reviews", "blocks": {}, "block_order": [], "settings": {"title": "What customers say", "subtitle": "", "color_scheme": "scheme-2"}}
     fill_reviews(S["obi_reviews"], extra)
     S["obi_facts"] = {"type": "obiimy-facts", "settings": {}}
+    # 21.12.2026: an editorial band — a real brand photo and the brand in a few lines. Every line is checked against the
+    # client's own About text and review/SITE-FACTS.md (reviewed 21.12: «every print starts as a painting» is NOT a fact —
+    # her paintings became the basis of the FIRST collections; other prints are made with other Ukrainian artists).
+    S["obi_story"] = {"type": "obiimy-story", "settings": dict(image="shopify://shop_images/about-edge.jpg", image_alt="Silk scarf \u201cRecovery\u201d worn over a camel coat", reverse=False, mat=False,
+                      product="premium-silk-scarf-recovery-26-x26",
+                      eyebrow="Who we are", title="Obiimy means \u201chugs\u201d",
+                      text="We are a Ukrainian brand of natural silk pieces with original prints by artist and founder Svitlana Snizhko \u2014 made in Ukraine and shipped from Kyiv to the world.",
+                      link_label="Our story", link="shopify://pages/about-us"),
+                      "blocks": {"f1": {"type": "fact", "settings": {"title": "Natural silk", "text": "Premium 100% natural silk with a delicate shine and soft texture."}},
+                                 "f2": {"type": "fact", "settings": {"title": "Original prints", "text": "Svitlana\u2019s paintings became the basis of the first Obiimy collections."}},
+                                 "f3": {"type": "fact", "settings": {"title": "Finished by hand", "text": "Seamstresses finish the corners of every scarf by hand."}}},
+                      "block_order": ["f1", "f2", "f3"]}
     # the two collection sliders become plain grids of tiles (sections/obiimy-collections.liquid)
     for key, st in (("collection_list_prints", dict(title="Print collections", subtitle="Five collections of original prints.", style="feature", columns_desktop=5, show_count=False, all_label="All collections", all_link="shopify://collections", color_scheme="scheme-1")),
                     ("collection_list_Dxzm7d", dict(title="Shop by category", subtitle="", style="compact", columns_desktop=5, show_count=False, all_label="Full catalog", all_link="shopify://collections/all", color_scheme="scheme-1"))):
         old = S[key]; S[key] = {"type": "obiimy-collections", "blocks": {k: {"type": "collection", "settings": {"collection": old["blocks"][k]["settings"]["collection"]}} for k in old["block_order"]}, "block_order": list(old["block_order"]), "settings": st}
-    # slideshow → facts → bestsellers → reviews → print collections → categories → new arrivals
-    d["order"] = ["slideshow_home", "obi_facts", "featured_collection_QNLK4h", "obi_reviews", "collection_list_prints", "collection_list_Dxzm7d", "featured_collection"]
+    # slideshow → facts → bestsellers → reviews → print collections → categories → the story band (21.12) → new arrivals
+    d["order"] = ["slideshow_home", "obi_facts", "featured_collection_QNLK4h", "obi_reviews", "collection_list_prints", "collection_list_Dxzm7d", "obi_story", "featured_collection"]
     jsave(p, head, d)
 
     # collection page: four in a row on a computer, more per page, the collection's picture in the header
@@ -118,6 +133,9 @@ def home(extra):
     # /collections: the service collections are not for shoppers
     p = WORK / "sections/main-list-collections.liquid"; s = rd(p)
     s = once(s, "      {%- for collection in collections -%}\n        <li", "      {%- assign obi_hidden = 'optionize-add-ons,collections,frontpage' | split: ',' -%}\n      {%- for collection in collections -%}\n        {%- if obi_hidden contains collection.handle -%}{%- continue -%}{%- endif -%}\n        <li", "list collections")
+    # 21.12.2026: the page is three groups of our own tiles (snippets/obiimy-collections-page.liquid), not one alphabetical grid
+    a, b = between(s, "  {%- paginate collections by paginate_by -%}", "  {%- endpaginate -%}", "list collections page")
+    s = s[:a] + "  {% render 'obiimy-collections-page' %}" + s[b:]
     wr(p, s)
 
     # the store's own currency switch (desktop) rewrites prices by selector: the new rows follow it too
@@ -131,6 +149,73 @@ def home(extra):
     a["blocks"] = {"obi_ship": {"type": "announcement", "settings": {"text": "Flat $20 FedEx shipping · delivery 2–4 weeks", "link": "shopify://policies/shipping-policy"}}}; a["block_order"] = ["obi_ship"]
     jsave(p, head, d)
 
+def design_20261221():
+    """Design pass of 21.12.2026 («доработай еще дизайн сайта на шопифай»): string patches to Dawn's own files and settings.
+    The styles are in assets/obiimy-design.css (loaded from layout/theme.liquid, see build())."""
+    curly = "| replace: ' \"', ' “' | replace: '\"', '”' "
+    # product page: the title with typographic quotes; a square frame on phones when the first photo is square
+    p = WORK / "sections/main-product.liquid"; s = rd(p)
+    s = once(s, "<h1>{{ product.title | escape }}</h1>", "<h1>{{ product.title " + curly + "| escape }}</h1>", "product title quotes")
+    s = once(s, '<div class="grid__item product__media-wrapper">', '<div class="grid__item product__media-wrapper{% if product.featured_media.aspect_ratio >= 0.95 %} obi-gal-sq{% endif %}">', "product gallery frame")
+    wr(p, s)
+    # product cards: the same quotes
+    p = WORK / "snippets/card-product.liquid"; s = rd(p)
+    n = s.count("{{ card_product.title | escape }}")
+    if not n: raise SystemExit("patch card titles: anchor not found")
+    s = s.replace("{{ card_product.title | escape }}", "{{ card_product.title " + curly + "| escape }}")
+    wr(p, s)
+    # cart rows (drawer and /cart): the same quotes
+    p = WORK / "snippets/cart-drawer.liquid"; s = rd(p)
+    s = once(s, "{{- item.product.title | escape -}}", "{{- item.product.title " + curly + "| escape -}}", "drawer title quotes")
+    wr(p, s)
+    p = WORK / "sections/main-cart-items.liquid"; s = rd(p)
+    s = once(s, 'class="cart-item__name h4 break">{{ item.product.title | escape }}</a>', 'class="cart-item__name h4 break">{{ item.product.title ' + curly + '| escape }}</a>', "cart title quotes")
+    wr(p, s)
+    # one word for the count: «30 pieces» on the /collections tile and on the collection page (was «30 products»)
+    p = WORK / "locales/en.default.json"; head, d = jload(p); f = d["products"]["facets"]
+    f["product_count_simple"] = {"one": "{{ count }} piece", "other": "{{ count }} pieces"}
+    f["product_count"] = {"one": "{{ product_count }} of {{ count }} piece", "other": "{{ product_count }} of {{ count }} pieces"}
+    jsave(p, head, d)
+    # the search box's product suggestions: the same quotes
+    p = WORK / "sections/predictive-search.liquid"; s = rd(p)
+    s = once(s, '<p class="predictive-search__item-heading h5">{{ product.title | escape }}</p>', '<p class="predictive-search__item-heading h5">{{ product.title ' + curly + '| escape }}</p>', "predictive quotes")
+    wr(p, s)
+    # blog cards: whole titles (were cut at 50 characters, mid-word); CSS clamps them to two lines
+    p = WORK / "snippets/article-card.liquid"; s = rd(p)
+    if s.count("{{ article.title | truncate: 50 | escape }}") != 2: raise SystemExit("patch article titles: anchors")
+    s = s.replace("{{ article.title | truncate: 50 | escape }}", "{{ article.title | escape }}")
+    wr(p, s)
+    p = WORK / "templates/blog.json"; head, d = jload(p)
+    d["sections"]["main"]["settings"]["image_height"] = "medium"
+    jsave(p, head, d)
+    # footer: ink (scheme-4), the yellow logo shows as it does on the box; the announcement bar above is ink too
+    p = WORK / "sections/footer-group.json"; head, d = jload(p)
+    d["sections"]["footer"]["settings"]["color_scheme"] = "scheme-4"
+    jsave(p, head, d)
+    # inputs (quantity, search, e-mail) get the same 8 px corners as the buttons
+    p = WORK / "config/settings_data.json"; head, d = jload(p)
+    d["current"]["inputs_radius"] = 8
+    d["current"]["badge_position"] = "top left"            # «Sale» was under the quick-add button that appears on hover
+    d["current"]["predictive_search_show_price"] = True
+    jsave(p, head, d)
+    # search: the results page was empty — the theme's own results section was switched off and the Algolia app block
+    # that replaced it points to an app that no longer exists («Failed to render app block … does not exist»).
+    p = WORK / "templates/search.json"; head, d = jload(p)
+    d["sections"]["main"].pop("disabled", None)
+    d["sections"]["main"]["settings"].update(image_ratio="square", show_secondary_image=True)   # one grid, like the collections
+    for k in [k for k, v in d["sections"].items() if v.get("type") == "apps" and any("algolia" in b.get("type", "") for b in v.get("blocks", {}).values())]:
+        d["sections"].pop(k); d["order"] = [x for x in d["order"] if x != k]
+    jsave(p, head, d)
+    # the search box under the header: ask for products, collections and suggestions, a few of each (it asked for
+    # everything at once, and pages/articles used up the list — «scarf» showed no products)
+    p = WORK / "assets/predictive-search.js"; s = rd(p)
+    s = once(s, "?q=${encodeURIComponent(searchTerm)}&section_id=predictive-search`", "?q=${encodeURIComponent(searchTerm)}&section_id=predictive-search&resources[type]=product,collection,query&resources[limit]=6&resources[limit_scope]=each`", "predictive search")
+    wr(p, s)
+    # the brand serif: @font-face with asset_url + a preload of the same URL
+    p = WORK / "layout/theme.liquid"; s = rd(p)
+    s = once(s, "    {{ 'obiimy-design.css' | asset_url | stylesheet_tag }}", "    {{ 'obiimy-design.css' | asset_url | stylesheet_tag }}\n    <link rel=\"preload\" href=\"{{ 'obiimy-playfair.woff2' | asset_url }}\" as=\"font\" type=\"font/woff2\" crossorigin>\n    <style>@font-face{font-family:'OBIIMY Playfair';font-style:normal;font-weight:400;font-display:swap;src:url({{ 'obiimy-playfair.woff2' | asset_url }}) format('woff2')}@font-face{font-family:'OBIIMY Playfair';font-style:italic;font-weight:400;font-display:swap;src:url({{ 'obiimy-playfair-italic.woff2' | asset_url }}) format('woff2')}</style>", "layout font")
+    wr(p, s)
+
 def changed():
     out = []
     for f in sorted(WORK.rglob("*")):
@@ -139,11 +224,27 @@ def changed():
         if not b.exists() or b.read_bytes() != f.read_bytes(): out.append(str(rel))
     return out
 
-def push(theme, allow_main=False):
+def changed_against(snap):
+    """Files of the build that differ from a download of the target theme (only what this push really changes)."""
+    out = []
+    for f in sorted(WORK.rglob("*")):
+        if not f.is_file(): continue
+        rel = f.relative_to(WORK); b = snap / rel
+        if not b.exists(): out.append(str(rel)); continue
+        if b.read_bytes() == f.read_bytes(): continue
+        if rel.suffix == ".json":
+            try:
+                if jload(b)[1] == jload(f)[1]: continue          # same data, other key order (Shopify re-serialises)
+            except ValueError: pass
+        out.append(str(rel))
+    return out
+
+def push(theme, allow_main=False, against=None):
     sys.path.insert(0, str(ROOT / "shopify")); import shop
     t = shop.gql("query($id: ID!) { theme(id: $id) { id name role } }", {"id": theme})["theme"]
     if t["role"] == "MAIN" and not allow_main: raise SystemExit("that is the live theme; pass --main to push to it")
-    files = [{"filename": f, "body": {"type": "TEXT", "value": rd(WORK / f)}} for f in changed()]
+    names = changed_against(pathlib.Path(against)) if against else changed()
+    files = [{"filename": f, "body": {"type": "TEXT", "value": rd(WORK / f)}} for f in names]
     for i in range(0, len(files), 20):
         r = shop.gql("mutation($id: ID!, $f: [OnlineStoreThemeFilesUpsertFileInput!]!) { themeFilesUpsert(themeId: $id, files: $f) { upsertedThemeFiles { filename } userErrors { filename code message } } }", {"id": theme, "f": files[i:i + 20]})["themeFilesUpsert"]
         if r["userErrors"]: raise SystemExit("\n".join("%s: %s" % (e.get("filename"), e["message"]) for e in r["userErrors"]))
@@ -154,5 +255,8 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["build"]: build(); print("\n".join(changed()))
     elif a[:1] == ["diff"]: print("\n".join(changed()))
-    elif a[:1] == ["push"]: build(); push(a[1], "--main" in a)
+    elif a[:1] == ["push"]:
+        build(); ag = a[a.index("--against") + 1] if "--against" in a else None
+        push(a[1], "--main" in a, ag)
+    elif a[:1] == ["changes"]: build(); print("\n".join(changed_against(pathlib.Path(a[1]))))
     else: raise SystemExit(__doc__)

@@ -8,6 +8,8 @@
   var norm = function (s) { return String(s || '').toLowerCase().replace(/[“”«»„]/g, '"').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim(); };
   var bare = function (s) { return norm(s).replace(/^the\s+/, ''); };
   var printOf = function (title) { var m = norm(title).match(/"([^"]+)"/); return m ? bare(m[1]) : ''; };
+  /* typographic quotes for a title on screen (21.12.2026): «"The Awakening"» → «“The Awakening”» */
+  var curly = function (s) { return String(s || '').replace(/(^|[\s(])"/g, '$1\u201c').replace(/"/g, '\u201d'); };
   var cache = {};
   /* every product whose title carries this print's name in quotes (storefront search → sections/obiimy-print-results.liquid) */
   function samePrint(name) {
@@ -106,13 +108,13 @@
         var a = document.createElement('a'); a.href = p.url; a.className = 'obi-family__link';
         var w = document.createElement('span'); w.className = 'obi-family__img';
         if (p.image) { var img = document.createElement('img'); img.src = p.image; img.alt = p.alt || p.title; img.loading = 'lazy'; img.width = 480; img.height = 480; w.appendChild(img); }
-        var t = document.createElement('span'); t.className = 'obi-family__name'; t.textContent = p.title;
+        var t = document.createElement('span'); t.className = 'obi-family__name'; t.textContent = curly(p.title);
         var pr = document.createElement('span'); pr.className = 'obi-family__price';
         if (p.varies) pr.appendChild(document.createTextNode('From ')); var now = document.createElement('span'); now.className = 'obi-family__now'; now.textContent = p.price_text; pr.appendChild(now);
         if (p.compare > p.price && !p.varies) { var s = document.createElement('s'); s.textContent = p.compare_text; pr.appendChild(document.createTextNode(' ')); pr.appendChild(s); }
         a.appendChild(w); a.appendChild(t); a.appendChild(pr); li.appendChild(a); grid.appendChild(li);
       });
-      grid.style.setProperty('--obi-n', String(Math.min(list.length, 6)));
+      grid.style.setProperty('--obi-n', String(list.length <= 6 ? list.length : Math.ceil(list.length / Math.ceil(list.length / 6))));
       box.hidden = false;
     }).catch(onlyLink);
   }
@@ -159,7 +161,7 @@
         this.innerHTML = '<p class="obi-upsell__eyebrow">Add a piece — shipping stays the same</p><div class="obi-upsell__row"><a class="obi-upsell__img"><img alt="" loading="lazy" width="80" height="80"></a><div class="obi-upsell__body"><a class="obi-upsell__name"></a><span class="obi-upsell__price"><span class="obi-upsell__vt"></span><span class="obi-upsell__amount"></span></span></div><button type="button" class="obi-upsell__btn button button--secondary">Add</button></div><p class="obi-upsell__err" role="alert" hidden></p>';
         var href = String(p.url || '').split('?')[0];
         var a = this.querySelector('.obi-upsell__img'); if (p.image) { var im = a.querySelector('img'); im.src = p.image; im.alt = p.title; a.href = href; } else { a.remove(); }
-        var n = this.querySelector('.obi-upsell__name'); n.textContent = p.title; n.href = href;
+        var n = this.querySelector('.obi-upsell__name'); n.textContent = curly(p.title); n.href = href;
         this.querySelector('.obi-upsell__vt').textContent = p.variants > 1 ? p.variant_title + ' · ' : '';
         this.querySelector('.obi-upsell__amount').textContent = p.variant_price_text;
         var b = this.querySelector('.obi-upsell__btn'); b.setAttribute('aria-label', 'Add ' + p.title + ' to cart');

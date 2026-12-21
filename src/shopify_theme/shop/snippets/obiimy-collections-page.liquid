@@ -1,0 +1,66 @@
+{%- comment -%}
+  OBIIMY 21.12.2026: the /collections page in three groups instead of one alphabetical wall.
+  1. Print collections — the children of the main menu's «Collections» item (the link to the «collections» collection);
+  2. Shop by category — the top-level links of the main menu's «Catalog» item;
+  3. More collections — every other collection, except service ones and «sale» (its picture is a promo banner with a
+     figure nobody confirmed, and «New Year Sale» covers the campaign).
+  The order follows the menu, so it changes together with the menu in the admin. Tiles: snippets/obiimy-collection-tile.
+{%- endcomment -%}
+{%- liquid
+  assign obi_hidden = 'optionize-add-ons,collections,frontpage,sale' | split: ','
+  assign obi_no_count = 'gift-sets' | split: ','
+  assign obi_prints = nil
+  assign obi_cats = nil
+  for l in linklists['main-menu'].links
+    if l.type == 'collection_link' and l.object.handle == 'collections' and l.links.size > 0
+      assign obi_prints = l.links
+    endif
+    if l.type == 'catalog_link' and l.links.size > 0
+      assign obi_cats = l.links
+    endif
+  endfor
+  assign obi_seen = ','
+  assign obi_n = 0
+-%}
+{%- if obi_prints -%}
+  <h2 class="obi-colpage__title">Print collections</h2>
+  <ul class="obi-colpage obi-colpage--prints" role="list">
+    {%- for l in obi_prints -%}
+      {%- if l.type == 'collection_link' and l.object -%}
+        {%- assign obi_n = obi_n | plus: 1 -%}
+        {%- if obi_n <= 4 -%}{%- assign obi_eager = true -%}{%- else -%}{%- assign obi_eager = false -%}{%- endif -%}
+        <li>{% render 'obiimy-collection-tile', c: l.object, eager: obi_eager, show_count: true %}</li>
+        {%- assign obi_seen = obi_seen | append: l.object.handle | append: ',' -%}
+      {%- endif -%}
+    {%- endfor -%}
+  </ul>
+{%- endif -%}
+{%- if obi_cats -%}
+  <h2 class="obi-colpage__title">Shop by category</h2>
+  <ul class="obi-colpage obi-colpage--cats" role="list">
+    {%- for l in obi_cats -%}
+      {%- if l.type == 'collection_link' and l.object -%}
+        {%- assign obi_key = ',' | append: l.object.handle | append: ',' -%}
+        {%- if obi_seen contains obi_key -%}{%- continue -%}{%- endif -%}
+        {%- assign obi_n = obi_n | plus: 1 -%}
+        {%- if obi_n <= 4 -%}{%- assign obi_eager = true -%}{%- else -%}{%- assign obi_eager = false -%}{%- endif -%}
+        {%- if obi_no_count contains l.object.handle -%}{%- assign obi_count = false -%}{%- else -%}{%- assign obi_count = true -%}{%- endif -%}
+        <li>{% render 'obiimy-collection-tile', c: l.object, eager: obi_eager, show_count: obi_count %}</li>
+        {%- assign obi_seen = obi_seen | append: l.object.handle | append: ',' -%}
+      {%- endif -%}
+    {%- endfor -%}
+  </ul>
+{%- endif -%}
+{%- capture obi_rest -%}
+  {%- for collection in collections -%}
+    {%- if obi_hidden contains collection.handle -%}{%- continue -%}{%- endif -%}
+    {%- assign obi_key = ',' | append: collection.handle | append: ',' -%}
+    {%- if obi_seen contains obi_key -%}{%- continue -%}{%- endif -%}
+    {%- if collection.products_count == 0 -%}{%- continue -%}{%- endif -%}
+    <li>{% render 'obiimy-collection-tile', c: collection, eager: false, show_count: false %}</li>
+  {%- endfor -%}
+{%- endcapture -%}
+{%- if obi_rest != blank -%}
+  <h2 class="obi-colpage__title">More collections</h2>
+  <ul class="obi-colpage" role="list">{{ obi_rest }}</ul>
+{%- endif -%}

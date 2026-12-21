@@ -44,14 +44,14 @@
       "image": {% if item.featured_image %}{{ item.featured_image | image_url: width: 480 | json }}{% else %}""{% endif %},
       "alt": {{ item.featured_image.alt | default: item.title | json }},
       "price": {{ low | json }},
-      "price_text": {{ low | money | json }},
+      "price_text": {{ low | money_without_trailing_zeros | json }},
       "varies": {{ varies | json }},
       "compare": {{ item.compare_at_price_min | default: 0 | json }},
-      "compare_text": {{ item.compare_at_price_min | money | json }},
+      "compare_text": {{ item.compare_at_price_min | money_without_trailing_zeros | json }},
       "variant": {{ v.id | json }},
       "variant_title": {{ v.title | json }},
       "variant_price": {{ v.price | json }},
-      "variant_price_text": {{ v.price | money | json }},
+      "variant_price_text": {{ v.price | money_without_trailing_zeros | json }},
       "variants": {{ item.variants.size | json }}
     }{% unless forloop.last %},{% endunless %}
   {%- endif -%}

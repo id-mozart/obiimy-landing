@@ -86,6 +86,7 @@ def build():
 
     home(extra)
     design_20261221()
+    premium_20261221()
     return WORK
 
 def fill_reviews(sec, extra):
@@ -106,14 +107,16 @@ def home(extra):
     # 21.12.2026: an editorial band — a real brand photo and the brand in a few lines. Every line is checked against the
     # client's own About text and review/SITE-FACTS.md (reviewed 21.12: «every print starts as a painting» is NOT a fact —
     # her paintings became the basis of the FIRST collections; other prints are made with other Ukrainian artists).
-    S["obi_story"] = {"type": "obiimy-story", "settings": dict(image="shopify://shop_images/about-edge.jpg", image_alt="Silk scarf \u201cRecovery\u201d worn over a camel coat", reverse=False, mat=False,
-                      product="premium-silk-scarf-recovery-26-x26",
-                      eyebrow="Who we are", title="Obiimy means \u201chugs\u201d",
-                      text="We are a Ukrainian brand of natural silk pieces with original prints by artist and founder Svitlana Snizhko \u2014 made in Ukraine and shipped from Kyiv to the world.",
-                      link_label="Our story", link="shopify://pages/about-us"),
-                      "blocks": {"f1": {"type": "fact", "settings": {"title": "Natural silk", "text": "Premium 100% natural silk with a delicate shine and soft texture."}},
-                                 "f2": {"type": "fact", "settings": {"title": "Original prints", "text": "Svitlana\u2019s paintings became the basis of the first Obiimy collections."}},
-                                 "f3": {"type": "fact", "settings": {"title": "Finished by hand", "text": "Seamstresses finish the corners of every scarf by hand."}}},
+    # 21.12.2026 (later): «на главной про основательницу больше» — the band is about the founder now. Every line is from
+    # review/SITE-FACTS.md («Світлана Сніжко — профайл від клієнта», may be quoted) and obiimy.world (the poppies and the
+    # hydrangeas of two prints are her paintings: /en/poklyk-dushi/, /en/probudzhennia/). No quote of hers: none exists.
+    S["obi_story"] = {"type": "obiimy-story", "settings": dict(image="shopify://shop_images/about-svit.jpg", image_alt="Svitlana Snizhko, artist and founder of Obiimy", reverse=False, mat=False,
+                      eyebrow="The founder", title="Svitlana Snizhko",
+                      text="Obiimy means \u201chugs\u201d in Ukrainian. Artist and entrepreneur Svitlana Snizhko founded the brand during the war and develops it as a cultural project that carries Ukrainian identity into the world. Natural silk, made in Ukraine, shipped from Kyiv.",
+                      link_label="Meet the founder", link="/pages/about-us#founder"),
+                      "blocks": {"f1": {"type": "fact", "settings": {"title": "Artist", "text": "Her paintings became the basis of the first Obiimy collections. The poppies of \u201cPoppy Flower\u201d and the hydrangeas of \u201cSincere Feelings\u201d come from her paintings too."}},
+                                 "f2": {"type": "fact", "settings": {"title": "Entrepreneur", "text": "More than fifteen years in business; she built Obiimy from scratch into an international brand."}},
+                                 "f3": {"type": "fact", "settings": {"title": "Patron", "text": "A patron of the Olos Foundation since 2019 and \u201cPatron of the Year 2024\u201d. She supports Ukrainian heritage, from the Trypillia culture museum in Lehedzyne to the mosaics of Saint Sophia Cathedral in Kyiv."}}},
                       "block_order": ["f1", "f2", "f3"]}
     # the two collection sliders become plain grids of tiles (sections/obiimy-collections.liquid)
     for key, st in (("collection_list_prints", dict(title="Print collections", subtitle="Five collections of original prints.", style="feature", columns_desktop=5, show_count=False, all_label="All collections", all_link="shopify://collections", color_scheme="scheme-1")),
@@ -216,6 +219,76 @@ def design_20261221():
     s = once(s, "    {{ 'obiimy-design.css' | asset_url | stylesheet_tag }}", "    {{ 'obiimy-design.css' | asset_url | stylesheet_tag }}\n    <link rel=\"preload\" href=\"{{ 'obiimy-playfair.woff2' | asset_url }}\" as=\"font\" type=\"font/woff2\" crossorigin>\n    <style>@font-face{font-family:'OBIIMY Playfair';font-style:normal;font-weight:400;font-display:swap;src:url({{ 'obiimy-playfair.woff2' | asset_url }}) format('woff2')}@font-face{font-family:'OBIIMY Playfair';font-style:italic;font-weight:400;font-display:swap;src:url({{ 'obiimy-playfair-italic.woff2' | asset_url }}) format('woff2')}</style>", "layout font")
     wr(p, s)
 
+def premium_20261221():
+    """Premium pass and the Christmas dress of 21.12.2026 («весь дизайн и особенно карточки товара — более премиальным»,
+    «новогодние и рождественские мотивы повсюду»). Styles: assets/obiimy-premium.css (always) and assets/obiimy-holiday.css
+    (from snippets/obiimy-holiday.liquid, which switches itself off on 15.01.2027)."""
+    p = WORK / "layout/theme.liquid"; s = rd(p)
+    s = once(s, "    {{ 'obiimy-design.css' | asset_url | stylesheet_tag }}\n", "    {{ 'obiimy-design.css' | asset_url | stylesheet_tag }}\n    {{ 'obiimy-premium.css' | asset_url | stylesheet_tag }}\n    {%- render 'obiimy-holiday', place: 'head' -%}\n", "layout premium css")
+    s = once(s, "    {% sections 'header-group' %}\n", "    {% sections 'header-group' %}\n    {%- render 'obiimy-holiday', place: 'header' -%}\n", "layout garland")
+    s = once(s, "    {% sections 'footer-group' %}\n", "    {%- render 'obiimy-holiday', place: 'footer' -%}\n    {% sections 'footer-group' %}\n", "layout greeting")
+    wr(p, s)
+    # product cards: the print's name in the serif, the kind of piece in small capitals (snippets/obiimy-title.liquid)
+    p = WORK / "snippets/card-product.liquid"; s = rd(p); old = "{{ card_product.title | replace: ' \"', ' “' | replace: '\"', '”' | escape }}"
+    s = once(s, "              " + old + "\n            </a>\n          </h3>\n          <div class=\"card-information\">", "              {%- render 'obiimy-title', t: card_product.title, mode: 'card' -%}\n            </a>\n          </h3>\n          <div class=\"card-information\">", "card title")
+    s = once(s, "                " + old + "\n              </a>\n            </h3>\n          </div>\n          <div class=\"card__badge", "                {%- render 'obiimy-title', t: card_product.title, mode: 'card' -%}\n              </a>\n            </h3>\n          </div>\n          <div class=\"card__badge", "card title no media")
+    wr(p, s)
+    # product page: the print collection above the title (a link), the kind as an eyebrow inside the h1, the name large
+    p = WORK / "sections/main-product.liquid"; s = rd(p)
+    eyebrow = ("{%- liquid\n                    assign obi_prints = 'the-call-of-the-soul,awakening,solo-a-journey-within,wild-elements,the-singing-soul' | split: ','\n"
+               "                    assign obi_pc = nil\n                    for c in product.collections\n                      if obi_prints contains c.handle\n                        assign obi_pc = c\n                        break\n                      endif\n                    endfor\n                  -%}\n"
+               "                  {%- if obi_pc -%}<a class=\"obi-pcol\" href=\"{{ obi_pc.url }}\">{{ obi_pc.title | escape }} collection</a>{%- endif -%}\n")
+    s = once(s, "                  <h1>{{ product.title | replace: ' \"', ' “' | replace: '\"', '”' | escape }}</h1>", "                  " + eyebrow + "                  <h1 class=\"obi-h1\">{%- render 'obiimy-title', t: product.title, mode: 'h1' -%}</h1>", "product h1")
+    s = once(s, "                    <h2 class=\"h1\">\n                      {{ product.title | escape }}\n                    </h2>", "                    <h2 class=\"h1 obi-h1\">{%- render 'obiimy-title', t: product.title, mode: 'h1' -%}</h2>", "quick-add title")
+    wr(p, s)
+    # one crisp corner everywhere, more air between cards
+    p = WORK / "config/settings_data.json"; head, d = jload(p); c = d["current"]
+    c.update(buttons_radius=2, inputs_radius=2, variant_pills_radius=2, badge_corner_radius=2, card_corner_radius=2, collection_card_corner_radius=2, blog_card_corner_radius=2, spacing_grid_horizontal=40, spacing_grid_vertical=40)
+    jsave(p, head, d)
+    # the logo in the middle, the menu under it
+    p = WORK / "sections/header-group.json"; head, d = jload(p)
+    d["sections"]["header"]["settings"]["logo_position"] = "top-center"
+    jsave(p, head, d)
+    # prices read «$45» and «From $68» (the art director: «$45.00 USD» looks like a price tag). The code stays for the
+    # other currencies of the selector, where «$» alone could be read as US dollars.
+    p = WORK / "snippets/price.liquid"; s = rd(p)
+    for v in ("price", "price_min", "price_max"):
+        s = once(s, f"  assign money_{v} = {v} | money\n", f"  assign money_{v} = {v} | money_without_trailing_zeros\n", f"price {v}")
+    s = once(s, "  if settings.currency_code_enabled\n    assign money_price = price | money_with_currency",
+                "  if settings.currency_code_enabled and cart.currency.iso_code != 'USD'\n    assign money_price = price | money_with_currency", "price code")
+    s = s.replace("{% if settings.currency_code_enabled %}\n                    {{ compare_at_price | money_with_currency }}", "{% if settings.currency_code_enabled and cart.currency.iso_code != 'USD' %}\n                    {{ compare_at_price | money_with_currency }}")
+    s = s.replace("{% if settings.currency_code_enabled %}\n                {{ compare_at_price | money_with_currency }}", "{% if settings.currency_code_enabled and cart.currency.iso_code != 'USD' %}\n                {{ compare_at_price | money_with_currency }}")
+    s = s.replace("{{ compare_at_price | money }}", "{{ compare_at_price | money_without_trailing_zeros }}")
+    wr(p, s)
+    # the cart (drawer and page) in the same dress (the art director, round 2): the two-part title, «$45», the total «$65 USD»
+    money_re = re.compile(r"\| money(\s*-?\}\})")
+    for f, old in (("snippets/cart-drawer.liquid", "{{- item.product.title | replace: ' \"', ' “' | replace: '\"', '”' | escape -}}"),
+                   ("sections/main-cart-items.liquid", "{{ item.product.title | replace: ' \"', ' “' | replace: '\"', '”' | escape }}")):
+        p = WORK / f; s = rd(p)
+        s = once(s, old, "{%- render 'obiimy-title', t: item.product.title, mode: 'card' -%}", f"cart title {f}")
+        s = money_re.sub(r"| money_without_trailing_zeros\1", s)
+        s = s.replace("{{ cart.total_price | money_with_currency }}", "{% if cart.currency.iso_code == 'USD' %}{{ cart.total_price | money_without_trailing_zeros }} USD{% else %}{{ cart.total_price | money_with_currency }}{% endif %}")
+        wr(p, s)
+    # the New Year slide redrawn in the store's type (ads/ny/build_home_shopify_premium.py; the old files stay in Files)
+    p = WORK / "templates/index.json"; head, d = jload(p); n = 0
+    for sec in d["sections"].values():
+        for b in (sec.get("blocks") or {}).values():
+            st = b.get("settings", {})
+            if st.get("image") == "shopify://shop_images/home-slide-newyear-2027-v2.jpg":
+                st["image"] = "shopify://shop_images/home-slide-newyear-2027-premium.jpg"; n += 1
+            if st.get("image_mobile") == "shopify://shop_images/home-slide-newyear-2027-mobile-tall.jpg":
+                st["image_mobile"] = "shopify://shop_images/home-slide-newyear-2027-premium-mobile.jpg"; n += 1
+    assert n == 2, f"new year slide: {n}"
+    jsave(p, head, d)
+    # footer: «Newsletter», no «Powered by Shopify»
+    p = WORK / "sections/footer-group.json"; head, d = jload(p)
+    for sec in d["sections"].values():
+        if sec.get("settings", {}).get("newsletter_heading") == "Subscribe to our emails": sec["settings"]["newsletter_heading"] = "Newsletter"
+    jsave(p, head, d)
+    p = WORK / "sections/footer.liquid"; s = rd(p)
+    s = once(s, "        <small class=\"copyright__content\">{{ powered_by_link }}</small>", "", "powered by")
+    wr(p, s)
+
 def changed():
     out = []
     for f in sorted(WORK.rglob("*")):
@@ -226,10 +299,12 @@ def changed():
 
 def changed_against(snap):
     """Files of the build that differ from a download of the target theme (only what this push really changes)."""
-    out = []
+    out = []; bl = snap / "_binary.txt"
+    skip = set(rd(bl).split()) if bl.exists() else set()        # fonts and pictures a download did not fetch: never re-sent as text
     for f in sorted(WORK.rglob("*")):
         if not f.is_file(): continue
         rel = f.relative_to(WORK); b = snap / rel
+        if str(rel) in skip: continue
         if not b.exists(): out.append(str(rel)); continue
         if b.read_bytes() == f.read_bytes(): continue
         if rel.suffix == ".json":
@@ -238,6 +313,20 @@ def changed_against(snap):
             except ValueError: pass
         out.append(str(rel))
     return out
+
+def download(theme, dest):
+    """Every text file of a theme into dest (binary assets — fonts, pictures — are listed in dest/_binary.txt, not fetched)."""
+    sys.path.insert(0, str(ROOT / "shopify")); import shop
+    dest = pathlib.Path(dest); after = None; n = 0; binary = []
+    while True:
+        r = shop.gql("query($id: ID!, $a: String) { theme(id: $id) { files(first: 250, after: $a) { nodes { filename body { __typename ... on OnlineStoreThemeFileBodyText { content } } } pageInfo { hasNextPage endCursor } } } }", {"id": theme, "a": after})["theme"]["files"]
+        for f in r["nodes"]:
+            if f["body"]["__typename"] == "OnlineStoreThemeFileBodyText": wr(dest / f["filename"], f["body"]["content"]); n += 1
+            else: binary.append(f["filename"])
+        if not r["pageInfo"]["hasNextPage"]: break
+        after = r["pageInfo"]["endCursor"]
+    wr(dest / "_binary.txt", "\n".join(binary) + "\n")
+    print(dest, n, "text files,", len(binary), "binary")
 
 def push(theme, allow_main=False, against=None):
     sys.path.insert(0, str(ROOT / "shopify")); import shop
@@ -259,4 +348,5 @@ if __name__ == "__main__":
         build(); ag = a[a.index("--against") + 1] if "--against" in a else None
         push(a[1], "--main" in a, ag)
     elif a[:1] == ["changes"]: build(); print("\n".join(changed_against(pathlib.Path(a[1]))))
+    elif a[:1] == ["download"]: download(a[1], a[2])
     else: raise SystemExit(__doc__)

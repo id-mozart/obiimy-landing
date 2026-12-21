@@ -10,7 +10,7 @@
       assign obi_t = product.title | replace: '“', '"' | replace: '”', '"' | replace: '«', '"' | replace: '»', '"'
       assign obi_parts = obi_t | split: '"'
       if obi_parts.size > 1 and obi_parts[1] != blank
-        assign obi_name = '“' | append: obi_parts[1] | append: '”'
+        assign obi_name = obi_parts[1] | strip
       else
         assign obi_name = product.title
       endif

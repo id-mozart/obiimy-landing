@@ -10,16 +10,16 @@ HERE = pathlib.Path(__file__).resolve().parent
 
 # pictures: key -> (local file, alt); the CDN map replaces the src after upload
 PICS = {
-    "hero": ("ads/solo/ref/new/F44A3254_reblum.jpg", "Silk scarf «Avantiura» from the SOLO collection"),
-    "founder": ("photo/solo/tysha-88-2.webp", "Silk scarf «Tysha» worn on the shoulders"),
-    "print": ("ads/solo/src/avantiura-88-1-hi.webp", "The «Avantiura» print on silk"),
+    "hero": ("ads/solo/ref/new/F44A3254_reblum.jpg", "Silk scarf “Adventure” from the Solo: A Journey Within collection"),
+    "founder": ("photo/solo/tysha-88-2.webp", "Silk scarf “Silence” worn on the shoulders"),
+    "print": ("ads/solo/src/avantiura-88-1-hi.webp", "The “Adventure” print on silk"),
     "edge": ("photo/site/khustka-vidnovlennia-88x88-02.jpg", "Hand-finished edge of a silk scarf"),
     "box": ("photo/site/set-tvilli-845-ta-khustky-4444-dvost-13-01.jpg", "Obiimy gift box with a scarf and a twilly"),
-    "look1": ("photo/solo/iskra-65-4.webp", "«Iskra» scarf, autumn street"),
-    "look2": ("photo/solo/flirt-tw-1.webp", "«Flirt» twilly in the hair"),
-    "look3": ("photo/solo/zolote-44-2.webp", "«Zolote svitlo» scarf"),
-    "look4": ("photo/solo/krok-tw-2.webp", "«Smilyvyi krok» twilly"),
-    "mask": ("photo/site/mask-vpevnenist-04.jpg", "Silk sleep mask «Vpevnenist»"),
+    "look1": ("photo/solo/iskra-65-4.webp", "“Spark” scarf, autumn street"),
+    "look2": ("photo/solo/flirt-tw-1.webp", "“Flirt” twilly in the hair"),
+    "look3": ("photo/solo/zolote-44-2.webp", "“Golden Light” scarf"),
+    "look4": ("photo/solo/krok-tw-2.webp", "“Bold Step” twilly"),
+    "mask": ("photo/site/mask-vpevnenist-04.jpg", "Silk sleep mask “Confidence”"),
     "svit": ("shopify/svitlana/p4-5.jpeg", "Svitlana Snizhko, founder and artist of Obiimy"),
     "svit2": ("shopify/svitlana/p1-1.jpeg", "Svitlana Snizhko"),
     "song": ("shopify/svitlana/p3-4.jpeg", "Silk scarf from the «Singing Soul» collection"),
@@ -85,6 +85,14 @@ CSS = """
 .ob-founder .ph { aspect-ratio: 3/4; overflow:hidden; } .ob-founder .ph img { width:100%; height:100%; object-fit:cover; object-position:50% 20%; display:block; }
 .ob-founder h2 { margin-bottom:.6rem; } .ob-founder .role { font-size:1.4rem; letter-spacing:.16em; text-transform:uppercase; color:var(--ink2); margin-bottom:2.4rem; }
 .ob-founder ul { margin:2.4rem 0 0; padding:0; list-style:none; display:grid; gap:1rem; } .ob-founder li { position:relative; padding-left:2.2rem; font-size:1.5rem; color:var(--ink2); } .ob-founder li::before { content:""; position:absolute; left:0; top:1rem; width:1.2rem; height:2px; background:var(--yellow); }
+.ob-founder p + p { margin-top:1.4rem; }
+.ob-about .ob-quote { margin:0 auto; max-width:90rem; text-align:center; font-family: var(--font-heading-family, Georgia, serif); font-style:italic; font-size:clamp(2.2rem,3vw,3.4rem); line-height:1.35; }
+.ob-about .ob-btn { border-radius:2px; text-transform:uppercase; letter-spacing:.14em; font-size:1.3rem; }
+.ob-about .ob-founder h2 { font-size:clamp(3.6rem,4.4vw,5.6rem); line-height:1.1; }
+.ob-founder-more { display:grid; grid-template-columns: 1fr 1.4fr; gap:5rem; margin-top:5.6rem; padding-top:4rem; border-top:1px solid var(--line); }
+.ob-time { list-style:none; margin:0; padding:0; } .ob-time li { display:grid; grid-template-columns: 11rem 1fr; gap:1.6rem; padding:1.3rem 0; border-bottom:1px solid var(--line); font-size:1.5rem; line-height:1.5; }
+.ob-time li b { font-family: var(--font-heading-family, Assistant, sans-serif); font-weight:400; font-size:1.7rem; } .ob-time li span { color:var(--ink2); }
+@media (max-width: 749px) { .ob-founder-more { grid-template-columns:1fr; gap:3.2rem; margin-top:3.6rem; padding-top:2.8rem; } .ob-time li { grid-template-columns: 9rem 1fr; gap:1rem; font-size:1.45rem; } }
 .ob-nums { display:grid; grid-template-columns: repeat(3, 1fr); gap:3rem; margin-top:3.2rem; } .ob-nums b { display:block; font-family: var(--font-heading-family, Assistant, sans-serif); font-weight:400; font-size:3.6rem; line-height:1; } .ob-nums p { font-size:1.4rem; color:var(--ink2); margin-top:.6rem; }
 .ob-hero.tall { height: clamp(420px, 60vw, 760px); } .ob-hero.tall img { object-position:50% 30%; }
 .ob-hero .t.center { text-align:center; padding-bottom:6rem; } .ob-hero .t.center p { margin:0 auto; }
@@ -97,19 +105,34 @@ CSS = """
 """
 
 FOUNDER = f"""
-  <section class="ob-sec paper">
+  <section class="ob-sec paper" id="founder">
     <div class="ob-founder">
       <div class="ph">{img("svit")}</div>
       <div>
         <p class="k">The founder</p>
         <h2>Svitlana Snizhko</h2>
-        <p class="role">Entrepreneur, philanthropist, artist</p>
-        <p>Svitlana's paintings became the basis of the brand's first collections. With over 15 years in business, she built Obiimy from scratch into a brand with a Ukrainian identity that is sold internationally, and she develops it as a cultural product that carries that identity into the world.</p>
-        <ul>
-          <li>Patron of the Olos Foundation since 2019; named «Philanthropist of the Year 2024»</li>
-          <li>Supports the restoration of the Trypillia culture museum in Lehedzyne and of the mosaics of Saint Sophia Cathedral in Kyiv</li>
-          <li>Supports Superhumans Center and Repower NGO, and pays for music education of talented Ukrainian children</li>
-          <li>Started the «Singing Soul» project: part of the profit from the collection goes to saving the European roller, a Red Book bird, in Rivne region</li>
+        <p class="role">Artist · Entrepreneur · Patron of Ukrainian culture</p>
+        <p>Svitlana Snizhko is an artist and the founder of Obiimy. Her paintings became the basis of the brand's first collections. The red poppies of <a href="/products/premium-silk-scarf-poppy-flower-26-x26">“Poppy Flower”</a> and the hydrangeas of <a href="/products/premium-silk-scarf-sincere-feelings-26-x26">“Sincere Feelings”</a> also began as her paintings.</p>
+        <p>An entrepreneur with more than fifteen years in business and the co-founder of a retail company, she founded Obiimy during the war and built it from scratch into an international brand. She develops it as a cultural project that carries Ukrainian identity into the world.</p>
+      </div>
+    </div>
+    <div class="ob-founder-more">
+      <div>
+        <p class="k">Milestones</p>
+        <ul class="ob-time">
+          <li><b>2019</b><span>Became a patron of the Olos Foundation</span></li>
+          <li><b>2024</b><span>Named “Patron of the Year”</span></li>
+          <li><b>2025–2026</b><span>Took part in the Vienna Ball in Kyiv and in Baku</span></li>
+        </ul>
+      </div>
+      <div>
+        <p class="k">Beyond the brand</p>
+        <ul class="ob-time">
+          <li><b>Heritage</b><span>Restoring the Trypillia culture museum in Lehedzyne; supporting the restoration of the mosaics of Saint Sophia Cathedral in Kyiv and the creation of a monument to Ivan Mazepa; publishing books on the Ukrainian language, history and notable figures</span></li>
+          <li><b>Research</b><span>Scholarships for researchers of Trypillian heritage</span></li>
+          <li><b>People</b><span>Superhumans Center and Repower NGO; music-school tuition for talented children and support for young musicians</span></li>
+          <li><b>Nature</b><span>She initiated “The Singing Soul”: part of the profit from the collection goes to saving the European roller, a Red Book bird, in Rivne region</span></li>
+          <li><b>Charity</b><span>Obiimy charity lots at international events and auctions</span></li>
         </ul>
       </div>
     </div>
@@ -119,7 +142,7 @@ FOUNDER = f"""
 BODY = f"""{CSS}
 <div class="ob-about">
   <div class="ob-hero">{img("hero")}
-    <div class="t"><h1>Silk hugs, made in Ukraine</h1><p>Obiimy means «hugs» in Ukrainian. We make silk scarves, twillies and accessories with original prints by our founder, artist Svitlana Snizhko — and ship them from Kyiv to the world.</p></div>
+    <div class="t"><h1>Silk hugs, made in Ukraine</h1><p>Obiimy means “hugs” in Ukrainian. We make silk scarves, twillies and accessories with original prints by our founder, artist Svitlana Snizhko — and ship them from Kyiv to the world.</p></div>
   </div>
 
   <section class="ob-sec">
@@ -129,7 +152,7 @@ BODY = f"""{CSS}
         <p class="k">Who we are</p>
         <p class="ob-lead">Obiimy is a Ukrainian brand of natural silk products with original prints by artist and founder Svitlana Snizhko.</p>
         <p style="margin-top:2rem">We create things that combine beauty, art and care — and give emotions from the first touch. Obiimy is about love for yourself, nature and people. Each box is a hug that reminds you that you are worthy of beauty.</p>
-        <p>Our brand is not only about beauty, but also about health. Silk is soft and gentle to the skin and does not cause irritation or allergic reactions — that is why it makes the best sleep masks, among other things.</p>
+        <p>Our brand is not only about beauty, but also about health. Silk is soft and gentle to the skin and does not cause irritation or allergic reactions — that is why we also make sleep masks from it.</p>
       </div>
     </div>
     <div class="ob-facts">
@@ -142,9 +165,9 @@ BODY = f"""{CSS}
 
   <section class="ob-sec paper">
     <p class="k">How a scarf is made</p>
-    <h2>From a painting to your silk</h2>
+    <h2>From a print to your silk</h2>
     <div class="ob-steps">
-      <div><div class="ph">{img("print")}</div><h3>1 · The print</h3><p>Each print starts as an artwork and gets its own name and story — like «Avantiura», «Tysha» or «Iskra».</p></div>
+      <div><div class="ph">{img("print")}</div><h3>1 · The print</h3><p>Each print starts as an artwork and gets its own name and story — like “Adventure”, “Silence” or “Spark”.</p></div>
       <div><div class="ph">{img("edge")}</div><h3>2 · Silk and hand finishing</h3><p>The print goes onto 100% Italian silk. Seamstresses work on the corners of every scarf by hand, so the density along the edge is the same everywhere.</p></div>
       <div><div class="ph">{img("box")}</div><h3>3 · Ready to give</h3><p>Gift sets come in Obiimy's yellow box; every scarf ships in individual packaging.</p></div>
     </div>
@@ -153,14 +176,14 @@ BODY = f"""{CSS}
   <section class="ob-sec">
     <p class="k">What we make</p>
     <h2>Silk scarves, twillies and more</h2>
-    <p style="margin-top:1.6rem;max-width:70rem">Scarves in three sizes (44, 65 and 88 cm), narrow twillies for the hair, neck or bag, silk scrunchies and sleep masks, home and care accessories, and jewellery for scarves. Collections like <a href="/collections/all">SOLO — the path to yourself</a> bring seven prints, seven states of a woman on her way to herself.</p>
+    <p style="margin-top:1.6rem;max-width:70rem">Scarves in three sizes (17, 26 and 35 in — 44, 65 and 88 cm), narrow twillies for the hair, neck or bag, silk scrunchies and sleep masks, home and care accessories, and jewellery for scarves. Collections like <a href="/collections/solo-a-journey-within">Solo: A Journey Within</a> bring seven prints, seven states of a woman on her way to herself.</p>
     <div class="ob-looks"><div class="ph">{img("look1")}</div><div class="ph">{img("look2")}</div><div class="ph">{img("look3")}</div><div class="ph">{img("look4")}</div></div>
     <a class="ob-btn y" href="/collections/all">Shop the collection</a>
   </section>
 
 {FOUNDER}
   <section class="ob-sec paper">
-    <p class="ob-quote">«Obiimy is a combination of fragility, style, originality and extreme tenderness. We create not just accessories, but a way to express your own individuality and feelings. You deserve the best.»<small>Svitlana Snizhko, founder and artist</small></p>
+    <p class="ob-quote">“Obiimy is a combination of fragility, style, originality and extreme tenderness. We create not just accessories, but a way to express your own individuality and feelings. You deserve the best.”<small>Obiimy</small></p>
   </section>
 
   <section class="ob-sec">
@@ -283,7 +306,7 @@ BODY_C = f"""{CSS}
   <section class="ob-sec">
     <p class="k">What we make</p>
     <h2>Silk scarves, twillies and more</h2>
-    <p style="margin-top:1.6rem;max-width:70rem">Scarves in three sizes (44, 65 and 88 cm), narrow twillies for the hair, neck or bag, silk scrunchies and sleep masks, home and care accessories, and jewellery for scarves.</p>
+    <p style="margin-top:1.6rem;max-width:70rem">Scarves in three sizes (17, 26 and 35 in — 44, 65 and 88 cm), narrow twillies for the hair, neck or bag, silk scrunchies and sleep masks, home and care accessories, and jewellery for scarves.</p>
     <div class="ob-looks"><div class="ph">{img("yacht")}</div><div class="ph">{img("look2")}</div><div class="ph">{img("song")}</div><div class="ph">{img("look4")}</div></div>
     <a class="ob-btn y" href="/collections/all">Shop the collection</a>
   </section>

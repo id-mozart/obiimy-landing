@@ -24,16 +24,16 @@
       <div class="obi-cart-ship">
         <div class="obi-cart-ship__row">
           <span>Subtotal</span>
-          <span class="obi-money">{{ cart.total_price | money }}</span>
+          <span class="obi-money">{{ cart.total_price | money_without_trailing_zeros }}</span>
         </div>
         <div class="obi-cart-ship__row">
           <span>Shipping <small>FedEx, flat rate per order</small></span>
-          <span class="obi-money">{% if cart.currency.iso_code == 'USD' %}{{ obi_ship_cents | money }}{% else %}{{ obi_ship_text }}.00 USD{% endif %}</span>
+          <span class="obi-money">{% if cart.currency.iso_code == 'USD' %}{{ obi_ship_cents | money_without_trailing_zeros }}{% else %}{{ obi_ship_text }}.00 USD{% endif %}</span>
         </div>
         {%- if cart.currency.iso_code == 'USD' -%}
           <div class="obi-cart-ship__row obi-cart-ship__row--total">
             <span>Total with shipping</span>
-            <span class="obi-money">{{ cart.total_price | plus: obi_ship_cents | money_with_currency }}</span>
+            <span class="obi-money">{{ cart.total_price | plus: obi_ship_cents | money_without_trailing_zeros }} USD</span>
           </div>
         {%- endif -%}
         <p class="obi-cart-ship__note">

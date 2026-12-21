@@ -1,0 +1,29 @@
+{%- comment -%}
+  OBIIMY 21.12.2026 («добавь на сайт повсюду новогодних и рождественских мотивов»): the Christmas and New Year dress.
+  Rendered three times from layout/theme.liquid — place 'head' (the stylesheet), 'header' (the string of lights under the
+  header) and 'footer' (the greeting band before the footer). It switches itself off from 15 January 2027 (after the
+  Old New Year), shop time; the styles are in assets/obiimy-holiday.css.
+{%- endcomment -%}
+{%- assign obi_day = 'now' | date: '%Y%m%d' | plus: 0 -%}
+{%- if obi_day < 20270115 -%}
+  {%- case place -%}
+    {%- when 'head' -%}
+      {{ 'obiimy-holiday.css' | asset_url | stylesheet_tag }}
+    {%- when 'header' -%}
+      <span class="obi-garland" aria-hidden="true"></span>
+    {%- when 'footer' -%}
+      <section class="obi-xmas" aria-label="Season’s greetings">
+        <span class="obi-xmas__sprig obi-xmas__sprig--l" aria-hidden="true"></span>
+        <span class="obi-xmas__sprig obi-xmas__sprig--r" aria-hidden="true"></span>
+        <div class="obi-xmas__inner">
+          <p class="obi-xmas__eyebrow">Season’s greetings</p>
+          <p class="obi-xmas__title">Merry Christmas<br>&amp; a Happy New Year</p>
+          <p class="obi-xmas__sub">With love from Kyiv — OBIIMY</p>
+          {%- if collections['newyear'].products_count > 0 -%}
+            <a class="obi-xmas__link" href="{{ collections['newyear'].url }}">Shop silk gifts <span aria-hidden="true">→</span></a>
+          {%- endif -%}
+        </div>
+      </section>
+      <script>(function(){var x=document.currentScript.previousElementSibling;if(!x)return;if(!('IntersectionObserver' in window)){x.classList.add('is-on');return;}new IntersectionObserver(function(e){x.classList.toggle('is-on',e[0].isIntersecting);}).observe(x);})();</script>
+  {%- endcase -%}
+{%- endif -%}

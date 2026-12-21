@@ -1,0 +1,66 @@
+{%- comment -%}
+  OBIIMY 21.12.2026 («карточки товара — утончённые шёлковые аксессуары, а не ширпотреб»): a product title in two parts —
+  the print's name in the brand serif and the kind of piece in small capitals. Display only: the product data and the
+  <title>/SEO are untouched; a screen reader still hears every word of the title.
+    `Premium silk scarf "Grace"`                   → name «Grace», kind «Silk scarf» (a label never calls itself premium)
+    `Silk Scarf "Renewal" (Double-sided print)`    → name «Renewal», kind «Silk Scarf · Double-sided print»
+    `Silk pocket square "Recovery" 17"x17"`        → name «Recovery», kind «Silk pocket square · 17"x17"»
+    `Gift Set "In love" with Twilly and Scarf`     → name «In love», kind «Gift Set with Twilly and Scarf»
+    `Gift set of "Balance", twill and shawl`       → name «Balance», kind «Gift set of twill and shawl»
+    `Silk Sleep Mask "Time for Yourself", Grey`    → name «Time for Yourself», kind «Silk Sleep Mask · Grey»
+    `Silk Scarf "Bold Step" 26"x26" (Double-sided print)` → kind «Silk Scarf · 26"x26" · Double-sided print»
+    `Silk hoop in assortment` (no quotes)          → name only
+  Params: t — the title; mode — 'card' (name, then kind) or 'h1' (kind as an eyebrow, then the name).
+{%- endcomment -%}
+{%- liquid
+  assign t = t | replace: '“', '"' | replace: '”', '"' | replace: '«', '"' | replace: '»', '"'
+  assign kind = ''
+  assign name = t
+  if t contains '"'
+    assign parts = t | split: '"'
+    assign before = parts[0] | slice: -1
+    assign inch = false
+    if before != blank and '0123456789' contains before
+      assign inch = true
+    endif
+    if parts.size > 1 and parts[1] != blank and inch == false
+      assign kind = parts[0] | strip
+      assign name = parts[1] | strip
+      assign rest = t | remove_first: parts[0] | remove_first: '"' | remove_first: parts[1] | remove_first: '"' | strip
+      assign c1 = rest | slice: 0, 1
+      if c1 == '"'
+        assign rest = rest | remove_first: '"' | strip
+        assign c1 = rest | slice: 0, 1
+      endif
+      if c1 == ','
+        assign rest = rest | remove_first: ',' | strip
+      endif
+      assign k1 = kind | slice: 0, 8 | downcase
+      if k1 == 'premium '
+        assign kind = kind | remove_first: 'Premium ' | remove_first: 'premium ' | capitalize
+      endif
+      if rest != blank
+        assign rest = rest | replace: ' (', ' · ' | remove: '(' | remove: ')' | strip
+        assign w = rest | split: ' ' | first | downcase
+        assign kl = kind | split: ' ' | last | downcase
+        if w == 'with' or w == 'of' or w == 'and' or w == 'for' or kl == 'of' or kl == 'for' or kl == 'with' or kl == 'and'
+          assign kind = kind | append: ' ' | append: rest
+        else
+          assign kind = kind | append: ' · ' | append: rest
+        endif
+      endif
+    endif
+  endif
+  if kind == blank
+    assign name = name | replace: ' "', ' “' | replace: '"', '”'
+  else
+    assign kind = kind | replace: '"x', '″ × ' | replace: '"', '″'
+  endif
+-%}
+{%- if mode == 'h1' -%}
+  {%- if kind != blank -%}<span class="obi-t__kind">{{ kind | escape }}</span> {% endif -%}
+  <span class="obi-t__name">{{ name | escape }}</span>
+{%- else -%}
+  <span class="obi-t__name">{{ name | escape }}</span>
+  {%- if kind != blank %} <span class="obi-t__kind">{{ kind | escape }}</span>{%- endif -%}
+{%- endif -%}

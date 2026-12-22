@@ -1,0 +1,108 @@
+{% comment %}
+  The desktop menu of 22.12.2026 (the client: «меню, карточки и сетку — подобно tsviteteren.com»): one quiet row of small
+  capitals to the left of the logo, each dropdown a full-width panel — the links in capitals on the left and, where the
+  links are collections with their own pictures, picture tiles on the right (all five print collections; the first three
+  categories of the catalogue). «Home» is left out here: the logo is the way home (the phone drawer keeps it).
+  Rendered by sections/header.liquid instead of header-mega-menu (src/shopify_theme/shop_build.py, luxe_20261222).
+{% endcomment %}
+<nav class="header__inline-menu obi-nav">
+  <ul class="list-menu list-menu--inline" role="list">
+    {%- for link in section.settings.menu.links -%}
+      {%- if link.type == 'frontpage_link' -%}{%- continue -%}{%- endif -%}
+      <li>
+        {%- if link.links != blank -%}
+          {%- liquid
+            assign tile_max = 5
+            if link.levels > 1
+              assign tile_max = 3
+            endif
+            assign tile_n = 0
+            for c in link.links
+              if c.type == 'collection_link' and c.object.image != blank
+                assign tile_n = tile_n | plus: 1
+              endif
+            endfor
+            if tile_n > tile_max
+              assign tile_n = tile_max
+            endif
+          -%}
+          <header-menu>
+            <details id="Details-HeaderMenu-{{ forloop.index }}" class="mega-menu">
+              <summary id="HeaderMenu-{{ link.handle }}" class="header__menu-item list-menu__item link focus-inset">
+                <span{% if link.child_active %} class="header__active-menu-item"{% endif %}>{{- link.title | escape -}}</span>
+                {{- 'icon-caret.svg' | inline_asset_content -}}
+              </summary>
+              <div
+                id="MegaMenu-Content-{{ forloop.index }}"
+                class="mega-menu__content color-{{ section.settings.menu_color_scheme }} gradient motion-reduce global-settings-popup obi-mega{% if tile_n > 0 %} obi-mega--tiles obi-mega--t{{ tile_n }}{% endif %}{% if link.levels > 1 %} obi-mega--deep{% endif %}"
+                tabindex="-1"
+              >
+                <div class="obi-mega__inner">
+                  <ul class="obi-mega__list" role="list">
+                    {%- for childlink in link.links -%}
+                      <li>
+                        <a
+                          id="HeaderMenu-{{ link.handle }}-{{ childlink.handle }}"
+                          href="{{ childlink.url }}"
+                          class="obi-mega__link{% if childlink.current %} is-active{% endif %}"
+                          {% if childlink.current %}aria-current="page"{% endif %}
+                        >{{ childlink.title | escape }}</a>
+                        {%- if childlink.links != blank -%}
+                          <ul class="obi-mega__sub" role="list">
+                            {%- for g in childlink.links -%}
+                              <li>
+                                <a
+                                  id="HeaderMenu-{{ link.handle }}-{{ childlink.handle }}-{{ g.handle }}"
+                                  href="{{ g.url }}"
+                                  class="obi-mega__sublink{% if g.current %} is-active{% endif %}"
+                                  {% if g.current %}aria-current="page"{% endif %}
+                                >{{ g.title | escape }}</a>
+                              </li>
+                            {%- endfor -%}
+                          </ul>
+                        {%- endif -%}
+                      </li>
+                    {%- endfor -%}
+                    <li class="obi-mega__all"><a href="{{ link.url }}" class="obi-mega__link">View all</a></li>
+                  </ul>
+                  {%- if tile_n > 0 -%}
+                    <ul class="obi-mega__tiles" role="list" aria-hidden="true">
+                      {%- assign shown = 0 -%}
+                      {%- for childlink in link.links -%}
+                        {%- if shown >= tile_n -%}{%- break -%}{%- endif -%}
+                        {%- if childlink.type == 'collection_link' and childlink.object.image != blank -%}
+                          {%- assign shown = shown | plus: 1 -%}
+                          <li>
+                            <a href="{{ childlink.url }}" class="obi-mega__tile" tabindex="-1">
+                              <span class="obi-mega__img">
+                                {{-
+                                  childlink.object.image
+                                  | image_url: width: 640
+                                  | image_tag: loading: 'lazy', widths: '320, 480, 640', sizes: '(min-width: 1440px) 240px, 18vw', alt: ''
+                                -}}
+                              </span>
+                              <span class="obi-mega__cap">{{ childlink.title | escape }}</span>
+                            </a>
+                          </li>
+                        {%- endif -%}
+                      {%- endfor -%}
+                    </ul>
+                  {%- endif -%}
+                </div>
+              </div>
+            </details>
+          </header-menu>
+        {%- else -%}
+          <a
+            id="HeaderMenu-{{ link.handle }}"
+            href="{{ link.url }}"
+            class="header__menu-item list-menu__item link link--text focus-inset"
+            {% if link.current %}aria-current="page"{% endif %}
+          >
+            <span{% if link.current %} class="header__active-menu-item"{% endif %}>{{- link.title | escape -}}</span>
+          </a>
+        {%- endif -%}
+      </li>
+    {%- endfor -%}
+  </ul>
+</nav>

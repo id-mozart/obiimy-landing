@@ -55,6 +55,14 @@
     assign name = name | replace: ' "', ' “' | replace: '"', '”'
   else
     assign kind = kind | replace: '"x', '″ × ' | replace: '"', '″'
+    # the shop writes «Silk Scarf» and «Silk scarf» alike: cards show the kind in sentence case (22.12.2026), so the
+    # generic words after the first are lowered (only these words — a name like «Italian» keeps its capital)
+    assign obi_low = 'Scarf,Scarves,Set,Twilly,Sleep,Mask,Pocket,Square,Pillowcase,Silk,Print,Accessories,Turban,Scrunchie,Scrunchies,Card,Gift,Double-sided,Double-Sided,T-shirt,Shirt' | split: ','
+    for wd in obi_low
+      assign wf = ' ' | append: wd
+      assign wt = wf | downcase
+      assign kind = kind | replace: wf, wt
+    endfor
   endif
 -%}
 {%- if mode == 'h1' -%}

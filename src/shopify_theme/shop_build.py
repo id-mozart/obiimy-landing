@@ -87,6 +87,7 @@ def build():
     home(extra)
     design_20261221()
     premium_20261221()
+    luxe_20261222()
     return WORK
 
 def fill_reviews(sec, extra):
@@ -288,6 +289,76 @@ def premium_20261221():
     p = WORK / "sections/footer.liquid"; s = rd(p)
     s = once(s, "        <small class=\"copyright__content\">{{ powered_by_link }}</small>", "", "powered by")
     wr(p, s)
+
+def luxe_20261222():
+    """The boutique pass of 22.12.2026 (the client: «меню, карточки товара и сетку товаров сделаем подобно
+    tsviteteren.com/collections/rings, и в целом всё премиальнее»). Styles: assets/obiimy-luxe.css; the menu:
+    snippets/obiimy-mega-menu.liquid; hover-to-open: assets/obiimy-shop.js."""
+    p = WORK / "layout/theme.liquid"; s = rd(p)
+    s = once(s, "    {{ 'obiimy-premium.css' | asset_url | stylesheet_tag }}\n", "    {{ 'obiimy-premium.css' | asset_url | stylesheet_tag }}\n    {{ 'obiimy-luxe.css' | asset_url | stylesheet_tag }}\n", "layout luxe css")
+    wr(p, s)
+    # one header row: the menu on the left, the logo in the middle, the icons on the right; the menus as full-width panels
+    p = WORK / "sections/header-group.json"; head, d = jload(p)
+    d["sections"]["header"]["settings"].update(logo_position="middle-center", menu_type_desktop="mega", padding_top=8, padding_bottom=8)
+    jsave(p, head, d)
+    p = WORK / "sections/header.liquid"; s = rd(p)
+    s = once(s, "          render 'header-mega-menu'\n", "          render 'obiimy-mega-menu'\n", "header menu snippet")
+    wr(p, s)
+    # «Search» as a word on the desktop (the magnifier stays on phones)
+    p = WORK / "snippets/header-search.liquid"; s = rd(p)
+    s = once(s, "      <span>\n        <span class=\"svg-wrapper\">\n          {{- 'icon-search.svg' | inline_asset_content -}}",
+                "      <span>\n        <span class=\"obi-search-label\">{{ 'general.search.search' | t }}</span>\n        <span class=\"svg-wrapper\">\n          {{- 'icon-search.svg' | inline_asset_content -}}", "search label")
+    wr(p, s)
+    # cards: a 4:5 frame; a square or wide first picture (a piece laid flat on white) is shown whole, a tall one (worn) fills it
+    p = WORK / "snippets/card-product.liquid"; s = rd(p)
+    s = once(s, "alt=\"{{ card_product.featured_media.alt | escape }}\"\n                class=\"motion-reduce\"",
+                "alt=\"{{ card_product.featured_media.alt | escape }}\"\n                class=\"motion-reduce{% if card_product.featured_media.aspect_ratio > 0.9 %} obi-contain{% endif %}\"", "card img 1")
+    # (the hover picture — mostly the piece worn — always fills the frame: obiimy-luxe.css)
+    old = 'sizes="(min-width: {{ settings.page_width }}px) {{ settings.page_width | minus: 130 | divided_by: 4 }}px, (min-width: 990px) calc((100vw - 130px) / 4), (min-width: 750px) calc((100vw - 120px) / 3), calc((100vw - 35px) / 2)"'
+    if s.count(old) != 3: raise SystemExit("patch card sizes: %d" % s.count(old))
+    s = s.replace(old, 'sizes="(min-width: 990px) calc((100vw - 9rem) / 3), (min-width: 750px) calc((100vw - 8rem) / 3), calc((100vw - 4rem) / 2)"')
+    # the «+» of the phone layout inside both quick-add buttons
+    s = once(s, "                  {{ 'products.product.choose_options' | t }}\n                  {%- if horizontal_quick_add -%}", "                  {{ 'products.product.choose_options' | t }}\n                  <span class=\"obi-qa-plus\" aria-hidden=\"true\"></span>\n                  {%- if horizontal_quick_add -%}", "card plus options")
+    s = once(s, "                    <span class=\"sold-out-message hidden\">\n                      {{ 'products.product.sold_out' | t }}\n                    </span>\n                    {%- if horizontal_quick_add -%}\n                      <span class=\"icon-wrap\">\n                        {{- 'icon-plus.svg' | inline_asset_content -}}",
+                "                    <span class=\"sold-out-message hidden\">\n                      {{ 'products.product.sold_out' | t }}\n                    </span>\n                    <span class=\"obi-qa-plus\" aria-hidden=\"true\"></span>\n                    {%- if horizontal_quick_add -%}\n                      <span class=\"icon-wrap\">\n                        {{- 'icon-plus.svg' | inline_asset_content -}}", "card plus add")
+    # «Sale» / «Sold out» as a word beside the price (the picture badges are hidden in obiimy-luxe.css)
+    s = once(s, "            {% render 'price', product: card_product, price_class: '', show_compare_at_price: true %}\n            {%- if card_product.quantity_price_breaks_configured? -%}",
+                "            {% render 'price', product: card_product, price_class: '', show_compare_at_price: true %}\n            {%- if card_product.available == false -%}<span class=\"obi-flag\">{{ 'products.product.sold_out' | t }}</span>{%- elsif card_product.compare_at_price > card_product.price -%}<span class=\"obi-flag\">{{ 'products.product.on_sale' | t }}</span>{%- endif -%}\n            {%- if card_product.quantity_price_breaks_configured? -%}", "card flag")
+    wr(p, s)
+    # an older hover handler in global.js shut a panel the moment the pointer left the word (before it reached the panel)
+    # and made the first tap on a touch laptop open-and-close it; the new menu has its own (obiimy-shop.js)
+    p = WORK / "assets/global.js"; s = rd(p)
+    s = once(s, "document.addEventListener('DOMContentLoaded', () => {\n  if (window.innerWidth >= 990) {\n    document.querySelectorAll('header-menu details')",
+                "document.addEventListener('DOMContentLoaded', () => {\n  if (window.innerWidth >= 990 && !document.querySelector('.obi-nav')) {\n    document.querySelectorAll('header-menu details')", "old hover menus")
+    wr(p, s)
+    # a page of flat-laid pieces (≥ 60 % square first pictures, e.g. Scarf, Pocket square) gets square frames:
+    # in a 4:5 frame they left a white band above the first row; print collections (models, 2:3) keep 4:5
+    p = WORK / "sections/main-collection-product-grid.liquid"; s = rd(p)
+    s = once(s, '            <ul\n              id="product-grid"\n              data-id="{{ section.id }}"\n              class="\n                grid product-grid grid--{{ section.settings.columns_mobile }}-col-tablet-down',
+                '            {%- liquid\n              assign obi_n = 0\n              assign obi_sq = 0\n              for p in collection.products\n                assign obi_n = obi_n | plus: 1\n                if p.featured_media.aspect_ratio > 0.9\n                  assign obi_sq = obi_sq | plus: 1\n                endif\n              endfor\n              assign obi_sq10 = obi_sq | times: 10\n              assign obi_n6 = obi_n | times: 6\n            -%}\n'
+                '            <ul\n              id="product-grid"\n              data-id="{{ section.id }}"\n              class="\n                grid product-grid{% if obi_n > 0 and obi_sq10 >= obi_n6 %} obi-grid--square{% endif %} grid--{{ section.settings.columns_mobile }}-col-tablet-down', "square grid")
+    wr(p, s)
+    # breadcrumbs above a collection's title
+    p = WORK / "sections/main-collection-banner.liquid"; s = rd(p)
+    crumbs = ("      {%- assign obi_prints = 'the-call-of-the-soul,awakening,solo-a-journey-within,wild-elements,the-singing-soul' | split: ',' -%}\n"
+              "      <nav class=\"obi-crumbs\" aria-label=\"Breadcrumbs\">\n"
+              "        <a href=\"{{ routes.root_url }}\">Home</a><span class=\"obi-crumbs__sep\" aria-hidden=\"true\">/</span>\n"
+              "        {%- if obi_prints contains collection.handle -%}<a href=\"{{ routes.collections_url }}/collections\">Collections</a><span class=\"obi-crumbs__sep\" aria-hidden=\"true\">/</span>\n"
+              "        {%- elsif collection.handle != 'all' and collection.handle != 'collections' -%}<a href=\"{{ routes.all_products_collection_url }}\">Catalog</a><span class=\"obi-crumbs__sep\" aria-hidden=\"true\">/</span>{%- endif -%}\n"
+              "        <span aria-current=\"page\">{{ collection.title | escape }}</span>\n"
+              "      </nav>\n")
+    s = once(s, "      <h1 class=\"collection-hero__title\">", crumbs + "      <h1 class=\"collection-hero__title\">", "crumbs")
+    wr(p, s)
+    # three large pictures a row on collection pages and in search, the 4:5 frame everywhere a card is shown
+    for f, cols in (("templates/collection.json", 3), ("templates/collection.newyear.json", 3), ("templates/search.json", 3), ("templates/product.json", None), ("templates/index.json", None)):
+        p = WORK / f; head, d = jload(p); n = 0
+        for sec in d["sections"].values():
+            st = sec.get("settings", {})
+            if sec.get("type") in ("main-collection-product-grid", "main-search", "related-products", "featured-collection") and "image_ratio" in st:
+                st["image_ratio"] = "portrait"; n += 1
+                if cols: st["columns_desktop"] = cols
+        assert n, f
+        jsave(p, head, d)
 
 def changed():
     out = []

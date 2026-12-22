@@ -211,6 +211,30 @@
     var d = t.closest('cart-drawer'); if (d && d.close) { e.preventDefault(); d.close(); }
   });
 
-  function init() { sticky(); family(); }
+  /* ---------- 5. The desktop menu panels open on hover, as in a boutique (22.12.2026) ----------
+     Dawn opens them on click (details/summary); with a mouse they now open when the pointer rests on the word and close
+     a moment after it leaves the word and the panel. The keyboard and touch keep Dawn's click behaviour. */
+  function hoverMenus() {
+    if (!window.matchMedia || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    var menus = Array.prototype.slice.call(document.querySelectorAll('.obi-nav header-menu'));
+    menus.forEach(function (m) {
+      var d = m.querySelector('details'), sum = d && d.querySelector('summary'), t = null, w = null; if (!d || !sum) return;
+      function open() {
+        clearTimeout(t);
+        menus.forEach(function (o) { var od = o.querySelector('details'); if (od && od !== d && od.hasAttribute('open')) { od.removeAttribute('open'); var os = od.querySelector('summary'); if (os) os.setAttribute('aria-expanded', 'false'); } });
+        if (!d.hasAttribute('open')) { d.setAttribute('open', ''); sum.setAttribute('aria-expanded', 'true'); }
+      }
+      function shut() { clearTimeout(t); t = setTimeout(function () { d.removeAttribute('open'); sum.setAttribute('aria-expanded', 'false'); }, 220); }
+      /* while another panel is open, a word opens its own only after the pointer rests on it for 150 ms:
+         a diagonal move from «Collections» to its far tiles crosses «Catalog» without switching panels */
+      function another() { return menus.some(function (o) { var od = o.querySelector('details'); return od && od !== d && od.hasAttribute('open'); }); }
+      m.addEventListener('mouseenter', function () { if (window.innerWidth < 1200) return; clearTimeout(w); if (another() && !d.hasAttribute('open')) w = setTimeout(open, 150); else open(); });
+      m.addEventListener('mouseleave', function () { if (window.innerWidth < 1200) return; clearTimeout(w); shut(); });
+      /* a mouse click on the word keeps the panel open (it is already open from the hover); Enter/Space still toggle */
+      sum.addEventListener('click', function (e) { if (e.detail > 0 && window.innerWidth >= 1200 && d.hasAttribute('open')) { e.preventDefault(); clearTimeout(t); setTimeout(function () { sum.setAttribute('aria-expanded', 'true'); }); } });
+    });
+  }
+
+  function init() { sticky(); family(); hoverMenus(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

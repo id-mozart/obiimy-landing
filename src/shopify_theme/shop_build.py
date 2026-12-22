@@ -370,10 +370,12 @@ def faux_20261222():
     """22.12.2026 (the client: «у нас новая коллекция … её надо на шопифай везде вывести»): the collection «Faux Silk Scarves»
     (faux-silk-scarves, made by the client in the admin: products with A-codes, $18–45) gets a row of its own on the home page,
     right after the print collections, with the settings of Bestsellers. The menus — Catalog and Collections of the main menu,
-    the footer catalog — are store data, not theme files: set through the Admin API (menuUpdate), see README."""
+    the footer catalog — are store data, not theme files: set through the Admin API (menuUpdate), see README.
+    The client renamed the collection «Lightweight Scarves» the same evening (handle unchanged); menu items and this title
+    keep their own text, so both were renamed by hand."""
     p = WORK / "templates/index.json"; head, d = jload(p); S = d["sections"]
     sec = json.loads(json.dumps(S["featured_collection_QNLK4h"])); sec.pop("name", None)
-    sec["settings"].update(collection="faux-silk-scarves", title="Faux Silk Scarves", products_to_show=4, show_view_all=True,
+    sec["settings"].update(collection="faux-silk-scarves", title="Lightweight Scarves", products_to_show=4, show_view_all=True,
                           image_ratio="square")   # flat packshots on white: a 4:5 frame left an empty band above them
     S["obi_faux"] = sec
     o = [k for k in d["order"] if k != "obi_faux"]; o.insert(o.index("collection_list_prints") + 1, "obi_faux"); d["order"] = o

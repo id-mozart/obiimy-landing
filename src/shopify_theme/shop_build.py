@@ -150,7 +150,7 @@ def home(extra):
     # the line above the header: what delivery costs and how long it takes
     p = WORK / "sections/header-group.json"; head, d = jload(p)
     a = d["sections"]["announcement-bar"]
-    a["blocks"] = {"obi_ship": {"type": "announcement", "settings": {"text": "Flat $20 FedEx shipping · delivery 2–4 weeks", "link": "shopify://policies/shipping-policy"}}}; a["block_order"] = ["obi_ship"]
+    a["blocks"] = {"obi_ship": {"type": "announcement", "settings": {"text": "Flat $20 FedEx shipping · delivery 10 days", "link": "shopify://policies/shipping-policy"}}}; a["block_order"] = ["obi_ship"]
     jsave(p, head, d)
 
 def design_20261221():

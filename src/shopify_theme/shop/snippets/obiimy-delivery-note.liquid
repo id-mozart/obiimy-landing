@@ -4,13 +4,15 @@
   time or the return period is rendered from here, so the numbers are changed in this file only (plus the line above
   the header: "announcement" in src/shopify_theme/shop_build.py).
   Source of the facts: Settings → Shipping (one zone, FedEx, flat $20, no conditions — checked through the API on
-  19.12.2026), the Shipping policy (2–4 weeks, ships from Kyiv, duties paid by the recipient) and the Refund policy (14 days).
+  19.12.2026), the Shipping policy (ships from Kyiv, duties paid by the recipient) and the Refund policy (14 days).
+  22.12.2026, the client: «доставка везде была 10 дней» — the delivery time is 10 days here, in the line above the header and in
+  the Shipping policy (it was 2–4 weeks; the «Payment and delivery» page and the line above the header the client had already changed).
   Usage: {% render 'obiimy-delivery-note', variant: 'product' %}   product | cart | tab | strip
 {%- endcomment -%}
 {%- liquid
   assign obi_ship_cents = 2000
   assign obi_ship_text = '$20'
-  assign obi_weeks = '2–4 weeks'
+  assign obi_delivery = '10 days'
   assign obi_return_days = '14'
   assign obi_policy_url = shop.shipping_policy.url | default: '/policies/shipping-policy'
 -%}
@@ -37,7 +39,7 @@
           </div>
         {%- endif -%}
         <p class="obi-cart-ship__note">
-          Estimated delivery {{ obi_weeks }}. Import duties, if any, are paid on delivery.
+          Estimated delivery time: {{ obi_delivery }}. Import duties, if any, are paid on delivery.
           <a href="{{ obi_policy_url }}">Shipping policy</a>
         </p>
       </div>
@@ -45,7 +47,7 @@
   {%- when 'tab' -%}
     <ul>
       <li>Flat rate of {{ obi_ship_text }} per order, however many pieces are in it.</li>
-      <li>Delivered by FedEx from Kyiv, Ukraine. Estimated delivery time is {{ obi_weeks }}, depending on the destination and customs clearance.</li>
+      <li>Delivered by FedEx from Kyiv, Ukraine. Estimated delivery time is {{ obi_delivery }}, depending on the destination and customs clearance.</li>
       <li>We email you the tracking number once your order ships.</li>
       <li>Import duties and taxes, if your country charges them, are paid by the recipient.</li>
     </ul>
@@ -59,14 +61,14 @@
       <ul class="obi-facts__list" role="list">
         <li class="obi-facts__item">{{ obi_icon_silk }}<span><strong>Natural silk</strong><span>Original prints, made in Ukraine</span></span></li>
         <li class="obi-facts__item">{{ obi_icon_truck }}<span><strong>{{ obi_ship_text }} flat-rate shipping</strong><span>Per order, by FedEx</span></span></li>
-        <li class="obi-facts__item">{{ obi_icon_clock }}<span><strong>Delivery in {{ obi_weeks }}</strong><span>Tracking number by email</span></span></li>
+        <li class="obi-facts__item">{{ obi_icon_clock }}<span><strong>Delivery in {{ obi_delivery }}</strong><span>Tracking number by email</span></span></li>
         <li class="obi-facts__item">{{ obi_icon_return }}<span><strong>{{ obi_return_days }}-day returns</strong><span>And exchanges</span></span></li>
       </ul>
     </div>
   {%- else -%}
     <ul class="obi-delivery" role="list">
       <li>{{ obi_icon_truck }}<span><strong>{{ obi_ship_text }} flat-rate shipping per order</strong> — one piece or five, by FedEx</span></li>
-      <li>{{ obi_icon_clock }}<span><strong>Estimated delivery {{ obi_weeks }}</strong>, tracking number by email</span></li>
+      <li>{{ obi_icon_clock }}<span><strong>Delivery in {{ obi_delivery }}</strong>, tracking number by email</span></li>
       <li>{{ obi_icon_return }}<span><strong>{{ obi_return_days }}-day returns</strong> and exchanges</span></li>
       <li class="obi-delivery__fine"><span>Import duties, if any, are paid on delivery · <a href="{{ obi_policy_url }}">Shipping policy</a></span></li>
     </ul>

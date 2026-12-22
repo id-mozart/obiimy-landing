@@ -168,3 +168,8 @@ quick-add-modal .product__title > h1.obi-h1 { display: none; }   /* the modal sh
 .product-card-wrapper .card__media .media img, .obi-cols__img img { mix-blend-mode: normal; }
 /* a white badge stays readable on a white photograph */
 .product-card-wrapper .card__badge .badge { border: 1px solid rgba(var(--obi-ink), .2); }
+
+/* the collection header centred: title, description and «Read more» (22.12.2026, the client) */
+.collection-hero:not(.collection-hero--with-image) .collection-hero__text-wrapper { text-align: center; }
+.collection-hero:not(.collection-hero--with-image) .collection-hero__description { margin-left: auto; margin-right: auto; text-align: center; hyphens: manual; }   /* the base theme justifies it on desktop */
+.collection-hero:not(.collection-hero--with-image) .coll-desc-toggle { display: block; margin-left: auto; margin-right: auto; }

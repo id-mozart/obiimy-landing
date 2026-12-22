@@ -979,7 +979,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def need_key(self, guest=False, sets=False):
         self.send_response(401); self.send_header("WWW-Authenticate", 'Basic realm="%s", charset="UTF-8"' % ("OBIIMY sets" if sets else "OBIIMY"))   # a realm of its own, so the browser does not offer the guest password here
-        body = ("Потрібен вхід: логін і пароль сторінки «Набори»." if sets else "Потрібен вхід: логін будь-який, пароль — ключ команди." if not guest else "Потрібен вхід: логін будь-який, пароль — від OBIIMY.").encode("utf-8")
+        body = ("Потрібен вхід: логін і пароль сторінки «Товари й набори»." if sets else "Потрібен вхід: логін будь-який, пароль — ключ команди." if not guest else "Потрібен вхід: логін будь-який, пароль — від OBIIMY.").encode("utf-8")
         self.send_header("Content-Type", "text/plain; charset=utf-8"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
 
     def authed(self):
@@ -1000,12 +1000,12 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", cache); self.end_headers()
         if self.command != "HEAD": self.wfile.write(data)
 
-    def send_sets_xml(self, q):
-        """The gift sets feed (src/setsfeed.py); ?download=1 → saved as a file. 503 while there is no feed yet."""
-        data = setsfeed.xml()
+    def send_sets_xml(self, q, scope="sets"):
+        """The gift sets feed (src/setsfeed.py), or with scope "all" every product; ?download=1 → saved as a file. 503 while there is no feed yet."""
+        data = setsfeed.xml(scope)
         if not data: return self.send_bytes("Файл ще не зібрано — спробуйте за хвилину.".encode("utf-8"), "text/plain; charset=utf-8", 503)
         self.send_response(200); self.send_header("Content-Type", "application/xml; charset=utf-8"); self.send_header("Content-Length", str(len(data))); self.send_header("Cache-Control", "no-store")
-        if q.get("download") == "1": self.send_header("Content-Disposition", 'attachment; filename="obiimy-sets.xml"')
+        if q.get("download") == "1": self.send_header("Content-Disposition", 'attachment; filename="%s"' % ("obiimy-products.xml" if scope == "all" else "obiimy-sets.xml"))
         self.end_headers()
         if self.command != "HEAD": self.wfile.write(data)
 
@@ -1090,7 +1090,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_response(302); self.send_header("Location", "/portrait"); self.send_header("Cache-Control", "no-store"); self.end_headers(); return
         if u.path in ("/portrait", "/contacts", "/api/contacts", "/partners", "/api/partners", "/wedding", "/wedding/obiimy-vesilnym-salonam.pdf", "/shopify-tasks") and not (self.keyed(q) or self.guest(q)): return self.need_key(guest=True)
         if u.path in ("/brand", "/brand/obiimy-brand.zip") and not (self.keyed(q) or self.brand_user()): return self.brand_login_page()   # its own login form; the guest password does not open it
-        if u.path in ("/sets", "/api/sets", "/sets.xml") and not (self.keyed(q) or self.sets_user()):
+        if u.path in ("/sets", "/api/sets", "/sets.xml", "/products.xml") and not (self.keyed(q) or self.sets_user()):
             return self.sets_login_page() if u.path == "/sets" else self.need_key(sets=True)   # the page → its own form; the feed → 401 Basic, for systems
         if u.path == "/portrait": return self.send_bytes(marketingnav.wrap(portraitpage.PAGE, "portrait", guest=not self.keyed(q)).encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/partners": return self.send_bytes(marketingnav.wrap(partnerspage.PAGE, "partners", guest=not self.keyed(q)).encode("utf-8"), "text/html; charset=utf-8")
@@ -1105,6 +1105,7 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/sets": return self.send_bytes(marketingnav.wrap(setsfeed.PAGE, "sets", guest=False if self.keyed(q) else ("sets",)).encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/api/sets": return self.api(lambda: setsfeed.state(force=q.get("refresh") == "1"))
         if u.path == "/sets.xml": return self.send_sets_xml(q)
+        if u.path == "/products.xml": return self.send_sets_xml(q, "all")   # 22.12.2026: every product of the storefront, the same login
         if u.path == "/brand": return self.send_bytes(marketingnav.wrap(brandpage.PAGE, "brand", guest=False if self.keyed(q) else ("brand",)).encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/brand/obiimy-brand.zip":
             data = brandpage.zip_bytes()

@@ -16,6 +16,8 @@ HERE = pathlib.Path(__file__).resolve().parent; ROOT = HERE.parent.parent
 BASE = ROOT / "data" / "shopify-theme" / "live-20261219"; WORK = ROOT / "data" / "shopify-theme" / "work"; SRC = HERE / "shop"
 EXTRA = ROOT / "data" / "shopify-theme" / "content.json"          # things that are data, not code: reviews, slide images, bestseller handle
 
+CACHE_STAMP = "2026-12-22 1"
+
 def rd(p): return io.open(p, encoding="utf-8").read()
 def wr(p, s): p.parent.mkdir(parents=True, exist_ok=True); io.open(p, "w", encoding="utf-8").write(s)
 def once(s, old, new, name):
@@ -40,6 +42,9 @@ def build():
     # layout: the stylesheet after the polish one, the script before </body>
     p = WORK / "layout/theme.liquid"; s = rd(p)
     s = once(s, "{{ 'obiimy-polish.css' | asset_url | stylesheet_tag }}", "{{ 'obiimy-polish.css' | asset_url | stylesheet_tag }}\n    {{ 'obiimy-shop.css' | asset_url | stylesheet_tag }}\n    {{ 'obiimy-design.css' | asset_url | stylesheet_tag }}", "layout css")   # obiimy-design.css: 21.12.2026
+    # Shopify has no «purge cache» button: its page cache resets whenever a theme file changes. Bump the stamp and push
+    # layout/theme.liquid alone to reset it (22.12.2026, the client: «попробуй почистить кеш сайта»).
+    s = once(s, "  </head>", "    {%- comment -%} cache stamp " + CACHE_STAMP + " {%- endcomment -%}\n  </head>", "layout cache stamp")
     s = once(s, "    {% render 'obiimy-newsletter-popup' %}", "    <script>window.obiMoneyFormat = {{ shop.money_format | json }};</script>\n    <script src=\"{{ 'obiimy-shop.js' | asset_url }}\" defer=\"defer\"></script>\n\n    {% render 'obiimy-newsletter-popup' %}", "layout js")
     wr(p, s)
 

@@ -25,6 +25,7 @@ import marketingnav                                                      # src/m
 import customerspanel                                                    # src/customerspanel.py: the «Клієнти» page (GET /customers, GET /api/customers, POST /api/customers/refresh)
 import b2bpanel                                                         # src/b2bpanel.py: the «B2B: продажі й склади» page (GET /b2b, GET /api/b2b, POST /api/b2b/costs, POST /api/b2b/snapshot)
 import b2bplan                                                          # src/b2bplan.py: «B2B: рекомендації» — reads /api/b2b in the browser (GET /b2b-plan)
+import budgetpanel                                                      # src/budgetpanel.py: «Бюджет і стратегія» — the half-year marketing budget with its rules (GET /budget, GET|POST /api/budget, GET /api/budget/rate)
 import b2breview                                                        # src/b2breview.py: «B2B: коментар до звіту» — the text is on the volume (GET /b2b-report, POST /api/b2b/report-review)
 import promopanel                                                        # src/promopanel.py: the «Промокоди» page (GET /promo, GET|POST /api/promo, POST /api/promo/toggle)
 import popuppanel                                                        # src/popuppanel.py: the «Попап підписки» page (GET /popup, GET|POST /api/popup, POST /api/popup/install)
@@ -1126,6 +1127,15 @@ class Handler(SimpleHTTPRequestHandler):
             if not statspanel.configured(): return self.send_bytes("GA4_PROPERTY_ID / GA4_CLIENT_ID / GA4_CLIENT_SECRET не заданы.".encode("utf-8"), "text/plain; charset=utf-8", 409)
             self.send_response(302); self.send_header("Location", statspanel.auth_url(self.stats_redirect(), statspanel.state(CORP_PASSWORD))); self.send_header("Cache-Control", "no-store"); self.end_headers(); return
         if u.path in ("/b2b", "/api/b2b", "/b2b-plan", "/b2b-report") and not self.keyed(q): return self.need_key()
+        if u.path in ("/budget", "/api/budget", "/api/budget/rate") and not self.keyed(q): return self.need_key()
+        if u.path == "/budget": return self.send_bytes(marketingnav.wrap(budgetpanel.PAGE, "budget").encode("utf-8"), "text/html; charset=utf-8")
+        if u.path == "/api/budget":   # a broken state file comes back as 500 with what to do, not as an empty budget
+            try: budgetpanel.load()
+            except budgetpanel.Problem as e: return self.send_json(dict(ok=False, error=str(e)), e.status)
+            return self.api(budgetpanel.payload)
+        if u.path == "/api/budget/rate":
+            try: d = q.get("date") or ""; r = budgetpanel.rate(q.get("cur") or "", d); return self.send_json(dict(ok=bool(r), rate=r, date=min(d, budgetpanel.now().strftime("%Y-%m-%d"))))
+            except budgetpanel.Problem as e: return self.send_json(dict(ok=False, error=str(e)), e.status)
         if u.path == "/b2b": return self.send_bytes(marketingnav.wrap(b2bpanel.PAGE, "b2b").encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/b2b-plan": return self.send_bytes(marketingnav.wrap(b2bplan.PAGE, "b2bplan").encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/b2b-report": return self.send_bytes(marketingnav.wrap(b2breview.page(), "b2breport").encode("utf-8"), "text/html; charset=utf-8")
@@ -1246,6 +1256,11 @@ class Handler(SimpleHTTPRequestHandler):
         data = self.rfile.read(n)
         if u.path in ("/api/sync", "/api/popup", "/api/popup/install", "/api/promo", "/api/promo/toggle", "/api/promo/update", "/api/promo/archive", "/api/promo/delete", "/api/discounts", "/api/discounts/rollback", "/api/discounts/pages", "/discounts/pdf", "/api/discounts/drafts", "/api/discounts/drafts/delete", "/api/customers/refresh") and not self.keyed(q): return self.need_key()
         if u.path == "/api/customers/refresh": return self.api(lambda: customerspanel.refresh(full=q.get("full") == "1"))
+        if u.path == "/api/budget":   # every rule of the budget is checked in budgetpanel.apply; a broken one comes back with the reason
+            if not self.keyed(q): return self.need_key()
+            try: return self.send_json(budgetpanel.apply(json.loads(data.decode("utf-8") or "{}")))
+            except budgetpanel.Problem as e: return self.send_json(dict(ok=False, error=str(e), **e.extra), e.status)
+            except ValueError: return self.send_json(dict(ok=False, error="Невірний запит."), 400)
         if u.path in ("/api/b2b/costs", "/api/b2b/snapshot", "/api/b2b/report-review"):
             if not self.keyed(q): return self.need_key()
             try:

@@ -2,7 +2,7 @@
 """«Бюджет і стратегія» — a page of the editor service (24.12.2026, the client: «нужно сделать отдельный раздел на marketing.obiimy.world
 для планирования маркетингового бюджета и стратегии на ближайшие полгода. нужны механизмы обязательные для учета цифр и бюджета»).
 
-The half-year January–June 2027: a limit and a reserve, a plan by budget line (стаття) and month with a result measure and a monthly
+The half-year January–June 2027: a limit and a reserve, a plan by budget line (стаття) grouped by marketing direction (SMM, corporate, B2B…) and month with a result measure and a monthly
 target for every line, the expense journal, results, the strategy (goals, focus, occasions as campaigns, tests) and the monthly close.
 The rules are enforced here, on the server, not only in the page — a request that breaks one is refused with the reason:
   1. the half-year limit cannot be passed: an expense that would go over it is not taken; the limit changes first;
@@ -11,8 +11,9 @@ The rules are enforced here, on the server, not only in the page — a request t
      a goal has a target and the main task of the half-year is written down; the approved plan is kept as a numbered baseline;
   4. the owner's actions — approving, returning to draft, the limit and the rules, the margin and variable costs, reopening a
      closed month, confirming a refund, lowering a paid expense or moving it to another line or month, deleting a goal of an
-     approved plan — need the owner's PIN (the team key is shared, a typed name proves nothing); until one exists every such
-     action asks to set it; 6–12 digits, stored as a hash, never kept by the page; failures are journalled and counted on disk;
+     approved plan — need the owner's PIN (the team key is shared, a typed name proves nothing); until she sets her own, the
+     temporary TEMP_PIN works (the client's choice, 24.12.2026) and the page reminds of it; 4–12 digits, stored as a hash, never
+     kept by the page; failures are journalled and counted on disk;
   5. every expense has a date, a line, a contractor and a sum; a paid one — a document (invoice, act or a link) and a date that is
      not in the future; a currency is converted at the NBU rate of the date, taken here — another rate needs a reason;
   6. going over a line's month plan by more than the allowed share, spending where the plan is zero, a document already entered
@@ -72,11 +73,30 @@ AUTO = {"orders": ("Замовлення", "шт."), "revenue": ("Виручка
 GOAL_METRICS = {"revenue": ("Виручка", "грн", True), "orders": ("Замовлення", "шт.", True), "new": ("Нові клієнти", "осіб", True),
                 "drr": ("Частка рекламних витрат (ДРР)", "%", False), "cac": ("Вартість нового клієнта", "грн", False), "manual": ("Свій показник", "", True)}
 
-# A starting list of budget lines — names only, no money; every line is renamed, re-linked or deleted on the page
-CHANNELS = [("meta-ua", "Meta Ads: Україна", "site"), ("meta-us", "Meta Ads: США", "shopify"), ("google", "Google Ads", "site"),
-            ("influence", "Блогери й інфлюенсери", ""), ("content", "Контент: зйомки, відео, дизайн", ""), ("pr", "PR і медіа", ""),
-            ("crm", "Розсилки: email, SMS", "site"), ("events", "Події й виставки", "offline"), ("b2b", "B2B: зразки й каталоги", "corp"),
-            ("giveaway", "Розіграші й подарунки", ""), ("tools", "Сервіси й підписки", "")]
+# Marketing directions the budget is planned by (the client, 24.12.2026: «план включал статьи расходов на разные направления — смм,
+# корпоративные и б2б и т.д.»); every line belongs to one. A sales direction (above) is separate: it is what KeyCRM measures.
+GROUPS = [("smm", "SMM і соцмережі"), ("ads", "Реклама сайту й лендингів"), ("us", "США: Shopify й Etsy"), ("corp", "Корпоративні клієнти"),
+          ("b2b", "B2B: партнери й магазини"), ("pr", "PR, медіа й колаборації"), ("offline", "Офлайн: шоу-рум і події"),
+          ("crm", "CRM: розсилки й повторні покупки"), ("brand", "Бренд і контент"), ("other", "Сервіси та інше")]
+GROUP_IDS = [g for g, _ in GROUPS]
+GROUP_NAME = dict(GROUPS)
+# A starting list of budget lines — names only, no money; every line is renamed, re-linked, moved or deleted on the page
+CHANNELS = [("smm", "Ведення соцмереж: SMM-менеджер, контент-план", "social", "smm"), ("smm-content", "Контент для соцмереж: Reels, фото, сторіс", "social", "smm"),
+            ("smm-promo", "Просування в соцмережах: охоплення, підписники", "social", "smm"), ("influence", "Блогери й інфлюенсери", "", "smm"),
+            ("giveaway", "Розіграші й подарунки", "", "smm"),
+            ("meta-ua", "Meta Ads: Україна", "site", "ads"), ("google", "Google Ads", "site", "ads"), ("edem-ads", "Реклама лендингу Трипілля", "edem", "ads"),
+            ("meta-us", "Meta Ads: США", "shopify", "us"), ("etsy-ads", "Etsy Ads", "etsy", "us"),
+            ("corp-offer", "Корпоративні: каталог і комерційні пропозиції", "corp", "corp"), ("corp-samples", "Корпоративні: зразки й подарунки для клієнтів", "corp", "corp"),
+            ("corp-leads", "Корпоративні: пошук нових клієнтів", "corp", "corp"),
+            ("b2b", "B2B: зразки й каталоги для партнерів", "partners", "b2b"), ("b2b-pos", "B2B: матеріали для полиці партнера", "partners", "b2b"),
+            ("b2b-leads", "B2B: пошук нових партнерів", "partners", "b2b"),
+            ("pr", "PR і публікації в медіа", "", "pr"), ("collab", "Колаборації й спецпроєкти", "", "pr"),
+            ("events", "Події й виставки", "offline", "offline"), ("showroom", "Шоу-рум: оформлення й заходи", "offline", "offline"),
+            ("crm", "Розсилки: email, SMS", "site", "crm"),
+            ("content", "Зйомки колекцій, відео, дизайн", "", "brand"),
+            ("tools", "Сервіси й підписки", "", "other")]
+CH_GROUP = {i: g for i, _, _, g in CHANNELS}
+DIR_GROUP = {"social": "smm", "site": "ads", "edem": "ads", "shopify": "us", "etsy": "us", "corp": "corp", "partners": "b2b", "offline": "offline"}
 # Occasions of January–June 2027 and the same occasion a year earlier — public dates (Easters: dateutil.easter; Mother's Day — 2nd
 # Sunday of May, Vyshyvanka Day — 3rd Thursday of May, Father's Day — 3rd Sunday of June, in Ukraine and in the US)
 CALENDAR = [("2027-02-14", "День закоханих", "Україна, США", "2026-02-14"), ("2027-03-08", "8 березня", "Україна", "2026-03-08"),
@@ -91,6 +111,7 @@ STRAT_NAME = dict(STRATEGY)
 STATUS_NAME = {"plan": "заплановано", "paid": "оплачено", "cancelled": "скасовано", "pending": "чекає підтвердження"}
 TEST_STATUS = {"plan": "заплановано", "run": "триває", "scale": "масштабуємо", "stop": "зупинено"}
 OWNER_OPS = {"approve", "revoke", "settings", "reopen", "owner_pin", "refund_confirm"}
+TEMP_PIN = "0000"   # the client, 24.12.2026: «пин пока 0000 должен быть» — the PIN until the owner sets her own on the page; then it stops working
 
 
 class Problem(Exception):
@@ -122,12 +143,12 @@ def _write(path, obj):
     tmp.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8"); tmp.replace(path)
 
 
-def default_state():
+def default_state():   # stable ids: until the first change the state is not on disk and is built anew on every request
     return dict(version=0, created=iso(), updated=None, approved=None, baseline=None, approvals=[], closed={}, closed_history=[],
                 settings=dict(start=START, months=MONTHS, cap=0, reserve_pct=10, tolerance_pct=10, close_day=5, margin_pct=None, var_pct=None),
-                channels=[dict(id=i, name=n, dir=d, owner="", kpi=dict(auto="", name="", unit=""), plan={}, target={}, fact={}, note="") for i, n, d in CHANNELS],
-                expenses=[], goals=[dict(id=new_id(), name=n, metric=k, dir=d, target=None, unit="", fact=None, owner="") for n, k, d in GOALS],
-                tests=[], calendar=[dict(id=new_id(), date=d, name=n, market=mk, plan="", owner="", prep="", budget=None, ly_date=ly, outcome="") for d, n, mk, ly in CALENDAR],
+                channels=[dict(id=i, name=n, dir=d, group=g, owner="", kpi=dict(auto="", name="", unit=""), plan={}, target={}, fact={}, note="") for i, n, d, g in CHANNELS],
+                expenses=[], goals=[dict(id=f"goal-{i + 1}", name=n, metric=k, dir=d, target=None, unit="", fact=None, owner="") for i, (n, k, d) in enumerate(GOALS)],
+                tests=[], calendar=[dict(id=f"ev-{d}", date=d, name=n, market=mk, plan="", owner="", prep="", budget=None, ly_date=ly, outcome="") for d, n, mk, ly in CALENDAR],
                 strategy={k: "" for k, _ in STRATEGY})
 
 
@@ -143,6 +164,8 @@ def load():
     for k, v in d["settings"].items(): st["settings"].setdefault(k, v)
     for ev in st["calendar"]:
         for k in ("budget", "ly_date", "outcome"): ev.setdefault(k, None if k == "budget" else "")
+    for c in st["channels"]:   # a state from before the directions of the budget (24.12.2026)
+        if c.get("group") not in GROUP_NAME: c["group"] = CH_GROUP.get(c["id"]) or DIR_GROUP.get(c.get("dir")) or "other"
     return st
 
 
@@ -214,17 +237,15 @@ def _hash(pin, salt): return hashlib.pbkdf2_hmac("sha256", pin.encode("utf-8"), 
 
 
 def check_pin(op, pin):
-    """The owner's actions need her PIN. Until a PIN exists every such action asks to create it first; the page shows a red item till then.
+    """The owner's actions need her PIN. Until she sets her own, the temporary TEMP_PIN works and the page shows a reminder.
     Failed attempts go to the journal and to a file on the volume (5 in a row → 15 minutes' pause, also after a restart)."""
     what = OP_WHAT.get(op, "ця дія")
-    if not pin_set():
-        if op == "owner_pin": return
-        raise Problem(f"Дія власниці — {what}. PIN власниці ще не задано: його задає сама власниця, і далі він підтверджує її дії. Якщо ви не власниця — скасуйте.", 422, need="pin_new")
     if not pin: raise Problem(f"Дія власниці — {what}: потрібен її PIN." + (" Спершу поточний PIN." if op == "owner_pin" else ""), 422, need="pin")
     f = _read(FAILS, {"n": 0, "until": 0})
     if time.time() < f.get("until", 0): raise Problem(f"Забагато невдалих спроб PIN. Спробуйте за {int((f['until'] - time.time()) // 60) + 1} хв.", 429)
-    o = _read(OWNER, {})
-    if not hmac.compare_digest(_hash(str(pin), o.get("salt", "00")), o.get("hash", "")):
+    o = _read(OWNER, {}); pin = str(pin)
+    ok = hmac.compare_digest(_hash(pin, o.get("salt", "00")), o["hash"]) if o.get("hash") else hmac.compare_digest(pin.encode("utf-8"), TEMP_PIN.encode("utf-8"))
+    if not ok:
         n = f.get("n", 0) + 1; _write(FAILS, dict(n=0, until=time.time() + 900) if n >= 5 else dict(n=n, until=0))
         with LOG.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(dict(at=iso(), by=_ctx["author"], op="pin_fail", what=f"Невірний PIN власниці (спроба: {what})", changes=[], reason="", v=_ctx["version"]), ensure_ascii=False) + "\n")
@@ -234,10 +255,12 @@ def check_pin(op, pin):
 
 def op_owner_pin(st, d, reason, author):
     new = str(d.get("new") or "")
-    if not re.fullmatch(r"\d{6,12}", new): raise Problem("PIN — від 6 до 12 цифр.")
-    salt = secrets.token_hex(16); first = not pin_set()
+    if not re.fullmatch(r"\d{4,12}", new): raise Problem("PIN — від 4 до 12 цифр.")
+    first = not pin_set()
+    if first and new == TEMP_PIN: raise Problem("Це і є тимчасовий PIN — задайте свій.")
+    salt = secrets.token_hex(16)
     _write(OWNER, dict(salt=salt, hash=_hash(new, salt), at=iso(), by=author))
-    return "PIN власниці задано" if first else "PIN власниці змінено"
+    return "PIN власниці задано замість тимчасового" if first else "PIN власниці змінено"
 
 
 # ----- the operations ------------------------------------------------------------------------------------------------------------
@@ -277,23 +300,28 @@ def op_channel(st, d, reason, author):
     kname = AUTO[auto][0] if auto else _txt(d.get("kpi_name"), 60, "Показник результату")
     kunit = AUTO[auto][1] if auto else _txt(d.get("kpi_unit"), 20, "Одиниця")
     note = _txt(d.get("note"), 300, "Нотатка")
+    grp = d.get("group") or ""
+    if grp not in GROUP_NAME: raise Problem("Оберіть напрям бюджету, до якого належить стаття.")
     for c in st["channels"]:
         if c["name"].lower() == name.lower() and c["id"] != d.get("id"): raise Problem("Стаття з такою назвою вже є.")
-    rec = dict(name=name, dir=dr, owner=owner, note=note, kpi=dict(auto=auto, name=kname, unit=kunit))
-    F = [("name", "назва"), ("dir", "напрям"), ("owner", "відповідальний"), ("kpi_name", "показник"), ("note", "нотатка")]
+    rec = dict(name=name, group=grp, dir=dr, owner=owner, note=note, kpi=dict(auto=auto, name=kname, unit=kunit))
+    F = [("name", "назва"), ("group_name", "напрям бюджету"), ("dir_name", "напрям продажів"), ("owner", "відповідальний"), ("kpi_name", "показник"), ("note", "нотатка")]
     if d.get("id"):
         c = ch_by(st, d["id"]); was = (c["dir"], c["kpi"]["auto"], c["kpi"]["name"])
+        if st["approved"] and c.get("group") != grp and sum(c["plan"].values()) > 0:
+            need_reason(reason, "План затверджено: стаття з бюджетом переходить в інший напрям лише з поясненням — зміняться підсумки напрямів.")
         if st["approved"] and was != (dr, auto, kname) and sum(c["plan"].values()) > 0:
             check_pin("channel_measure", _ctx["pin"])   # e.g. a KeyCRM measure → an own one with hand-typed facts
             need_reason(reason, "План затверджено: напрям і показник статті з бюджетом змінюються з поясненням.")
-        ch = diff(dict(c, kpi_name=c["kpi"]["name"]), dict(rec, kpi_name=kname), F)
+        ch = diff(dict(c, kpi_name=c["kpi"]["name"], group_name=GROUP_NAME.get(c.get("group"), ""), dir_name=DIR_NAME.get(c["dir"], "")),
+                  dict(rec, kpi_name=kname, group_name=GROUP_NAME[grp], dir_name=DIR_NAME.get(dr, "")), F)
         if was[1:] != (auto, kname):   # another measure: the old targets and facts mean nothing — except in closed months, which stay as closed
             for part in ("target", "fact"): c[part] = {m: v for m, v in c[part].items() if m in st["closed"]}
         c.update(rec)
         if not ch: raise Problem("Нічого не змінилося.")
         return f"Стаття «{name}»", ch
     st["channels"].append(dict(id=new_id(), plan={}, target={}, fact={}, **rec))
-    return f"Нова стаття «{name}»", []
+    return f"Нова стаття «{name}» ({GROUP_NAME[grp]})", []
 
 
 def op_channel_delete(st, d, reason, author):
@@ -794,7 +822,7 @@ def checks(st, cr):
             f = spent(st, c["id"], m)
             if p > 0 and f > p * (1 + s["tolerance_pct"] / 100) + 0.5:
                 out.append(dict(level="info", text=f"«{c['name']}», {mname(m)}: понад план на {fmt(f - p)} грн (пояснено у витратах).", tab="exp", ch=c["id"], m=m))
-    if not pin_set(): out.append(dict(level="stop", text="PIN власниці не задано. Його задає сама власниця першою дією (ліміт чи затвердження) — далі він підтверджує її дії.", tab="plan"))
+    if not pin_set(): out.append(dict(level="warn", text="Діє тимчасовий PIN власниці. Нехай власниця задасть свій: «План» → «Затвердження плану» → «Змінити PIN власниці».", tab="plan"))
     ref = [e for e in st["expenses"] if e.get("type") == "refund" and e["status"] == "pending"]
     if ref: out.append(dict(level="warn", text=f"Повернення чекають підтвердження власниці: {len(ref)} на {fmt(-sum(e['uah'] for e in ref))} грн. У витрати вони підуть, коли вона підтвердить, що гроші надійшли.", tab="exp", filter="refund"))
     if st.get("baseline"):   # targets lowered after the approval
@@ -892,8 +920,8 @@ def payload(st=None):
     cs = {m: dict(problems=close_problems(st, m, cr)) for m in ms if m not in st["closed"]}
     try: log = [json.loads(x) for x in LOG.read_text(encoding="utf-8").splitlines()[-2000:]][::-1]
     except Exception: log = []
-    return dict(ok=True, state=st, months=ms, labels={m: mname(m) for m in ms}, today=today(), now=iso(), owner_pin=pin_set(), owner_pin_info={k: v for k, v in _read(OWNER, {}).items() if k in ('by', 'at')},
-                directions=[dict(id=d, name=n, sources=list(ss)) for d, n, ss in DIRECTIONS], not_counted=NOT_COUNTED, auto=AUTO,
+    return dict(ok=True, state=st, months=ms, labels={m: mname(m) for m in ms}, today=today(), now=iso(), owner_pin=pin_set(), owner_pin_temp=not pin_set(), owner_pin_info={k: v for k, v in _read(OWNER, {}).items() if k in ('by', 'at')},
+                directions=[dict(id=d, name=n, sources=list(ss)) for d, n, ss in DIRECTIONS], groups=[dict(id=g, name=n) for g, n in GROUPS], not_counted=NOT_COUNTED, auto=AUTO,
                 goal_metrics={k: dict(name=v[0], unit=v[1], up=v[2]) for k, v in GOAL_METRICS.items()}, strategy_fields=STRATEGY,
                 crm=cr, checks=checks(st, cr), approve_problems=approve_problems(st), close=cs, log=log)
 

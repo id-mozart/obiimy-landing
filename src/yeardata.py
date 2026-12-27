@@ -20,7 +20,7 @@ Rules of the count (also on the page, «Як рахуємо»):
   «Розіграші (затрати)» (8) is goods given away, a marketing cost at retail prices;
 - the product kind and the print come from the SKU: <size or kind>-<print number>[-D], the print's name from the «…» in line names.
 Personal data: the cache keeps a retail buyer as a hash only (repeat purchases); names stay for the B2B sources and giveaways."""
-import calendar, collections, datetime, hashlib, json, pathlib, re, sys, threading, time
+import calendar, collections, datetime, hashlib, json, pathlib, re, statistics, sys, threading, time
 from zoneinfo import ZoneInfo
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -28,6 +28,18 @@ sys.path.insert(0, str(ROOT / "src"))
 DIR = ROOT / "data" / "year"
 CACHE = DIR / "orders.json"
 START = "2025-01-01"
+VER = 4                                  # the cache's shape: 2 = with city, region, delivery service and the way of payment; 3 = the placeholder flag; 4 = the test flag (an older cache reloads in full)
+# a buyer card that is not a person: a fair's cash desk, an event (names in capitals: БАРОМЕТР, КУРАЖ…), «Фізична особа», «Клієнт», the owner's family
+PLACEHOLDER = re.compile(r"виставк|клієнт|фізична особа|фіз\.?\s*особ|^мк$|сніжко|поп-ап|покупець|без імені|гість|анонім|саміт|самміт|^(барометр|кураж|анатомія краси)$", re.I)
+# a test order on the site: the buyer is «test»/«тест» or the e-mail is a test one (test.ua, Google Tag Assistant)
+TEST_NAME = re.compile(r"test|тест", re.I)
+KYIV_CITY = re.compile(r"^(київ|kyiv|kiev|киев|киів|кийв)$", re.I)
+UA_COUNTRY = re.compile(r"^(|ukraine|україна|украина|ua)$", re.I)
+ABROAD_CITY = {"вроцлав", "бухарест", "варшава", "краків", "берлін", "прага", "відень", "лондон", "париж"}
+# KeyCRM payment methods → the way a buyer pays: on delivery (cash or card at Nova Poshta), online, in parts; the rest — transfers, cash, Etsy, certificates
+PAY_KIND = {**{i: "cod" for i in (12, 14, 19, 23, 25, 26, 35, 38)}, **{i: "online" for i in (7, 9, 11, 13, 16, 18, 22, 24, 33, 34, 36, 37)}, **{i: "parts" for i in (17, 20, 30)}}
+PAY_NAME = {"cod": "Оплата при отриманні", "online": "Онлайн-оплата", "parts": "Оплата частинами", "other": "Інше (переказ, готівка, сертифікат)", "none": "Без запису про оплату"}
+DS_NAME = {3: "Таксі", 4: "Самовивіз", 6: "Міжнародна доставка", 8: "Укрпошта", 9: "DPD", 13: "Нова пошта", 14: "ePost Global", 16: "DHL"}
 KYIV = ZoneInfo("Europe/Kyiv")
 B2B_SOURCES = {5, 8, 9, 11}            # the buyer's name is kept: a partner, a company, the receiver of a giveaway
 USD_SOURCES = {10, 17}                 # ETSY_NEW, SHOPIFY keep their sums in dollars (Shopify_new 8175 is in гривні)
@@ -131,7 +143,16 @@ def _slim(o):
     cur = "USD" if any(p.get("source_currency") == "USD" for p in pays) or (src in USD_SOURCES and not any(p.get("source_currency") == "UAH" for p in pays)) else "UAH"
     key = (b.get("email") or "").strip().lower() or re.sub(r"\D", "", b.get("phone") or "")[-9:] or ("b%s" % (b.get("id") or o["id"]))
     mk = o.get("marketing") or {}
-    return dict(id=o["id"], t=_kyiv(o.get("ordered_at") or o.get("created_at")).strftime("%Y-%m-%d %H:%M"), src=src, st=int(o.get("status_id") or 0),
+    sh = o.get("shipping") or {}; ap = sh.get("address_payload") or {}
+    city = re.sub(r"^(м\.|с\.|смт\.?|село|місто|г\.)\s*", "", (ap.get("city_desc") or sh.get("shipping_address_city") or "").strip(), flags=re.I).split(",")[0].split("(")[0].strip()
+    rg = re.sub(r"\s+(область|обл\.?)$", "", (ap.get("region_desc") or sh.get("shipping_address_region") or "").strip(), flags=re.I)
+    ks = [PAY_KIND.get(p.get("payment_method_id"), "other") for p in pays]
+    pk = "cod" if "cod" in ks else "parts" if "parts" in ks else "online" if "online" in ks else "other" if ks else "none"
+    bn = (b.get("full_name") or "").strip()
+    em = (b.get("email") or "").lower()
+    ts = 1 if TEST_NAME.search(bn) or "test." in em or "tagassistant" in em else 0
+    ph = 1 if ts or PLACEHOLDER.search(bn) else 0
+    return dict(ph=ph, ts=ts, city=city[:40], rg=rg[:40], cn=(sh.get("shipping_address_country") or "").strip()[:40], ds=sh.get("delivery_service_id"), pk=pk,id=o["id"], t=_kyiv(o.get("ordered_at") or o.get("created_at")).strftime("%Y-%m-%d %H:%M"), src=src, st=int(o.get("status_id") or 0),
                 g=int(o.get("status_group_id") or 0), cur=cur, pt=float(o.get("products_total") or 0), td=float(o.get("total_discount") or 0),
                 gt=float(o.get("grand_total") or 0), pay=o.get("payment_status") or "", promo=(o.get("promocode") or "").strip(),
                 ck=hashlib.sha1(key.encode("utf-8")).hexdigest()[:12], buyer=(b.get("full_name") or "").strip() if src in B2B_SOURCES else "",
@@ -145,7 +166,7 @@ def _refresh(full):
     import keycrm as K
     try:
         c = _read()
-        if full or not c.get("orders"): c = {"at": None, "orders": {}, "sources": {}, "statuses": {}}
+        if full or not c.get("orders") or c.get("v") != VER: c = {"at": None, "orders": {}, "sources": {}, "statuses": {}, "v": VER}
         try:
             c["sources"] = {str(s["id"]): s["name"] for s in (K.api("GET", "/order/source", params={"limit": 50}).get("data") or [])}
             c["statuses"] = {str(s["id"]): [s["name"], s.get("group_id")] for s in (K.api("GET", "/order/status", params={"limit": 50}).get("data") or [])}
@@ -157,7 +178,7 @@ def _refresh(full):
             params = {"filter[updated_between]": f"{since},{end}"}
         else:
             params = {"filter[created_between]": f"{START} 00:00:00,{end}"}
-        params.update(limit=50, sort="id", include="buyer,products,payments,marketing")
+        params.update(limit=50, sort="id", include="buyer,products,payments,marketing,shipping")
         page = 1
         while True:
             _state["loading"] = dict(page=page, last=(_state["loading"] or {}).get("last"))
@@ -246,6 +267,10 @@ def table():
                 mm = re.search(r"[«\"“]([^»\"”]+)[»\"”]", name)
                 if mm and re.search(r"[А-ЯІЇЄҐа-яіїєґ]", mm.group(1)) and not re.search(r"асортимент", mm.group(1), re.I): names[pr][mm.group(1).strip()] += 1
             lines.append(dict(o=r, sku=sku, name=name, q=q, cat=kind, pr=pr, dbl=dbl, rev=price * q * share * k, gross=price * q * k))
+    # a tester's other cancelled site orders are tests too (same buyer card, name without «test»)
+    tck = {r["ck"] for r in orders if r.get("ts")}
+    for r in orders:
+        if not r.get("ts") and r["ck"] in tck and r["ch"] == "site" and r["g"] == 6: r["ts"] = 1
     prints = {0: "В асортименті"}
     for n, cnt in names.items():
         best = cnt.most_common(1)[0][0]
@@ -439,20 +464,21 @@ def analysis(year=None):
     for x in partners: x["status"] = _pstatus(x, quiet)
     partners.sort(key=lambda x: -(x["sold"] + x["handed"] / 10))
     # retail customers of Ukraine: new, returning, repeat
+    phk = {r["ck"] for r in orders if r.get("ph")}   # cash desks of fairs, events, the owner's family: not people who come back
     firsts = {}
     for r in sorted(live, key=lambda r: r["t"]):
-        if r["ch"] in RETAIL_UA: firsts.setdefault(r["ck"], r["d"])
+        if r["ch"] in RETAIL_UA and r["ck"] not in phk: firsts.setdefault(r["ck"], r["d"])
     def cust(rs, yy):
         by_c = collections.defaultdict(list)
         for r in rs:
-            if r["ch"] in RETAIL_UA: by_c[r["ck"]].append(r)
+            if r["ch"] in RETAIL_UA and r["ck"] not in phk: by_c[r["ck"]].append(r)
         rev = sum(r["total"] for v in by_c.values() for r in v)
         old = [k for k in by_c if firsts[k] < f"{yy}-01-01"]
         return dict(buyers=len(by_c), new=len(by_c) - len(old), returning=len(old), revenue=round(rev),
                     returning_revenue=round(sum(r["total"] for k in old for r in by_c[k])), repeat=sum(1 for v in by_c.values() if len(v) > 1),
                     one=sum(1 for v in by_c.values() if len(v) == 1))
     cu, cpv = cust(cur, y), cust(prev, py)
-    newprev = {r["ck"] for r in live if r["y"] == py and r["ch"] in RETAIL_UA and firsts.get(r["ck"], "") >= f"{py}-01-01"}
+    newprev = {r["ck"] for r in live if r["y"] == py and r["ch"] in RETAIL_UA and r["ck"] not in phk and firsts.get(r["ck"], "") >= f"{py}-01-01"}
     came_back = len(newprev & {r["ck"] for r in cur if r["ch"] in RETAIL_UA})
     customers = dict(cur=cu, prev=cpv, prev_new=len(newprev), prev_new_back=came_back, first_data=START)
     # the site's cancelled orders
@@ -460,12 +486,13 @@ def analysis(year=None):
         a = [r for r in orders if r["ch"] == "site" and inn(r, yy)]
         x = [r for r in a if r["g"] == 6]
         st = collections.Counter(meta["statuses"].get(str(r["st"]), [str(r["st"])])[0] for r in x)
-        fake = [r for r in x if FAKE.search(r["mc"] or "")]
+        fake = [r for r in x if FAKE.search(r["mc"] or "") or r.get("ts")]
         dup = [r for r in x if r["st"] == 20]
         real = [r for r in x if r not in fake and r not in dup]
         return dict(all=len(a), cancelled=len(x), statuses=dict(st.most_common()), fake=len(fake), duplicates=len(dup), real=len(real), real_value=round(sum(r["goods"] for r in real)),
                     by_month=[sum(1 for r in x if r["m"] == m) for m in range(1, 13)], fake_by_month=[sum(1 for r in fake if r["m"] == m) for m in range(1, 13)])
     cancels = dict(cur=canc(y), prev=canc(py))
+    deep = _deep(orders, lines, prints, meta, y, py, inn, phk)
     # discounts and promo codes on the site
     def disc(rs):
         a = [r for r in rs if r["ch"] == "site"]
@@ -506,10 +533,128 @@ def analysis(year=None):
     out = dict(ok=True, year=y, prev_year=py, start=d0.isoformat(), end=d1.isoformat(), cut="%02d.%02d" % (cut[1], cut[0]), at=meta.get("at"), count=meta.get("count"),
                loading=_state["loading"], error=_state["error"], rates=meta["rates"], rate_fallback=meta["rate_fallback"],
                total=dict(cur=agg(sales), prev=agg(psales)), channels=chans, sources=srcs, months=months, categories=cats, prints=prs, skus=skus, partners=partners,
-               customers=customers, cancels=cancels, discounts=discounts, utm=utm, holidays=hol, giveaways=giveaways, intl=intl, recent_from=half,
+               customers=customers, cancels=cancels, **deep, discounts=discounts, utm=utm, holidays=hol, giveaways=giveaways, intl=intl, recent_from=half,
                channel_names=CH_NAME, sale_channels=SALE, cat_names=CAT_NAME)
     _memo.update(akey=key, a=out)
     return out
+
+
+def _real_site(orders, inn, yy):
+    """The site's orders of the window less fakes and «Задвоєні дані» — the base of the «real cancellations»."""
+    return [r for r in orders if r["ch"] == "site" and inn(r, yy) and not (FAKE.search(r["mc"] or "") or r.get("ts")) and r["st"] != 20]
+
+
+def _band(r):
+    h = int(r["t"][11:13])
+    return "day" if 8 <= h < 18 else "evening" if 18 <= h < 22 else "night"
+
+
+def _deep(orders, lines, prints, meta, y, py, inn, phk=frozenset()):
+    by_o = collections.defaultdict(list)
+    for l in lines: by_o[l["o"]["id"]].append(l)
+    has = any(r.get("pk") for r in orders)
+    # 1. the way of payment on the site: share, real cancellations, kept sums
+    def pay(yy):
+        rs = _real_site(orders, inn, yy); out = []
+        for k in ("cod", "online", "parts", "other", "none"):
+            a = [r for r in rs if (r.get("pk") or "none") == k]
+            if not a: continue
+            x = [r for r in a if r["g"] == 6]; kept = [r for r in a if r["g"] != 6]
+            ret = sum(1 for r in x if "поверн" in (meta["statuses"].get(str(r["st"]), [""])[0] or "").lower())
+            out.append(dict(key=k, name=PAY_NAME[k], orders=len(a), cancelled=len(x), cancelled_value=round(sum(r["goods"] for r in x)), returned=ret,
+                            kept_revenue=round(sum(r["total"] for r in kept)), avg_check=round(sum(r["total"] for r in kept) / len(kept)) if kept else 0))
+        q = []
+        for i in range(4):
+            a = [r for r in rs if (r["m"] - 1) // 3 == i]
+            if not a: continue
+            c = [r for r in a if r.get("pk") == "cod"]; o_ = [r for r in a if r.get("pk") == "online"]
+            q.append(dict(q=i + 1, orders=len(a), cod_share=len(c) / len(a), cod_cancel=(sum(1 for r in c if r["g"] == 6) / len(c)) if c else None,
+                          online_cancel=(sum(1 for r in o_ if r["g"] == 6) / len(o_)) if o_ else None))
+        return dict(orders=len(rs), kinds=out, quarters=q)
+    # 2. the hour of the order and the real cancellations, by the way of payment
+    def hours(yy):
+        rs = _real_site(orders, inn, yy); out = []
+        for b, n in (("day", "08:00–17:59"), ("evening", "18:00–21:59"), ("night", "22:00–07:59")):
+            a = [r for r in rs if _band(r) == b]
+            out.append(dict(key=b, name=n, orders=len(a), cancelled=sum(1 for r in a if r["g"] == 6),
+                            cod=sum(1 for r in a if r.get("pk") == "cod"), cod_cancelled=sum(1 for r in a if r.get("pk") == "cod" and r["g"] == 6),
+                            online=sum(1 for r in a if r.get("pk") == "online"), online_cancelled=sum(1 for r in a if r.get("pk") == "online" and r["g"] == 6)))
+        wd = [0.0] * 7
+        for r in rs:
+            if r["g"] != 6: wd[datetime.date.fromisoformat(r["d"]).weekday()] += r["total"]
+        return dict(bands=out, weekdays=[round(v) for v in wd])
+    # 3. where the site's buyers live (site and the landing; city of the delivery)
+    def geo(yy):
+        rs = [r for r in orders if r["ch"] in ("site", "landing") and inn(r, yy) and r["g"] != 6]
+        cc = collections.defaultdict(lambda: [0, 0.0]); rr = collections.defaultdict(lambda: [0, 0.0]); unk = 0.0; ab = 0.0
+        for r in rs:
+            c = r.get("city") or ""
+            if not c: unk += r["total"]; continue
+            if KYIV_CITY.match(c): c = "Київ"
+            if not UA_COUNTRY.match(r.get("cn") or "") or c.lower() in ABROAD_CITY or (not r.get("rg") and re.search(r"[A-Za-z]", c)):
+                ab += r["total"]; continue
+            cc[c][0] += 1; cc[c][1] += r["total"]
+            k = "Київ (місто)" if c == "Київ" else (r.get("rg") or "—"); rr[k][0] += 1; rr[k][1] += r["total"]
+        return dict(revenue=round(sum(r["total"] for r in rs)), unknown=round(unk), abroad=round(ab), cities=len(cc),
+                    by_city={k: [v[0], round(v[1])] for k, v in cc.items()}, by_region={k: [v[0], round(v[1])] for k, v in rr.items()})
+    g1, g0 = geo(y), geo(py)
+    top = sorted(g1["by_city"], key=lambda k: -g1["by_city"][k][1])[:15]
+    topr = sorted(g1["by_region"], key=lambda k: -g1["by_region"][k][1])[:14]
+    geo_out = dict(cur=dict(revenue=g1["revenue"], unknown=g1["unknown"], abroad=g1["abroad"], cities=g1["cities"]), prev=dict(revenue=g0["revenue"], unknown=g0["unknown"], abroad=g0["abroad"], cities=g0["cities"]),
+                   cities=[dict(name=k, orders=g1["by_city"][k][0], revenue=g1["by_city"][k][1], prev_orders=(g0["by_city"].get(k) or [0, 0])[0], prev_revenue=(g0["by_city"].get(k) or [0, 0])[1]) for k in top],
+                   regions=[dict(name=k, orders=g1["by_region"][k][0], revenue=g1["by_region"][k][1], prev_revenue=(g0["by_region"].get(k) or [0, 0])[1]) for k in topr])
+    # 4. the basket on the site: one thing or several, what goes together, rings
+    def basket(yy):
+        rs = [r for r in orders if r["ch"] == "site" and inn(r, yy) and r["g"] != 6]
+        def q(r): return sum(l["q"] for l in by_o[r["id"]] if l["cat"] not in ("pack", "service"))
+        noset = [r for r in rs if not any(l["cat"] == "set" for l in by_o[r["id"]])]
+        one = [r for r in noset if q(r) <= 1]; many = [r for r in noset if q(r) > 1]
+        pairs = collections.Counter()
+        for r in rs:
+            cs = sorted({l["cat"] for l in by_o[r["id"]] if l["cat"] not in ("pack", "service", "other", "cert")})
+            for i in range(len(cs)):
+                for j in range(i + 1, len(cs)): pairs[(cs[i], cs[j])] += 1
+        rings = [l for r in rs for l in by_o[r["id"]] if l["cat"] == "ring"]
+        return dict(orders=len(rs), avg_check=round(sum(r["total"] for r in rs) / len(rs)) if rs else 0, with_set=len(rs) - len(noset), noset=len(noset),
+                    single=len(one), single_avg=round(sum(r["total"] for r in one) / len(one)) if one else 0, multi_avg=round(sum(r["total"] for r in rs if r not in one) / (len(rs) - len(one))) if len(rs) > len(one) else 0,
+                    pairs=[], pair_map={f"{a}+{b}": n for (a, b), n in pairs.items()},
+                    ring_orders=len({l["o"]["id"] for l in rings}), ring_units=round(sum(l["q"] for l in rings)))
+    b1, b0 = basket(y), basket(py)
+    pm1, pm0 = b1.pop("pair_map"), b0.pop("pair_map")
+    b1["pairs"] = [[CAT_NAME.get(k.split("+")[0]), CAT_NAME.get(k.split("+")[1]), n, pm0.get(k, 0)] for k, n in sorted(pm1.items(), key=lambda kv: -kv[1])[:8]]
+    b0.pop("pairs")
+    # 5. the first purchase (retail of Ukraine, first order in the previous year): did they buy again, by what they bought first and where
+    real = [r for r in orders if r["ch"] in RETAIL_UA and r["g"] != 6 and not FAKE.search(r["mc"] or "") and r["ck"] not in phk and (r["y"] < y or inn(r, y))]
+    byc = collections.defaultdict(list)
+    for r in sorted(real, key=lambda r: r["t"]): byc[r["ck"]].append(r)
+    fc = collections.defaultdict(lambda: [0, 0]); fch = collections.defaultdict(lambda: [0, 0]); gaps = []
+    for ck, rs in byc.items():
+        f = rs[0]
+        if f["y"] != py: continue
+        cats = collections.Counter()
+        for l in by_o[f["id"]]:
+            if l["cat"] not in ("pack", "service", "other"): cats[l["cat"]] += l["gross"]
+        c = cats.most_common(1)[0][0] if cats else "other"
+        later = [r for r in rs[1:] if r["d"] > f["d"]]
+        fc[c][0] += 1; fch[f["ch"]][0] += 1
+        if later:
+            fc[c][1] += 1; fch[f["ch"]][1] += 1
+            gaps.append((datetime.date.fromisoformat(later[0]["d"]) - datetime.date.fromisoformat(f["d"])).days)
+    qs = statistics.quantiles(gaps, n=4) if len(gaps) >= 4 else []
+    entry = dict(year=py, buyers=sum(v[0] for v in fc.values()), back=sum(v[1] for v in fc.values()),
+                 by_cat=[dict(name=CAT_NAME.get(k, k), buyers=v[0], back=v[1]) for k, v in sorted(fc.items(), key=lambda kv: -kv[1][0]) if v[0] >= 15],
+                 by_channel=[dict(name=CH_NAME.get(k, k), buyers=v[0], back=v[1]) for k, v in sorted(fch.items(), key=lambda kv: -kv[1][0])],
+                 days=dict(q1=round(qs[0]), median=round(qs[1]), q3=round(qs[2])) if qs else None)
+    # 6. how much the best customers bring (retail of Ukraine, this year)
+    rev = collections.Counter()
+    for r in orders:
+        if r["ch"] in RETAIL_UA and inn(r, y) and r["g"] != 6 and r["ck"] not in phk: rev[r["ck"]] += r["total"]
+    v = sorted(rev.values(), reverse=True)
+    T = sum(r["total"] for r in orders if r["ch"] in RETAIL_UA and inn(r, y) and r["g"] != 6) or 1   # the share of all retail of Ukraine, the cash desks included
+    big = [x for x in v if x >= 10000]
+    best = dict(buyers=len(v), top10_share=sum(v[:max(1, len(v) // 10)]) / T, from10k=len(big), from10k_share=sum(big) / T, from20k=sum(1 for x in v if x >= 20000))
+    return dict(payments=dict(ready=has, cur=pay(y), prev=pay(py)), hours=dict(cur=hours(y), prev=hours(py)), geo=geo_out,
+                basket=dict(cur=b1, prev=b0), entry=entry, best=best)
 
 
 def stock():
@@ -534,7 +679,32 @@ def stock():
             if p: val += q * p
             elif cat_of(sku, "")[0] not in ("pack", "service"): noprice += q
         out.append(dict(id=w["id"], name=w["name"], kind=kind(w["name"]), units=units, value=round(val), noprice=noprice))
-    return dict(ok=True, warehouses=out, at=time.strftime("%Y-%m-%d %H:%M"))
+    # by category: our stock and the seamstresses' against this year's pace (units sold in all sales channels)
+    y, d0, d1, cut = _period()
+    months = max(1.0, ((d1 - d0).days + 1) / 30.44)
+    sold = collections.Counter()
+    for l in lines:
+        r = l["o"]
+        if r["ch"] in SALE and r["ch"] != "corporate" and r["g"] != 6 and r["y"] == y and r["d"] <= d1.isoformat(): sold[l["cat"]] += l["q"]
+    bc = collections.defaultdict(lambda: dict(own=0.0, sewing=0.0, other=0.0, own_value=0.0, sewing_value=0.0))
+    wk = {str(w["id"]): _wkind(w["name"]) for w in whs}
+    for sku, st in m.items():
+        c = cat_of(sku, "")[0]
+        if c in ("pack", "service", "other", "cert"): continue
+        p = price.get(sku) or price.get(re.sub(r"^P-44-", "44-", sku)) or 0
+        for wid, x in (st.get("w") or {}).items():
+            q = (x or [0])[0]
+            if q <= 0: continue
+            k = wk.get(wid, "partner"); g = "own" if k == "own" else "sewing" if k == "sewing" else "other"
+            bc[c][g] += q
+            if g in ("own", "sewing"): bc[c][g + "_value"] += q * p
+    cats = []
+    for c, v in bc.items():
+        pace = sold[c] / months
+        cats.append(dict(key=c, name=CAT_NAME.get(c, c), own=round(v["own"]), sewing=round(v["sewing"]), other=round(v["other"]), own_value=round(v["own_value"]), sewing_value=round(v["sewing_value"]),
+                         sold=round(sold[c]), months_own=round(v["own"] / pace, 1) if pace else None, months_all=round((v["own"] + v["sewing"]) / pace, 1) if pace else None))
+    cats.sort(key=lambda x: -(x["own_value"] + x["sewing_value"]))
+    return dict(ok=True, warehouses=out, by_cat=cats, months=round(months, 1), at=time.strftime("%Y-%m-%d %H:%M"))
 
 
 def _wkind(n):
@@ -608,7 +778,8 @@ def reorder(args):
 
 # ----- the AI marketer's questions --------------------------------------------------------------------------------------------------
 
-DIMS = ("month", "week", "day", "year", "channel", "source", "category", "print", "sku", "partner", "status_group", "utm", "transfer_kind")
+DIMS = ("month", "week", "day", "year", "channel", "source", "category", "print", "sku", "partner", "status_group", "utm", "transfer_kind", "city", "region", "payment", "delivery", "hour", "weekday")
+WEEKDAY = ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд")
 TK_NAME = {"handed": "передача на реалізацію", "return": "повернення від партнера", "formal": "переоформлення цін (товар не рухався)", "move": "переміщення: США, виставки, власниця"}
 
 
@@ -623,7 +794,7 @@ def _why(r):
     """A cancelled retail order: the manager's reason as a class, not his free text (names, phones, addresses sit there)."""
     if r["g"] != 6: return None
     mc = r["mc"] or ""
-    if FAKE.search(mc): return "фейк або тест"
+    if FAKE.search(mc) or r.get("ts"): return "фейк або тест"
     if r["st"] == 20: return "дубль"
     return "інша причина" if mc.strip() else "без коментаря"
 LINE_DIMS = {"category", "print", "sku"}
@@ -663,6 +834,12 @@ def query(args):
         if g == "category": return CAT_NAME.get(l["cat"], l["cat"])
         if g == "print": return print_name(prints, l["pr"]) or "без узору"
         if g == "sku": return l["sku"] or "—"
+        if g == "city": return r.get("city") or "—"
+        if g == "region": return ("Київ (місто)" if r.get("city") == "Київ" else r.get("rg")) or "—"
+        if g == "payment": return PAY_NAME.get(r.get("pk") or "none")
+        if g == "delivery": return DS_NAME.get(r.get("ds"), "—")
+        if g == "hour": return r["t"][11:13]
+        if g == "weekday": return WEEKDAY[datetime.date.fromisoformat(r["d"]).weekday()]
     out = collections.defaultdict(lambda: [0.0, 0.0, set()])
     if line_level:
         for l in lines:

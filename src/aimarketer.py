@@ -52,7 +52,7 @@ CHANNELS = ["site", "showroom", "personal", "landing", "etsy", "shopify", "partn
 CATS = ["scarf65", "scarf88", "scarf100", "pashe44", "twilly", "mask", "scrunchie", "set", "ring", "twillyjewel", "turban", "faux", "home", "pillow",
         "bookmark", "cert", "scarf_other", "pack", "other", "service"]
 DATE = {"type": "string", "description": "YYYY-MM-DD"}
-SECTIONS = ["kpi", "channels", "months", "categories", "prints", "skus", "partners", "customers", "cancels", "discounts", "utm", "holidays", "giveaways", "intl", "review"]
+SECTIONS = ["kpi", "channels", "months", "categories", "prints", "skus", "partners", "customers", "cancels", "discounts", "utm", "holidays", "giveaways", "intl", "payments", "hours", "geo", "basket", "entry", "best", "review"]
 
 TOOLS = [
     dict(name="sales_report", description=(
@@ -67,8 +67,9 @@ TOOLS = [
         "(faux-silk scarves), home (Obiimy HOME clothing), pillow, bookmark, cert, scarf_other, pack (packaging), other, service (delivery)."),
         input_schema=dict(type="object", properties=dict(
             **{"from": DATE, "to": DATE},
-            group_by=dict(type="array", items=dict(type="string", enum=["month", "week", "day", "year", "channel", "source", "category", "print", "sku", "partner", "status_group", "utm", "transfer_kind"]),
-                          description="Up to 3 dimensions; empty = one total row."),
+            group_by=dict(type="array", items=dict(type="string", enum=["month", "week", "day", "year", "channel", "source", "category", "print", "sku", "partner", "status_group", "utm", "transfer_kind", "city", "region", "payment", "delivery", "hour", "weekday"]),
+                          description="Up to 3 dimensions; empty = one total row. city / region — of the delivery (region: oblast, Kyiv city apart); payment — how the buyer pays "
+                                      "(on delivery, online, in parts, other, no record); delivery — the delivery service; hour — the hour of the order (Kyiv); weekday."),
             channels=dict(type="array", items=dict(type="string", enum=CHANNELS)),
             categories=dict(type="array", items=dict(type="string", enum=CATS)),
             print=dict(type="string", description="Print (узор) name or part of it, e.g. «Піднесення»."),
@@ -91,6 +92,9 @@ TOOLS = [
         "categories, prints (узори, with first-sale dates and the categories they sell in), skus (top 60), partners (handed over vs sold from the "
         "shelf, last sale), customers (new, returning, repeat), cancels (site cancellations, fakes), discounts and promo codes, utm (where site "
         "orders came from), holidays (14.02, 8.03, Mother's Day, Black Friday, New Year windows), giveaways, intl (what sells on Etsy/Shopify), "
+        "payments (site: pay on delivery vs online — share, real cancellations, returned parcels, by quarter), hours (site orders and cancellations by time of day, by weekday), "
+        "geo (site and landing buyers by city and oblast), basket (one item or several, categories bought together, rings), entry (buyers whose first purchase was last year: "
+        "did they buy again, by first category and first channel, days to the second purchase), best (share of the best retail customers), "
         "and review — the team's written conclusions and recommendations. Ask only for the sections you need."),
         input_schema=dict(type="object", properties=dict(year=dict(type="integer", description="Default: the current year (until 20 January: the previous one)."),
                                                         sections=dict(type="array", items=dict(type="string", enum=SECTIONS))), required=["sections"])),
@@ -138,7 +142,8 @@ LABEL = {"sales_report": "Рахую продажі", "orders_list": "Дивлю
          "catalog": "Шукаю в каталозі сайту", "marketing_budget": "Відкриваю бюджет", "b2b_report": "Відкриваю B2B-фінанси", "site_analytics": "Дивлюся Google Analytics",
          "web_search": "Шукаю в інтернеті"}
 DIM = {"month": "місяцями", "week": "тижнями", "day": "днями", "year": "роками", "channel": "каналами", "source": "джерелами", "category": "категоріями",
-       "print": "узорами", "sku": "артикулами", "partner": "партнерами", "status_group": "статусами", "utm": "UTM", "transfer_kind": "видами передач"}
+       "print": "узорами", "sku": "артикулами", "partner": "партнерами", "status_group": "статусами", "utm": "UTM", "transfer_kind": "видами передач",
+       "city": "містами", "region": "областями", "payment": "способами оплати", "delivery": "службами доставки", "hour": "годинами", "weekday": "днями тижня"}
 
 
 def _valid(schema, v, path="input"):
@@ -192,7 +197,8 @@ def _year(a):
     m = {"kpi": lambda: dict(total=d["total"], customers=d["customers"]["cur"], giveaways=d["giveaways"]), "channels": lambda: d["channels"], "months": lambda: d["months"],
          "categories": lambda: d["categories"], "prints": lambda: d["prints"], "skus": lambda: d["skus"], "partners": lambda: d["partners"], "customers": lambda: d["customers"],
          "cancels": lambda: d["cancels"], "discounts": lambda: d["discounts"], "utm": lambda: d["utm"], "holidays": lambda: d["holidays"], "giveaways": lambda: d["giveaways"],
-         "intl": lambda: d["intl"]}
+         "intl": lambda: d["intl"], "payments": lambda: d.get("payments"), "hours": lambda: d.get("hours"), "geo": lambda: d.get("geo"), "basket": lambda: d.get("basket"),
+         "entry": lambda: d.get("entry"), "best": lambda: d.get("best")}
     for s in secs:
         if s == "review":
             r = P.review()

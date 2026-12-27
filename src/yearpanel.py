@@ -118,7 +118,7 @@ function load(){
 }
 let JIDS=[],spyT=0;
 function addJump(){
-  const items=[['kpi','Коротко'],['main','Висновки'],['recs','Рекомендації'],['channels','Канали'],['months','Місяці'],['cats','Категорії'],['prints','Узори'],['skus','Товари'],['partners','Партнери'],['customers','Клієнти'],['site','Сайт'],['holidays','Свята'],['intl','Закордон'],['stock','Склади'],['how','Як рахуємо']];
+  const items=[['kpi','Коротко'],['main','Висновки'],['recs','Рекомендації'],['channels','Канали'],['months','Місяці'],['cats','Категорії'],['prints','Узори'],['skus','Товари'],['partners','Партнери'],['customers','Клієнти'],['site','Сайт'],['pay','Оплата'],['basket','Кошик'],['geo','Географія'],['holidays','Свята'],['intl','Закордон'],['stock','Склади'],['how','Як рахуємо']];
   JIDS=items.filter(([id])=>document.getElementById(id));
   document.getElementById('jump').innerHTML=JIDS.map(([id,t])=>'<a href="#'+id+'" data-id="'+id+'">'+t+'</a>').join('');
   spy();
@@ -204,12 +204,23 @@ function render(d){
     +'<div class="seg" id="aseg"><button aria-pressed="true" data-f="all">Усі за групами</button><button aria-pressed="false" data-f="sell">Продають</button><button aria-pressed="false" data-f="weak">Продають мало</button><button aria-pressed="false" data-f="fresh">Почали недавно</button><button aria-pressed="false" data-f="none">Без продажів</button><button aria-pressed="false" data-f="ended">Повернули товар</button><button aria-pressed="false" data-f="gone">Зникли</button></div><div class="card long" id="atab"></div><p class="note">* «Продано / передано» — без товару, переданого за останні 60 днів: його ще рано оцінювати. «Продають» — продали понад 30 % і мають 4+ місяці з продажами або понад 100 тис. «Почали недавно» — уся передача за останні 60 днів, оцінювати рано. «Повернули товар» — повернень не менше, ніж передач, і немає продажів 90 днів: співпраця завершена або на паузі.</p>';
   // customers
   const cp=d.customers.prev,cu=d.customers.cur;
-  h+='<h2 id="customers">Роздрібні покупці в Україні</h2><p class="sub">Сайт, шоурум, особисті продажі й лендинг; покупець — за e-mail, телефоном або карткою KeyCRM. Дані KeyCRM у кеші — з '+fd(d.customers.first_data)+', тому «повернулися» рахуються лише для '+Y+'.</p><div class="kp">'
+  h+='<h2 id="customers">Роздрібні покупці в Україні</h2><p class="sub">Сайт, шоурум, особисті продажі й лендинг; покупець — за e-mail, телефоном або карткою KeyCRM. Каси виставок, «Фізична особа», «Клієнт», родина власниці й тестові замовлення — не покупці, їх не рахуємо. Дані KeyCRM у кеші — з '+fd(d.customers.first_data)+', тому «повернулися» рахуються лише для '+Y+'.</p><div class="kp">'
     +tile('Покупців',n0(cu.buyers),pc(cu.buyers,cp.buyers),P+': '+n0(cp.buyers))
     +tile('Нових',n0(cu.new),null,sh(cu.new,cu.buyers)+' усіх покупців')
     +tile('Повернулися з '+P,n0(cu.returning),null,sh(d.customers.prev_new_back,d.customers.prev_new)+' з '+n0(d.customers.prev_new)+' покупців '+P+' · принесли '+mln(cu.returning_revenue))
     +tile('Купили двічі й більше за рік',n0(cu.repeat),null,sh(cu.repeat,cu.buyers)+' · '+P+': '+sh(cp.repeat,cp.buyers))
     +'</div>';
+  if(d.entry&&d.entry.buyers){const e=d.entry,b=d.best,row=x=>'<tr><td class="name">'+esc(x.name)+'</td><td class="num">'+n0(x.buyers)+'</td><td class="num">'+sh(x.back,x.buyers)+'</td></tr>';
+    h+='<div class="two"><div class="box"><h3>Хто купив ще раз</h3><p class="note" style="margin:0 0 6px">Покупці, які вперше купили у '+e.year+' році (за даними з 01.01.'+e.year+'), — чи купили ще раз до '+cut+'.'+Y+'. Усього '+n0(e.buyers)+', купили ще раз '+n0(e.back)+' ('+sh(e.back,e.buyers)+').</p>'
+      +'<table><thead><tr><th>Що купили вперше</th><th class="num">Покупців</th><th class="num">Купили ще</th></tr></thead><tbody>'+e.by_cat.map(row).join('')
+      +'<tr class="grp"><td colspan="3">Де купили вперше</td></tr>'+e.by_channel.map(row).join('')+'</tbody></table>'
+      +(e.days?'<p class="note">Друга покупка: у чверті з них — протягом '+e.days.q1+' дн. після першої, у половини — протягом '+e.days.median+' дн., у трьох чвертей — протягом '+e.days.q3+' дн.</p>':'')+'</div>'
+      +'<div class="box"><h3>Найкращі покупці '+Y+'</h3><table><tbody>'
+      +'<tr><td>Покупців у роздробі України</td><td class="num">'+n0(b.buyers)+'</td></tr>'
+      +'<tr><td>10 % найкращих принесли</td><td class="num">'+sh(b.top10_share,1)+' суми</td></tr>'
+      +'<tr><td>Купили на 10 тис. грн і більше</td><td class="num">'+n0(b.from10k)+' · '+sh(b.from10k_share,1)+' суми</td></tr>'
+      +'<tr><td>з них на 20 тис. грн і більше</td><td class="num">'+n0(b.from20k)+'</td></tr></tbody></table>'
+      +'<p class="note">Покупець — за e-mail, телефоном або карткою KeyCRM: людина з різними контактами рахується двічі, тож найкращих насправді трохи більше. Частка — від усього роздробу в Україні, з касами виставок.</p></div></div>'}
   // site
   const cc=d.cancels.cur,cpc=d.cancels.prev,dc=d.discounts.cur,dpv=d.discounts.prev,um=Math.max(1,...d.utm.map(u=>u.revenue)),ut=d.utm.reduce((s,u)=>s+u.revenue,0);
   h+='<h2 id="site">Сайт: звідки замовлення, знижки, скасування</h2><div class="two">'
@@ -217,23 +228,61 @@ function render(d){
     +'<div class="box"><h3>Скасовані замовлення сайту</h3><table><tbody>'
       +'<tr><td>Усього замовлень сайту</td><td class="num">'+n0(cc.all)+'</td><td class="num note">'+P+': '+n0(cpc.all)+'</td></tr>'
       +'<tr><td>Скасовано</td><td class="num">'+n0(cc.cancelled)+' · '+sh(cc.cancelled,cc.all)+'</td><td class="num note">'+n0(cpc.cancelled)+' · '+sh(cpc.cancelled,cpc.all)+'</td></tr>'
-      +'<tr><td>з них фейкові й тестові (так у коментарі менеджера)</td><td class="num">'+n0(cc.fake)+'</td><td class="num note">'+n0(cpc.fake)+'</td></tr>'
+      +'<tr><td>з них фейкові й тестові (так у коментарі менеджера або покупець «test»)</td><td class="num">'+n0(cc.fake)+'</td><td class="num note">'+n0(cpc.fake)+'</td></tr>'
       +'<tr><td>дублі («Задвоєні дані»)</td><td class="num">'+n0(cc.duplicates)+'</td><td class="num note">'+n0(cpc.duplicates)+'</td></tr>'
       +'<tr class="hot"><td>справжні скасування й повернення</td><td class="num">'+n0(cc.real)+' · '+gr(cc.real_value)+'</td><td class="num note">'+n0(cpc.real)+' · '+gr(cpc.real_value)+'</td></tr>'
       +'</tbody></table><p class="note">Статуси скасованих '+Y+': '+Object.entries(cc.statuses).map(([k,v])=>esc(STN[k]||k)+' — '+v).join(', ')+'</p>'
       +'<h3>Знижки</h3><table><tbody><tr><td>Замовлень зі знижкою</td><td class="num">'+n0(dc.with_discount)+' · '+sh(dc.with_discount,dc.orders)+'</td><td class="num note">'+P+': '+sh(dpv.with_discount,dpv.orders)+'</td></tr><tr><td>Сума знижок</td><td class="num">'+gr(dc.discount)+' · '+sh(dc.discount,dc.goods)+' товарів</td><td class="num note">'+gr(dpv.discount)+'</td></tr></tbody></table>'
       +'<p class="note">Промокоди: '+(dc.promo.filter(p=>p[1]>1).length?dc.promo.filter(p=>p[1]>1).map(p=>esc(p[0])+' — '+p[1]).join(', '):'немає повторюваних')+(dc.promo.filter(p=>p[1]===1).length?'; ще '+dc.promo.filter(p=>p[1]===1).length+' одноразових кодів (сертифікати й персональні)':'')+'</p></div></div>';
+  // the way of payment and the hour of the order
+  const RN=['I','II','III','IV'];
+  if(d.payments&&d.payments.ready){
+    const pk=d.payments.cur,pv=Object.fromEntries(d.payments.prev.kinds.map(k=>[k.key,k]));
+    const hb=d.hours.cur.bands,hp=Object.fromEntries(d.hours.prev.bands.map(b=>[b.key,b]));
+    const WD=['Пн','Вт','Ср','Чт','Пт','Сб','Нд'],wd=d.hours.cur.weekdays,wmx=Math.max(1,...wd);
+    h+='<h2 id="pay">Оплата: як платять на сайті й коли скасовують</h2><p class="sub">Замовлення сайту без фейкових, тестових і дублів — та сама база, що й «справжні скасування» вище. Спосіб оплати — з оплат замовлення в KeyCRM; «оплата при отриманні» — післяплата або картка на Новій пошті.</p><div class="two">'
+      +'<div class="box"><h3>Спосіб оплати</h3><table><thead><tr><th>Як платили</th><th class="num">Замовл.</th><th class="num">Скас.</th></tr></thead><tbody>'
+      +pk.kinds.map(k=>{const p=pv[k.key]||{orders:0,cancelled:0};return '<tr><td class="name">'+esc(k.name)+'<span class="nt w">продано '+mln(k.kept_revenue)+', чек '+n0(k.avg_check)+'</span><span class="nt w">'+P+': '+n0(p.orders)+' замовл., скасовано '+sh(p.cancelled,p.orders)+'</span></td><td class="num">'+n0(k.orders)+'<span class="nt">'+sh(k.orders,pk.orders)+'</span></td><td class="num">'+n0(k.cancelled)+'<span class="nt'+(k.orders>=30&&k.cancelled/k.orders>=.15?' dn':'')+'">'+sh(k.cancelled,k.orders)+'</span>'+(k.returned?'<span class="nt w">з них повернень\u00a0'+k.returned+'</span>':'')+'</td></tr>'}).join('')
+      +'</tbody></table><p class="note">Оплата при отриманні по кварталах '+Y+' — частка замовлень і скільки з них скасовано: '+pk.quarters.map(q=>RN[q.q-1]+' — '+sh(q.cod_share,1)+' і '+(q.cod_cancel==null?'—':sh(q.cod_cancel,1))).join('; ')+'. Онлайн-оплата: скасовано '+pk.quarters.map(q=>q.online_cancel==null?'—':sh(q.online_cancel,1)).join(', ')+'.</p></div>'
+      +'<div class="box"><h3>Час замовлення</h3><table><thead><tr><th>Коли оформили</th><th class="num">Замовл.</th><th class="num">Скас.</th></tr></thead><tbody>'
+      +hb.map(b=>{const p=hp[b.key]||{orders:0,cancelled:0};return '<tr><td class="name">'+esc(b.name)+'<span class="nt w">при отриманні — '+sh(b.cod_cancelled,b.cod)+' скасовано, онлайн — '+sh(b.online_cancelled,b.online)+'</span></td><td class="num">'+n0(b.orders)+'</td><td class="num">'+n0(b.cancelled)+'<span class="nt">'+sh(b.cancelled,b.orders)+'</span><span class="nt">'+P+': '+sh(p.cancelled,p.orders)+'</span></td></tr>'}).join('')
+      +'</tbody></table><h3>Продажі сайту за днями тижня</h3><table><tbody>'+wd.map((v,i)=>'<tr><td class="name">'+WD[i]+bar(v,wmx)+'</td><td class="num">'+gr(v)+'</td></tr>').join('')+'</tbody></table></div></div>';
+  }else h+='<h2 id="pay">Оплата: як платять на сайті й коли скасовують</h2><p class="sub">Спосіб оплати й місто доставки ще завантажуються з KeyCRM — оновіть сторінку за кілька хвилин.</p>';
+  // the basket
+  if(d.basket){const bk=d.basket.cur,bp=d.basket.prev;
+    const PRI=['Хустки 65×65','Хустки 88×88','Хустки 100×100','Паше й хустинки 44×44','Маски для сну','Твіллі','Набори','Резинки','Кілечка для хусток','Прикраси для твіллі'],pri=n=>{const i=PRI.indexOf(n);return i<0?99:i};
+    h+='<h2 id="basket">Кошик: одна річ чи кілька</h2><p class="sub">Замовлення сайту без скасованих. Подарунковий набір рахуємо як кілька речей. Чек однієї речі — '+gr(bk.single_avg)+', кількох — '+gr(bk.multi_avg)+' ('+P+': '+n0(bp.single_avg)+' і '+n0(bp.multi_avg)+').</p><div class="kp">'
+      +tile('Середній чек сайту',gr(bk.avg_check),pc(bk.avg_check,bp.avg_check),P+': '+gr(bp.avg_check))
+      +tile('Одна річ у замовленні',sh(bk.single,bk.orders),null,P+': '+sh(bp.single,bp.orders))
+      +tile('Замовлення з набором',n0(bk.with_set),pc(bk.with_set,bp.with_set),P+': '+n0(bp.with_set))
+      +tile('Кілечка для хусток на сайті',n0(bk.ring_units)+'\u00a0шт',pc(bk.ring_units,bp.ring_units),P+': '+n0(bp.ring_units)+'\u00a0шт')
+      +'</div><div class="card"><table><thead><tr><th>Що купують разом</th><th class="num">Замовлень '+Y+'</th><th class="num">'+P+'</th><th class="num">Зміна</th></tr></thead><tbody>'
+      +bk.pairs.map(p=>{const a=pri(p[0])<=pri(p[1])?[p[0],p[1]]:[p[1],p[0]];return '<tr><td class="name">'+esc(a[0])+' + '+esc((a[1]||'').toLowerCase())+'</td><td class="num">'+n0(p[2])+'</td><td class="num">'+n0(p[3])+'</td><td class="num">'+pc(p[2],p[3])+'</td></tr>'}).join('')+'</tbody></table></div>';}
+  // where the site's buyers live
+  if(d.geo&&d.geo.cities&&d.geo.cities.length){const ge=d.geo,kc=ge.cities.find(c=>c.name==='Київ')||{revenue:0,prev_revenue:0};
+    const kn=ge.cur.revenue-ge.cur.unknown-(ge.cur.abroad||0),knp=ge.prev.revenue-ge.prev.unknown-(ge.prev.abroad||0),gmx=Math.max(...ge.cities.map(c=>c.revenue));
+    const ko=ge.regions.find(r=>r.name==='Київська')||{revenue:0,prev_revenue:0},gu=ge.regions.find(r=>r.name==='—')||{revenue:0};
+    h+='<h2 id="geo">Географія: звідки покупці сайту</h2><p class="sub">Сайт і лендинг без скасованих; місто — з адреси доставки в KeyCRM, доставки сайту за кордон ('+mln(ge.cur.abroad||0)+' у '+Y+') у частки не входять. Без міста — '+mln(ge.cur.unknown)+' у '+Y+' і '+mln(ge.prev.unknown)+' у '+P+', тому міста й області порівнюйте за часткою від суми з відомим містом, а не за сумою.</p><div class="kp">'
+      +tile('Київ',sh(kc.revenue,kn),null,mln(kc.revenue)+' · '+P+': '+sh(kc.prev_revenue,knp))
+      +tile('Київська область',sh(ko.revenue,kn),null,mln(ko.revenue)+' · '+P+': '+sh(ko.prev_revenue,knp))
+      +tile('Інші області',sh(kn-kc.revenue-ko.revenue,kn),null,mln(kn-kc.revenue-ko.revenue)+' · '+P+': '+sh(knp-kc.prev_revenue-ko.prev_revenue,knp)+(gu.revenue?' · з них без області '+sh(gu.revenue,kn):''))
+      +tile('Без міста в KeyCRM',mln(ge.cur.unknown),null,P+': '+mln(ge.prev.unknown))
+      +'</div><div class="two"><div class="box"><h3>Міста</h3><table><thead><tr><th>Місто</th><th class="num">Сума</th><th class="num">Частка</th></tr></thead><tbody>'
+      +ge.cities.map(c=>'<tr><td class="name">'+esc(c.name)+bar(c.revenue,gmx)+'</td><td class="num">'+gr(c.revenue)+'<span class="nt">'+n0(c.orders)+' замовл.</span></td><td class="num">'+sh(c.revenue,kn)+'<span class="nt">'+P+': '+sh(c.prev_revenue,knp)+'</span></td></tr>').join('')
+      +'</tbody></table></div><div class="box"><h3>Області</h3><table><thead><tr><th>Область</th><th class="num">Сума</th><th class="num">Частка</th></tr></thead><tbody>'
+      +ge.regions.map(r=>'<tr><td class="name">'+esc(r.name==='—'?'Область не вказана':r.name)+'</td><td class="num">'+gr(r.revenue)+'</td><td class="num">'+sh(r.revenue,kn)+'<span class="nt">'+P+': '+sh(r.prev_revenue,knp)+'</span></td></tr>').join('')+'</tbody></table></div></div>';}
   // holidays
   h+='<h2 id="holidays">Свята: роздріб в Україні</h2><p class="sub">Сайт, шоурум, особисті й лендинг за ті самі вікна перед святом у '+Y+' і '+P+'. Дату Дня матері й Чорної п’ятниці рахуємо за календарем кожного року.</p><div class="card"><table><thead><tr><th>Свято</th><th class="opt">Вікно '+Y+'</th><th class="num">Сума '+Y+'</th><th class="opt">Вікно '+P+'</th><th class="num">Сума '+P+'</th><th class="num">Зміна</th></tr></thead><tbody>'
     +d.holidays.map(x=>'<tr><td class="name">'+esc(x.name)+'<span class="nt mo">'+fd(x.start).slice(0,5)+' — '+fd(x.end).slice(0,5)+'</span></td><td class="opt">'+fd(x.start).slice(0,5)+' — '+fd(x.end).slice(0,5)+'</td><td class="num">'+gr(x.revenue)+'</td><td class="opt">'+fd(x.prev_start).slice(0,5)+' — '+fd(x.prev_end).slice(0,5)+'</td><td class="num">'+gr(x.prev_revenue)+'</td><td class="num">'+pc(x.revenue,x.prev_revenue)+'</td></tr>').join('')+'</tbody></table></div>';
   // international
   h+='<h2 id="intl">Закордон: що купують на Etsy і Shopify</h2><p class="sub">Сума рядків товарів Etsy (ETSY_NEW) і Shopify у гривнях за курсом НБУ.</p><div class="two"><div class="box"><h3>Категорії</h3><table><tbody>'+d.intl.cats.map(c=>'<tr><td>'+esc(c[0])+'</td><td class="num">'+gr(c[1])+'</td></tr>').join('')+'</tbody></table></div><div class="box"><h3>Узори</h3><table><tbody>'+d.intl.prints.map(c=>'<tr><td>'+esc(c[0])+'</td><td class="num">'+gr(c[1])+'</td></tr>').join('')+'</tbody></table><p class="note">'+gr(d.intl.no_print)+' — рядки Etsy без узору в назві (англійські заголовки).</p></div></div>';
   // stock
-  h+='<h2 id="stock">Де лежить товар зараз</h2><p class="sub">Залишки KeyCRM за складами на зараз, у роздрібних цінах останнього продажу артикула. Партнерські склади — товар на полицях партнерів.</p><div id="stk" class="card"><div class="ld" style="padding:14px">Читаю залишки…</div></div>'
+  h+='<h2 id="stock">Де лежить товар зараз</h2><p class="sub">Залишки KeyCRM за складами на зараз, у роздрібних цінах останнього продажу артикула. Партнерські склади — товар на полицях партнерів.</p><div id="stk" class="card"><div class="ld" style="padding:14px">Читаю залишки…</div></div><h3 id="stockcat">Запас за категоріями</h3><div id="stkc" class="card"><div class="ld" style="padding:14px">Рахую…</div></div>'
     +'<h3 id="reorder">Що закінчується</h3><p class="sub">Артикули, що продаються, поруч із залишком: продано за останні 90 днів (усі канали, крім корпоративних — їх шиють під замовлення), скільки той самий артикул продався торік за наступні 90 днів (сезон, що попереду), і на скільки тижнів вистачить нашого складу за нинішнім темпом. У швачок — готові вироби або заготовки: KeyCRM цього не розрізняє.</p>'
     +'<div class="seg" id="rseg"><button aria-pressed="true" data-f="risk">Закінчується</button><button aria-pressed="false" data-f="dead">Лежить без продажів</button></div><div id="rtab" class="card"><div class="ld" style="padding:14px">Рахую…</div></div>';
   // how
   h+='<h2 id="how">Як рахуємо</h2><ul class="how">'
+    +'<li><b>Спосіб оплати, місто, час</b> — з оплат і доставки замовлення в KeyCRM: «оплата при отриманні» — післяплата або картка на Новій пошті; місто — з адреси доставки; час — час оформлення за Києвом.</li>'
     +'<li><b>Продаж</b> — замовлення KeyCRM каналу продажу, крім групи статусів «Скасовані» (скасовані, дублі, недодзвони, повернення). Дата — дата замовлення за Києвом.</li>'
     +'<li><b>Сума</b> — сума замовлення (товари мінус знижка плюс доставка й податок Etsy). У таблицях товарів і узорів — сума рядків мінус частка знижки замовлення, без доставки.</li>'
     +'<li><b>Долари</b> — Etsy (ETSY_NEW) і Shopify за курсом НБУ на 15-те число місяця, як на сторінці «Бюджет»'+(d.rate_fallback.length?'; для '+d.rate_fallback.join(', ')+' курс НБУ не отримано — взято найближчий':'')+'.</li>'
@@ -299,6 +348,11 @@ function stock(){
       +groups.map(gp=>line(gp.ws,G[gp.k],'grp')+(gp.ws.length<2?'':gp.ws.sort((a,b)=>b.value-a.value).map(w=>'<tr><td class="name">'+esc(w.name)+'</td><td class="num">'+n0(w.units)+'</td><td class="num opt">'+(w.noprice?n0(w.noprice):'—')+'</td><td class="num">'+gr(w.value)+'</td><td class="num opt">'+sh(w.value,tot)+'</td></tr>').join(''))).join('')
       +line(ws,'Усі склади','tot')
       +'</tbody></table><p class="note" style="padding:0 10px 10px">Залишки на '+esc(s.at)+'. «Без ціни» — артикули, яких не продавали (пакування, нові): їх штуки враховані, вартість — ні.</p>';
+    const bc=(s.by_cat||[]).filter(c=>c.own||c.sewing),f1=v=>v==null?'—':Number(v).toFixed(1).replace('.',',');
+    const kv=v=>v>=1e6?mln(v):Math.round(v/1e3).toLocaleString('uk-UA')+'\u00a0тис.\u00a0грн';
+    if(bc.length)document.getElementById('stkc').innerHTML='<table><thead><tr><th>Категорія</th><th class="num">Вистачить, міс.</th><th class="num">Наш склад, шт</th><th class="num opt">У швачок, шт</th><th class="num opt">Продано за рік, шт<span class="nt">без корпоративних</span></th></tr></thead><tbody>'
+      +bc.map(c=>'<tr><td class="name">'+esc(c.name)+'</td><td class="num'+(c.months_own!=null&&c.months_own<2?' dn':'')+'">'+f1(c.months_own)+'<span class="nt w">+швачки '+f1(c.months_all)+'</span></td><td class="num">'+n0(c.own)+'<span class="nt">'+kv(c.own_value)+'</span></td><td class="num opt">'+n0(c.sewing)+'</td><td class="num opt">'+n0(c.sold)+'</td></tr>').join('')
+      +'</tbody></table><p class="note" style="padding:0 10px 10px">«Вистачить» — наш склад ÷ середні продажі за місяць цього року (продажі за '+f1(s.months)+' міс., усі канали, крім корпоративних — їх шиють під замовлення). Вартість — за останньою роздрібною ціною. У швачок — готові вироби або заготовки: KeyCRM цього не розрізняє.</p>';
   }).catch(e=>{document.getElementById('stk').innerHTML='<div class="note" style="padding:12px">Залишки зараз недоступні: '+esc(e.message)+'</div>'});
 }
 

@@ -27,6 +27,9 @@ import b2bpanel                                                         # src/b2
 import b2bplan                                                          # src/b2bplan.py: «B2B: рекомендації» — reads /api/b2b in the browser (GET /b2b-plan)
 import budgetpanel                                                      # src/budgetpanel.py: «Бюджет і стратегія» — the half-year marketing budget with its rules (GET /budget, GET|POST /api/budget, GET /api/budget/rate)
 import b2breview                                                        # src/b2breview.py: «B2B: коментар до звіту» — the text is on the volume (GET /b2b-report, POST /api/b2b/report-review)
+import yeardata                                                         # src/yeardata.py: the KeyCRM orders since 2025 on the volume, counted for «Підсумки року» and the ІІ-маркетолог
+import yearpanel                                                        # src/yearpanel.py: «Підсумки року» (GET /year, GET /api/year, /api/year/stock, /api/year/status, POST /api/year/refresh, GET|POST /api/year/review)
+import aimarketer                                                       # src/aimarketer.py: «ІІ-маркетолог» — the chat with Claude over the shop's data (GET /ai, /api/ai/chats, /api/ai/chat, POST /api/ai/chat (SSE), POST /api/ai/delete|restore|stop)
 import promopanel                                                        # src/promopanel.py: the «Промокоди» page (GET /promo, GET|POST /api/promo, POST /api/promo/toggle)
 import popuppanel                                                        # src/popuppanel.py: the «Попап підписки» page (GET /popup, GET|POST /api/popup, POST /api/popup/install)
 import syncpanel                                                         # src/syncpanel.py: the «Синхронізація з Shopify» page (GET /sync, GET|POST /api/sync)
@@ -1128,6 +1131,16 @@ class Handler(SimpleHTTPRequestHandler):
             if not statspanel.configured(): return self.send_bytes("GA4_PROPERTY_ID / GA4_CLIENT_ID / GA4_CLIENT_SECRET не заданы.".encode("utf-8"), "text/plain; charset=utf-8", 409)
             self.send_response(302); self.send_header("Location", statspanel.auth_url(self.stats_redirect(), statspanel.state(CORP_PASSWORD))); self.send_header("Cache-Control", "no-store"); self.end_headers(); return
         if u.path in ("/b2b", "/api/b2b", "/b2b-plan", "/b2b-report") and not self.keyed(q): return self.need_key()
+        if u.path in ("/year", "/api/year", "/api/year/stock", "/api/year/reorder", "/api/year/status", "/api/year/review", "/ai", "/api/ai/chats", "/api/ai/chat") and not self.keyed(q): return self.need_key()
+        if u.path == "/year": return self.send_bytes(marketingnav.wrap(yearpanel.PAGE, "year").encode("utf-8"), "text/html; charset=utf-8")
+        if u.path == "/api/year": return self.api(lambda: yeardata.analysis(q.get("year") if (q.get("year") or "").isdigit() else None))
+        if u.path == "/api/year/stock": return self.api(yeardata.stock)
+        if u.path == "/api/year/reorder": return self.api(lambda: dict(ok=True, **yeardata.reorder(dict(days=90, limit=25, sort=q.get("sort") if q.get("sort") in ("risk", "dead") else "risk"))))
+        if u.path == "/api/year/status": return self.api(yeardata.status)
+        if u.path == "/api/year/review": return self.api(yearpanel.review)
+        if u.path == "/ai": return self.send_bytes(marketingnav.wrap(aimarketer.PAGE, "ai").encode("utf-8"), "text/html; charset=utf-8")
+        if u.path == "/api/ai/chats": return self.api(aimarketer.chats)
+        if u.path == "/api/ai/chat": return self.api(lambda: aimarketer.chat_view(q.get("id") or ""))
         if u.path in ("/budget", "/api/budget", "/api/budget/rate") and not self.keyed(q): return self.need_key()
         if u.path == "/budget": return self.send_bytes(marketingnav.wrap(budgetpanel.PAGE, "budget").encode("utf-8"), "text/html; charset=utf-8")
         if u.path == "/api/budget":   # a broken state file comes back as 500 with what to do, not as an empty budget
@@ -1262,6 +1275,18 @@ class Handler(SimpleHTTPRequestHandler):
             try: return self.send_json(budgetpanel.apply(json.loads(data.decode("utf-8") or "{}")))
             except budgetpanel.Problem as e: return self.send_json(dict(ok=False, error=str(e), **e.extra), e.status)
             except ValueError: return self.send_json(dict(ok=False, error="Невірний запит."), 400)
+        if u.path in ("/api/year/refresh", "/api/year/review", "/api/ai/chat", "/api/ai/delete", "/api/ai/restore", "/api/ai/stop"):
+            if not self.keyed(q): return self.need_key()
+            if u.path == "/api/year/refresh": return self.api(lambda: yeardata.refresh(full=q.get("full") == "1"))
+            if u.path == "/api/year/review":
+                try: return self.send_json(yearpanel.save_review(data))
+                except (ValueError, UnicodeDecodeError) as e: return self.send_json(dict(ok=False, error=str(e) or "Невірний текст."), 400)
+            try: body = json.loads(data.decode("utf-8") or "{}"); assert isinstance(body, dict)
+            except (ValueError, AssertionError): return self.send_json(dict(ok=False, error="Запит не розібрати."), 400)
+            if u.path == "/api/ai/delete": return self.api(lambda: aimarketer.delete_chat(body.get("id") or ""))
+            if u.path == "/api/ai/restore": return self.api(lambda: aimarketer.restore_chat(body.get("id") or ""))
+            if u.path == "/api/ai/stop": return self.api(lambda: aimarketer.stop_chat(body.get("id") or ""))
+            return aimarketer.serve_sse(self, body)
         if u.path in ("/api/b2b/costs", "/api/b2b/snapshot", "/api/b2b/report-review"):
             if not self.keyed(q): return self.need_key()
             try:
@@ -1390,6 +1415,7 @@ def main():
     try: srv = Server((BIND, PORT), lambda *a, **k: Handler(*a, directory=str(ROOT), **k))
     except OSError as e: sys.exit(f"Порт {PORT} занят — редактор, похоже, уже запущен: http://127.0.0.1:{PORT}/  ({e})")
     customerspanel.start_scheduler()   # the «Клієнти» cache refreshes itself from KeyCRM once a day
+    yeardata.start_scheduler()         # the orders of «Підсумки року» and the ІІ-маркетолог: pulled once, then refreshed from KeyCRM once a day
     setsfeed.start_scheduler()         # the XML feed of the gift sets rebuilds itself from Horoshop once an hour
     print(f"Редактор колоды: http://{BIND}:{PORT}/   (правки → {EDITS}; пароль: {'да' if PASSWORD else 'нет, только localhost'}; остановить — Ctrl+C)", flush=True)
     try: srv.serve_forever()

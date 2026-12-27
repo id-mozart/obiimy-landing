@@ -6,7 +6,8 @@ ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1 CHROME_PATH=/usr/bin/chrom
 RUN apt-get update && apt-get install -y --no-install-recommends chromium nodejs npm fonts-liberation fonts-dejavu-core ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-RUN pip install --no-cache-dir pillow segno pymupdf numpy tzdata
+# anthropic pinned: the chat's stop (_cut) and its error texts are tested on this SDK and httpx
+RUN pip install --no-cache-dir pillow segno pymupdf numpy tzdata anthropic==0.125.0 httpx==0.28.1 httpcore==1.0.9
 COPY review/pp/package.json review/pp/package-lock.json review/pp/kp-pdf.mjs review/pp/
 RUN cd review/pp && npm ci --omit=dev && npm cache clean --force
 COPY src ./src
@@ -15,6 +16,7 @@ COPY brand ./brand
 COPY img ./img
 COPY photo ./photo
 COPY obiimy-vesilnym-salonam.pdf obiimy-armonia-lanesta.pdf ./
+COPY review/SITE-FACTS.md review/SOLO-RELEASE.md review/
 COPY editor-start.sh ./
 RUN mkdir -p review/lb review/pp/team/deck data && python3 src/build-deck-variants.py
 ENV DECK_EDITOR_BIND=0.0.0.0 DECK_EDITS=/app/data/deck-edits.json DECK_EDITOR_PUBLISH="python3 src/deck-publish-prod.py"

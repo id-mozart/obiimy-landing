@@ -375,6 +375,7 @@ def faux_20261222():
     keep their own text, so both were renamed by hand.
     28.12.2026 (the client: «поменяем и урл тоже на новый», the line is OBIIMY Light): the row shows obiimy-light; faux-silk-scarves
     (the same 16 products) is off the online store and /collections/faux-silk-scarves redirects to /collections/obiimy-light.
+    Later the same day the catalog menu item went back to faux-silk-scarves (published again, redirect removed); this row stays on obiimy-light.
     The row and the menu items are titled «Obiimy Light», as the collection (the client, the same day)."""
     p = WORK / "templates/index.json"; head, d = jload(p); S = d["sections"]
     sec = json.loads(json.dumps(S["featured_collection_QNLK4h"])); sec.pop("name", None)

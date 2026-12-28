@@ -78,7 +78,7 @@ CHANNELS = ["site", "showroom", "personal", "landing", "etsy", "shopify", "partn
 CATS = ["scarf65", "scarf88", "scarf100", "pashe44", "twilly", "mask", "scrunchie", "set", "ring", "twillyjewel", "turban", "faux", "home", "pillow",
         "bookmark", "cert", "scarf_other", "pack", "other", "service"]
 DATE = {"type": "string", "description": "YYYY-MM-DD"}
-SECTIONS = ["kpi", "channels", "months", "categories", "prints", "skus", "partners", "customers", "cancels", "discounts", "utm", "holidays", "giveaways", "intl", "payments", "hours", "geo", "basket", "entry", "best", "review"]
+SECTIONS = ["kpi", "channels", "months", "categories", "prints", "skus", "partners", "customers", "cancels", "discounts", "utm", "holidays", "giveaways", "intl", "payments", "hours", "geo", "basket", "entry", "best", "review", "review_full"]
 
 TOOLS = [
     dict(name="sales_report", description=(
@@ -121,9 +121,12 @@ TOOLS = [
         "payments (site: pay on delivery vs online — share, real cancellations, returned parcels, by quarter), hours (site orders and cancellations by time of day, by weekday), "
         "geo (site and landing buyers by city and oblast), basket (one item or several, categories bought together, rings), entry (buyers whose first purchase was last year: "
         "did they buy again, by first category and first channel, days to the second purchase), best (share of the best retail customers), "
-        "and review — the team's written conclusions and recommendations. Ask only for the sections you need."),
+        "review — the team's written conclusions: the key findings and the list of recommendations (numbered titles); the full text of chosen "
+        "recommendations — recs: [numbers]; review_full — the whole text (about 12 000 tokens, take it only when the question needs all of it). "
+        "Ask only for the sections you need."),
         input_schema=dict(type="object", properties=dict(year=dict(type="integer", description="Default: the current year (until 20 January: the previous one)."),
-                                                        sections=dict(type="array", items=dict(type="string", enum=SECTIONS))), required=["sections"])),
+                                                        sections=dict(type="array", items=dict(type="string", enum=SECTIONS)),
+                                                        recs=dict(type="array", items=dict(type="integer"), description="Numbers of recommendations to return in full.")), required=["sections"])),
     dict(name="stock", description=(
         "Current stock in KeyCRM by warehouse: our warehouse «1 Склад Світлана», the seamstresses' warehouses (production), partners' shelves, "
         "«РЕКЛАМА» (goods for shoots and bloggers), «США Фулфілмент». Without filters: totals by warehouse. With sku / print / category: "
@@ -147,6 +150,12 @@ TOOLS = [
         "price the site charges now, presence, whether it is shown, the product link and the stock. Prices for customers come only from here."),
         input_schema=dict(type="object", properties=dict(query=dict(type="string", description="Words of the name, an article prefix, a category or a collection."),
                                                         only_discounted=dict(type="boolean"), limit=dict(type="integer", description="Default 40, max 200.")))),
+    dict(name="brand_facts", description=(
+        "Checked facts about the brand from the site and from the client: contacts, the brand story, collections and their prints, gift sets, "
+        "products and formats, facts for ads, corporate orders, the founder's profile, collaborations (KRAЇNA EDEM), the SOLO press release. "
+        "Open it before writing any text for customers or naming facts about products, materials, collections or the founder. Prices in it may be "
+        "out of date — the current ones come from catalog."),
+        input_schema=dict(type="object", properties={})),
     dict(name="marketing_budget", description=(
         "The «Бюджет і стратегія» page: the marketing plan for January–June 2027 by direction and line (SMM, ads, US, corporate, B2B, PR, "
         "offline, CRM, brand, other), the limit and reserve, spending with documents, results from KeyCRM, goals, tests, the occasions "
@@ -170,7 +179,7 @@ WEB_TOOL = dict(name="web_search", description=(
 SCHEMA = {t["name"]: t["input_schema"] for t in TOOLS + [WEB_TOOL]}
 OAI_TOOLS = [dict(type="function", function=dict(name=t["name"], description=t["description"], parameters=t["input_schema"])) for t in TOOLS + [WEB_TOOL]]
 LABEL = {"sales_report": "Рахую продажі", "orders_list": "Дивлюся замовлення", "year_summary": "Відкриваю підсумки року", "stock": "Перевіряю залишки", "reorder": "Рахую, що закінчується",
-         "catalog": "Шукаю в каталозі сайту", "marketing_budget": "Відкриваю бюджет", "b2b_report": "Відкриваю B2B-фінанси", "site_analytics": "Дивлюся Google Analytics",
+         "catalog": "Шукаю в каталозі сайту", "brand_facts": "Відкриваю довідку про бренд", "marketing_budget": "Відкриваю бюджет", "b2b_report": "Відкриваю B2B-фінанси", "site_analytics": "Дивлюся Google Analytics",
          "web_search": "Шукаю в інтернеті"}
 DIM = {"month": "місяцями", "week": "тижнями", "day": "днями", "year": "роками", "channel": "каналами", "source": "джерелами", "category": "категоріями",
        "print": "узорами", "sku": "артикулами", "partner": "партнерами", "status_group": "статусами", "utm": "UTM", "transfer_kind": "видами передач",
@@ -203,8 +212,25 @@ def _valid(schema, v, path="input"):
     return None
 
 
+def _pack(o):
+    """A list of 3+ records with the same keys → {"cols": [...], "rows": [[...], ...]}: the keys go once instead of in every record (sales
+    reports shrink by half in tokens). Whole floats lose their «.0». Nothing is dropped."""
+    if isinstance(o, float) and o.is_integer(): return int(o)
+    if isinstance(o, dict): return {k: _pack(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        o = [_pack(x) for x in o]
+        if len(o) >= 3 and all(isinstance(x, dict) for x in o):
+            cols = list(dict.fromkeys(k for x in o for k in x))
+            if len(cols) <= 40 and sum(len(x) for x in o) >= 0.6 * len(cols) * len(o):   # sparse records stay records
+                same = {k: o[0][k] for k in cols if len(o) >= 5 and k in o[0] and not isinstance(o[0][k], (dict, list)) and all(k in x and x[k] == o[0][k] for x in o)}
+                cols = [k for k in cols if k not in same]   # a column with one value for every row (the print asked about) goes once
+                return dict(**({"same": same} if same else {}), cols=cols, rows=[[x.get(k) for k in cols] for x in o])
+        return o
+    return o
+
+
 def _clip(obj, n=60000):
-    s = json.dumps(obj, ensure_ascii=False, separators=(",", ":"), default=str)
+    s = json.dumps(_pack(obj), ensure_ascii=False, separators=(",", ":"), default=str)
     return s if len(s) <= n else s[:n] + "…\n[Відповідь обрізано: забагато даних. Звузьте запит — період, фільтр або групування.]"
 
 
@@ -219,6 +245,12 @@ def _scrub(o, key=""):
     return o
 
 
+def _text(h):
+    """HTML of the review → plain text: line breaks kept, tags and extra spaces gone."""
+    t = re.sub(r"<[^>]+>", " ", re.sub(r"(?i)<br\s*/?>|</(p|li|h\d|div|tr|summary)>", "\n", h or ""))
+    return re.sub(r"[ \t]+", " ", re.sub(r"\n\s*\n+", "\n", t)).strip()
+
+
 def _year(a):
     import yeardata as Y, yearpanel as P
     d = Y.analysis(a.get("year"))
@@ -230,11 +262,30 @@ def _year(a):
          "cancels": lambda: d["cancels"], "discounts": lambda: d["discounts"], "utm": lambda: d["utm"], "holidays": lambda: d["holidays"], "giveaways": lambda: d["giveaways"],
          "intl": lambda: d["intl"], "payments": lambda: d.get("payments"), "hours": lambda: d.get("hours"), "geo": lambda: d.get("geo"), "basket": lambda: d.get("basket"),
          "entry": lambda: d.get("entry"), "best": lambda: d.get("best")}
+    want = [int(x) for x in a.get("recs") or [] if str(x).isdigit()]
+    only_recs = bool(want) and not {"review", "review_full"} & set(secs)   # the findings and titles came with an earlier call
+    if only_recs: secs = list(secs) + ["review"]
     for s in secs:
-        if s == "review":
-            r = P.review()
-            txt = re.sub(r"<[^>]+>", " ", re.sub(r"(?i)<br\s*/?>|</(p|li|h\d|div|tr)>", "\n", r.get("html") or ""))
-            out["review"] = dict(written=r.get("at"), text=re.sub(r"[ \t]+", " ", re.sub(r"\n\s*\n+", "\n", txt)).strip() or "Висновків ще немає.")
+        if s in ("review", "review_full"):
+            r = P.review(); h = r.get("html") or ""
+            if not h.strip(): out["review"] = dict(written=r.get("at"), text="Висновків ще немає."); continue
+            if s == "review_full" or "review_full" in secs:
+                if s == "review_full": out["review"] = dict(written=r.get("at"), text=_text(h))
+                continue
+            parts = re.split(r'<details class="rec"', h); recs = []
+            for ch in parts[1:]:
+                ch = ch.split("</details>")[0]
+                num = re.search(r"<span>(\d+)</span>", ch); tt = re.search(r'<b class="tt">(.*?)</b>', ch, re.S)
+                n = int(num.group(1)) if num else len(recs) + 1
+                rec = dict(n=n, title=_text(tt.group(1)) if tt else _text(ch)[:120], tags=[_text(t) for t in re.findall(r"<em class=\"tag[^\"]*\">(.*?)</em>", ch)])
+                if n in want: rec["text"] = _text(ch.split("</summary>", 1)[-1])
+                recs.append(rec)
+            kb = re.search(r'<div class="key">(.*?)(?=<h3|<details|$)', parts[0], re.S)
+            key = [f"{_text(b)}: {_text(t)}" for b, t in re.findall(r"<div><b>(.*?)</b>(.*?)</div>", kb.group(1) if kb else "", re.S)]
+            intro = re.search(r'<p class="st">(.*?)</p>', parts[0], re.S)
+            if only_recs: out["review"] = dict(written=r.get("at"), recs=[x for x in recs if "text" in x] or "Таких номерів немає: рекомендацій " + str(len(recs)) + "."); continue
+            out["review"] = dict(written=r.get("at"), intro=_text(intro.group(1)) if intro else "", key=key, recs=recs,
+                                 more="Повний текст рекомендацій — recs: [номери]; увесь текст висновків — sections: [\"review_full\"].")
         elif s in m: out[s] = m[s]()
     out["notes"] = ("Продажі — без скасованих; партнери (partners) — наша частка; transfer — передано на реалізацію (не продаж); giveaway — подарований товар. "
                     "Партнери: handed — передано в роздрібних цінах, sold — продано з полиці в роздрібних цінах, share — наша частка.")
@@ -254,11 +305,11 @@ def _stock(a):
         if sku and not k.upper().startswith(sku): continue
         if cat and kind != cat: continue
         if pr and pr not in Y.print_name(prints, n).lower(): continue
-        w = {whs.get(i, i): q for i, q in (st.get("w") or {}).items() if q[0] or q[1]}
+        w = {whs.get(i, i): (q[0] if not q[1] else q) for i, q in (st.get("w") or {}).items() if q[0] or q[1]}
         if a.get("only_in_stock") and not any(q[0] > 0 for q in w.values()): continue
         rows.append(dict(sku=k, kind=Y.CAT_NAME.get(kind, kind), print=Y.print_name(prints, n), total=(st.get("all") or [0, 0])[0], reserved=(st.get("all") or [0, 0])[1], by_warehouse=w))
     lim = max(1, min(int(a.get("limit") or 60), 300))
-    return dict(skus=rows[:lim], found=len(rows), note="by_warehouse: [кількість, резерв]. Склади партнерів — товар на їхніх полицях; «РЕКЛАМА» — для зйомок і блогерів.")
+    return dict(skus=rows[:lim], found=len(rows), note="by_warehouse: кількість, а якщо є резерв — [кількість, резерв]. Склади партнерів — товар на їхніх полицях; «РЕКЛАМА» — для зйомок і блогерів.")
 
 
 def _catalog(a):
@@ -323,7 +374,7 @@ def _web(a):
                                            for x in r.json().get("results") or []])
 
 
-RUN = {"web_search": _web, "reorder": _reorder, "sales_report": _sales, "orders_list": _orders, "year_summary": _year, "stock": _stock, "catalog": _catalog, "marketing_budget": _budget, "b2b_report": _b2b, "site_analytics": _ga}
+RUN = {"brand_facts": lambda a: dict(facts=_facts() or "Довідки немає на сервері."), "web_search": _web, "reorder": _reorder, "sales_report": _sales, "orders_list": _orders, "year_summary": _year, "stock": _stock, "catalog": _catalog, "marketing_budget": _budget, "b2b_report": _b2b, "site_analytics": _ga}
 
 
 CH_UA = {"site": "сайт", "showroom": "шоурум і події", "personal": "особисті", "landing": "лендинг", "etsy": "Etsy", "shopify": "Shopify", "partners": "партнери",
@@ -381,7 +432,7 @@ def run_tool(tc):
 
 PROMPT = """Ти — онлайн-маркетолог бренду OBIIMY: авторські шовкові вироби з України. Продажі йдуть через сайт obiimy.world (Хорошоп), Etsy, магазин для США shop.obiimy.world (Shopify), шоурум і події, особисті продажі, полиці партнерів і корпоративні замовлення. З тобою говорять власниця й маркетологи в розділі «ІІ-маркетолог» на marketing.obiimy.world.
 
-У тебе є інструменти з живими даними: замовлення KeyCRM з 01.01.2025 (sales_report, orders_list), готовий аналіз року з висновками команди (year_summary), залишки на складах (stock), що закінчується й що дошити (reorder), каталог і ціни сайту (catalog), бюджет маркетингу на січень–червень 2027 (marketing_budget), B2B-фінанси (b2b_report), Google Analytics сайту (site_analytics) і пошук в інтернеті (web_search).
+У тебе є інструменти з живими даними: замовлення KeyCRM з 01.01.2025 (sales_report, orders_list), готовий аналіз року з висновками команди (year_summary), залишки на складах (stock), що закінчується й що дошити (reorder), каталог і ціни сайту (catalog), перевірені факти про бренд (brand_facts), бюджет маркетингу на січень–червень 2027 (marketing_budget), B2B-фінанси (b2b_report), Google Analytics сайту (site_analytics) і пошук в інтернеті (web_search).
 
 Цифри
 - Кожну цифру бери з інструментів у цій розмові; не оцінюй «на око» і не вигадуй. Якщо даних немає, скажи це й підкажи, звідки їх узяти.
@@ -401,18 +452,19 @@ PROMPT = """Ти — онлайн-маркетолог бренду OBIIMY: ав
 - Спочатку відповідь у кількох реченнях, далі цифри (таблиця Markdown, коли порівнюєш кілька рядків), далі що робити: конкретні дії з назвами узорів, артикулами, партнерами, сумами, каналами й датами.
 - Коротко: до 250 слів і до 15 рядків у таблиці, якщо не просять детальніше. Без вступів і повторення запитання.
 - Ціни для покупців — лише роздрібні з obiimy.world (catalog). Не вигадуй знижок, відгуків, кейсів, строків виробництва, мінімальних партій чи «найпопулярнішого» без цифр — для такого пиши «уточнимо в розрахунку».
-- Про бренд пиши лише те, що є в довідці нижче або в даних.
+- Про бренд, колекції, товари, засновницю й співпраці пиши лише те, що є в brand_facts або в даних; перш ніж писати тексти для покупців чи згадувати такі факти, відкрий brand_facts.
 - Ти тільки читаєш дані: змінити ціну, бюджет, рекламу чи написати клієнту не можеш. Якщо просять — скажи, на якій сторінці marketing.obiimy.world це зробити («Знижки», «Промокоди», «Бюджет», «Клієнти»).
 - Персональних даних роздрібних покупців у тебе немає, і просити їх не треба.
 
-Довідка про бренд: перевірені факти з сайту й від клієнта. Ціни в ній могли змінитися — актуальні бери з catalog."""
+Дані інструментів
+- Таблиці приходять стисло: {"cols": [назви стовпців], "rows": [[значення в тому ж порядку], …]}; "same" — стовпці з однаковим значенням для всіх рядків."""
 
 
 def _facts():
     out = []
     for f, tag in (("review/SITE-FACTS.md", "site_facts"), ("review/SOLO-RELEASE.md", "solo_release")):
         try: out.append(f"<{tag}>\n{(ROOT / f).read_text(encoding='utf-8').strip()}\n</{tag}>")
-        except OSError: sys.stderr.write(f"ai: {f} is missing — the brand facts are not in the prompt\n")
+        except OSError: sys.stderr.write(f"ai: {f} is missing — brand_facts returns without it\n")
     return "\n\n".join(out)
 
 
@@ -423,7 +475,7 @@ def system():
     """Written once per chat and kept in it: the model's thinking blocks are bound to the exact system prompt, tools and history, so a
     prompt that changed (a new day, edited facts, a deploy) would make every later question of an old chat fail. Date and time go with each
     question instead."""
-    return [dict(type="text", text=PROMPT + "\n\n" + _facts()),
+    return [dict(type="text", text=PROMPT),
             dict(type="text", text="Дата й час за Києвом — у кінці кожного запитання, у дужках «(Надіслано …)»; у відповіді цей рядок не повторюй.")]
 
 
@@ -538,9 +590,9 @@ def _add_usage(us):
         _write(USAGE, all_)
 
 
-SRC = {"sales_report": "keycrm", "orders_list": "keycrm", "year_summary": "keycrm", "stock": "stock", "reorder": ("keycrm", "stock"), "catalog": "catalog", "marketing_budget": "budget",
+SRC = {"sales_report": "keycrm", "orders_list": "keycrm", "year_summary": "keycrm", "stock": "stock", "reorder": ("keycrm", "stock"), "catalog": "catalog", "brand_facts": "facts", "marketing_budget": "budget",
        "b2b_report": "b2b", "site_analytics": "ga", "web_search": "web"}
-SRC_NAME = {"keycrm": "замовлення KeyCRM", "stock": "залишки KeyCRM", "catalog": "каталог obiimy.world", "budget": "сторінка «Бюджет»", "b2b": "B2B-фінанси",
+SRC_NAME = {"keycrm": "замовлення KeyCRM", "stock": "залишки KeyCRM", "catalog": "каталог obiimy.world", "facts": "довідка про бренд", "budget": "сторінка «Бюджет»", "b2b": "B2B-фінанси",
             "ga": "Google Analytics", "web": "пошук в інтернеті"}
 
 
@@ -846,7 +898,7 @@ PAGE = r"""<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name
 *{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--paper);color:var(--ink);font:15.5px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
 .wrap{display:grid;grid-template-columns:270px 1fr;height:calc(100vh - 52px);height:calc(100dvh - 52px)}
 aside{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:#fbf9f5}
-aside .top{padding:14px}aside .list{flex:1;overflow:auto;padding:0 8px 10px}aside .foot{border-top:1px solid var(--line);padding:10px 14px;font-size:12.5px;color:var(--muted)}
+aside .top{padding:14px}aside .list{flex:1;overflow:auto;padding:0 8px 10px}
 .new{width:100%;font:inherit;font-size:14.5px;border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:999px;padding:8px 14px;cursor:pointer}
 .it{display:flex;align-items:center;gap:6px;border-radius:10px;padding:0 4px 0 0;font-size:14px}
 .it:hover{background:#f1ece3}.it.on{background:#ebe4d8}.it a{flex:1;min-width:0;display:flex;gap:6px;align-items:center;padding:8px 0 8px 10px;color:var(--ink);text-decoration:none}.it a span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.it i{font-style:normal;font-size:11.5px;color:var(--muted);flex:none}.it i.b{color:#1f6e3a}
@@ -882,7 +934,7 @@ textarea{flex:1;font:inherit;font-size:16px;resize:none;border:1px solid var(--l
 @media(pointer:coarse){.hint{display:none}}
 .flash{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 14px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:60;max-width:90vw;text-align:center}
 </style></head><body>
-<div class="wrap"><aside id="aside"><div class="top"><button class="new" onclick="newChat()">+ Нова розмова</button></div><div class="list" id="list"></div><div class="foot" id="foot">Розмови бачить уся команда.</div></aside><div class="scrim" id="scrim" onclick="side(false)"></div>
+<div class="wrap"><aside id="aside"><div class="top"><button class="new" onclick="newChat()">+ Нова розмова</button></div><div class="list" id="list"></div></aside><div class="scrim" id="scrim" onclick="side(false)"></div>
 <main><div class="bar"><button onclick="side(true)">☰ Розмови</button><span id="bt"></span><button onclick="newChat()">+ Нова</button></div>
 <div class="log" id="log"><div class="inner" id="inner"></div></div>
 <div class="box"><div class="inner"><textarea id="q" rows="1" placeholder="Запитайте про продажі, узори, партнерів, бюджет…" aria-label="Запитання"></textarea><button class="send" id="send" onclick="S.busy||S.watch?stop():send()">Надіслати</button></div>
@@ -935,7 +987,7 @@ const usd=v=>'$'+(+v||0).toFixed(2);
 const T=t=>typeof t==='string'?{k:'tool',l:t}:t;
 function side(o){document.getElementById('aside').classList.toggle('open',o);document.getElementById('scrim').classList.toggle('on',o)}
 function loadList(){return fetch(Q('/api/ai/chats')).then(r=>r.json()).then(d=>{if(!d.ok)throw new Error(d.error||'');S.list=d.chats;S.configured=d.configured;S.model=d.model;S.limit=d.answer_limit_usd||3;drawList();
-  document.getElementById('foot').innerHTML='Розмови бачить уся команда.<br>Витрати на ІІ у цьому місяці: '+usd(d.usage.usd)+' з ліміту $'+Math.round(d.limit_usd)+' · '+d.usage.answers+' відп.<br>Одна відповідь — не більше $'+(+S.limit).toFixed(0)+'.'}).catch(e=>{document.getElementById('list').innerHTML='<div class="err">Не вдалося завантажити розмови: '+esc(e.message||'немає зв’язку')+'</div>'})}
+}).catch(e=>{document.getElementById('list').innerHTML='<div class="err">Не вдалося завантажити розмови: '+esc(e.message||'немає зв’язку')+'</div>'})}
 function drawList(){const t=S.list.find(c=>c.id===S.id);document.getElementById('bt').textContent=t?t.title:'';
   const tst=S.undo?'<div class="toast">Розмову прибрано.<button onclick="undo()">Повернути</button></div>':'';
   const dup={};S.list.forEach(c=>dup[c.title]=(dup[c.title]||0)+1);   // same titles: the time tells them apart

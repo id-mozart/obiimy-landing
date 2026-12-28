@@ -6,8 +6,8 @@ ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1 CHROME_PATH=/usr/bin/chrom
 RUN apt-get update && apt-get install -y --no-install-recommends chromium nodejs npm fonts-liberation fonts-dejavu-core ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-# anthropic pinned: the chat's stop (_cut) and its error texts are tested on this SDK and httpx
-RUN pip install --no-cache-dir pillow segno pymupdf numpy tzdata anthropic==0.125.0 httpx==0.28.1 httpcore==1.0.9
+# httpx pinned: the AI chat streams from Venice with it; its stop (_cut) closes the stream socket and is tested on this version
+RUN pip install --no-cache-dir pillow segno pymupdf numpy tzdata httpx==0.28.1 httpcore==1.0.9
 COPY review/pp/package.json review/pp/package-lock.json review/pp/kp-pdf.mjs review/pp/
 RUN cd review/pp && npm ci --omit=dev && npm cache clean --force
 COPY src ./src

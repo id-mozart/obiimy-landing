@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""«ІІ-маркетолог» — a chat with Claude that knows the shop's numbers (27.12.2026, the owner: «добавим онлайн-маркетолога, чтобы можно
+"""«ІІ-маркетолог» — a chat with an AI model that knows the shop's numbers (27.12.2026, the owner: «добавим онлайн-маркетолога, чтобы можно
 было прямо там в чате общаться с ИИ, который в теме всех цифр и имеет коннекшн ко всему»).
 
-The loop runs here, on the deck-editor server (Claude API, the manual tool loop): the data and every key stay on our server, the model
+The loop runs here, on the deck-editor server (Venice API, OpenAI-compatible chat completions, the manual tool loop; 28.12.2026, the
+owner: «для ИИ используем venice.ai»): the data and every key stay on our server, the model
 gets read-only tools that answer from the same sources as the team's pages —
   sales_report / orders_list / year_summary  ← src/yeardata.py (KeyCRM orders since 01.01.2025, cached on the volume),
   stock                                     ← KeyCRM stocks by warehouse (discountpanel.stock_map),
@@ -10,12 +11,14 @@ gets read-only tools that answer from the same sources as the team's pages —
   marketing_budget                          ← «Бюджет і стратегія» (budgetpanel),
   b2b_report                                ← «B2B-фінанси» (b2bpanel),
   site_analytics                            ← GA4 of obiimy.world («Статистика», statspanel),
-  web_search                                ← Anthropic's server tool.
+  web_search                                ← Venice's search API (POST /augment/search, $0.01 a search).
 Nothing writes: the model can't change a price, a budget line or an ad. Retail buyers' names, phones and e-mails never reach the model.
 
-Chats live on the volume (data/ai/chats/<id>.json, the API messages exactly as they went, thinking included) and are shared by the team.
+Chats live on the volume (data/ai/chats/<id>.json, the API messages exactly as they went, the model's signed thinking included — Venice
+returns it as reasoning_details and it goes back with the next step) and are shared by the team.
 The answer streams to the page as server-sent events: meta → tool… → text… → done | error.
-Settings (Railway variables of deck-editor): ANTHROPIC_API_KEY (required), AI_MODEL (claude-opus-5-6), AI_EFFORT (medium),
+Settings (Railway variables of deck-editor): VENICE_API_KEY (required), AI_MODEL (claude-opus-5-6 — Claude Opus 5.6 served by Venice;
+any Venice text model with function calling works), AI_EFFORT (medium), AI_BASE_URL (https://api.venice.ai/api/v1),
 AI_MONTHLY_LIMIT_USD (100: past it the chat stops until the next month), AI_ANSWER_LIMIT_USD (3: one answer stops past it)."""
 import datetime, json, os, pathlib, re, secrets, sys, threading, time
 from zoneinfo import ZoneInfo
@@ -33,14 +36,37 @@ LIMIT_USD = float(os.environ.get("AI_MONTHLY_LIMIT_USD") or 100)
 ANSWER_LIMIT_USD = float(os.environ.get("AI_ANSWER_LIMIT_USD") or 3)
 MAX_TOKENS = 32000
 MAX_STEPS = 24                     # model calls in one answer: tools and web searches included
-PRICE = {"in": 4.0, "out": 20.0, "cr": 0.20, "cw": 5.0}   # $ per 1M tokens, Claude Opus 5.6; an estimate when a fallback model served
-WEB_USD = 0.01                                              # one web search ($10 per 1000)
+BASE_URL = (os.environ.get("AI_BASE_URL") or "https://api.venice.ai/api/v1").rstrip("/")
+PRICE = {"in": 4.0, "out": 20.0, "cr": 0.20, "cw": 5.0}   # $ per 1M tokens: Claude Opus 5.6 at Venice; the live prices come from GET /models
+WEB_USD = 0.01                                              # one search of POST /augment/search
+WEB_MAX = 5                                                 # searches in one answer
 _locks = {}
 _stop = {}                         # chat id → threading.Event: «Зупинити» on the page
 _ilock = threading.Lock()
 
 
-def configured(): return bool(os.environ.get("ANTHROPIC_API_KEY"))
+def configured(): return bool(os.environ.get("VENICE_API_KEY"))
+
+
+def _auth(): return {"Authorization": f"Bearer {os.environ.get('VENICE_API_KEY', '')}"}
+
+
+_pc = {"at": 0.0, "p": None}
+
+
+def price():
+    """$ per 1M tokens of AI_MODEL from Venice's model list, read twice a day; Claude Opus 5.6's prices while the list can't be read."""
+    if _pc["p"] and time.time() - _pc["at"] < 43200: return _pc["p"]
+    p, ok = dict(PRICE), False
+    try:
+        import httpx
+        for m in httpx.get(BASE_URL + "/models", params={"type": "text"}, headers=_auth(), timeout=20).json().get("data", []):
+            if m.get("id") == MODEL:
+                pr = m["model_spec"]["pricing"]; usd = lambda k: (pr.get(k) or pr["input"])["usd"]
+                p, ok = {"in": usd("input"), "out": pr["output"]["usd"], "cr": usd("cache_input"), "cw": usd("cache_write")}, True
+    except Exception as e: sys.stderr.write(f"ai: Venice prices: {type(e).__name__}: {e}\n")
+    _pc.update(at=time.time() if ok else time.time() - 43200 + 600, p=p)   # not read: again in 10 minutes
+    return p
 
 
 def now(): return datetime.datetime.now(KYIV)
@@ -135,9 +161,14 @@ TOOLS = [
                                                         sections=dict(type="array", items=dict(type="string", enum=["summary", "months", "channels", "sources", "landing", "pages", "items", "funnel", "devices", "organic", "events", "daily", "observations", "insights"]))),
                           required=["from", "to"])),
 ]
-for t in TOOLS: t["eager_input_streaming"] = True
-WEB = {"type": "web_search_20260318", "name": "web_search", "max_uses": 5, "user_location": {"type": "approximate", "country": "UA", "timezone": "Europe/Kyiv"}}
-SCHEMA = {t["name"]: t["input_schema"] for t in TOOLS}
+WEB_TOOL = dict(name="web_search", description=(
+    "Search the web (titles, links, snippets, dates). Only for outside context: holiday and event dates, the market, competitors, platform "
+    "rules, news. OBIIMY's own numbers come only from the other tools. At most 5 searches in one answer; write the query in the language "
+    "the pages are likely in (Ukrainian for Ukraine)."),
+    input_schema=dict(type="object", properties=dict(query=dict(type="string", description="The search query, up to 400 characters"),
+                                                     limit=dict(type="integer", description="Results, 1–10 (6 if not given)")), required=["query"]))
+SCHEMA = {t["name"]: t["input_schema"] for t in TOOLS + [WEB_TOOL]}
+OAI_TOOLS = [dict(type="function", function=dict(name=t["name"], description=t["description"], parameters=t["input_schema"])) for t in TOOLS + [WEB_TOOL]]
 LABEL = {"sales_report": "Рахую продажі", "orders_list": "Дивлюся замовлення", "year_summary": "Відкриваю підсумки року", "stock": "Перевіряю залишки", "reorder": "Рахую, що закінчується",
          "catalog": "Шукаю в каталозі сайту", "marketing_budget": "Відкриваю бюджет", "b2b_report": "Відкриваю B2B-фінанси", "site_analytics": "Дивлюся Google Analytics",
          "web_search": "Шукаю в інтернеті"}
@@ -283,7 +314,16 @@ def _orders(a):
     return Y.order_list(a)
 
 
-RUN = {"reorder": _reorder, "sales_report": _sales, "orders_list": _orders, "year_summary": _year, "stock": _stock, "catalog": _catalog, "marketing_budget": _budget, "b2b_report": _b2b, "site_analytics": _ga}
+def _web(a):
+    import httpx
+    lim = a.get("limit") if isinstance(a.get("limit"), int) else 6
+    r = httpx.post(BASE_URL + "/augment/search", json={"query": a["query"][:400], "limit": max(1, min(lim, 10))}, headers=_auth(), timeout=60)
+    if r.status_code != 200: raise RuntimeError(f"пошук Venice: HTTP {r.status_code} {r.text[:200]}")
+    return dict(query=a["query"], results=[dict(title=x.get("title"), url=x.get("url"), date=x.get("date") or None, text=(x.get("content") or "")[:1200])
+                                           for x in r.json().get("results") or []])
+
+
+RUN = {"web_search": _web, "reorder": _reorder, "sales_report": _sales, "orders_list": _orders, "year_summary": _year, "stock": _stock, "catalog": _catalog, "marketing_budget": _budget, "b2b_report": _b2b, "site_analytics": _ga}
 
 
 CH_UA = {"site": "сайт", "showroom": "шоурум і події", "personal": "особисті", "landing": "лендинг", "etsy": "Etsy", "shopify": "Shopify", "partners": "партнери",
@@ -321,17 +361,20 @@ def _kyiv(at):
     except ValueError: return str(at)
 
 
-def run_tool(block):
-    name, a = block["name"], block.get("input") or {}
-    err = _valid(SCHEMA[name], a) if name in SCHEMA else f"Немає інструмента {name}"
-    if err: return dict(type="tool_result", tool_use_id=block["id"], is_error=True, content=json.dumps({"INVALID_INPUT": err, "received": a}, ensure_ascii=False))
+def run_tool(tc):
+    """One tool call of the model → the `tool` message that answers it. tc: id, name, input (a dict, or None when the arguments were not
+    valid JSON), bad (why the call can't run), raw (the arguments as the model wrote them)."""
+    name, a = tc["name"], tc.get("input")
+    answer = lambda content: dict(role="tool", tool_call_id=tc["id"], content=content)
+    err = tc.get("bad") or (_valid(SCHEMA[name], a) if name in SCHEMA else f"Немає інструмента {name}")
+    if err: return answer(json.dumps({"ERROR": "INVALID_INPUT", "detail": err, "received": a if a is not None else (tc.get("raw") or "")[:500]}, ensure_ascii=False))
     try:
         res = RUN[name](a)
         if isinstance(res, dict) and res.get("data_at"): res["data_at"] = _kyiv(res["data_at"]) + " за Києвом"
-        return dict(type="tool_result", tool_use_id=block["id"], content=_clip(_scrub(res)))
+        return answer(_clip(_scrub(res)))
     except Exception as e:
         sys.stderr.write(f"ai tool {name}: {type(e).__name__}: {e}\n")
-        return dict(type="tool_result", tool_use_id=block["id"], is_error=True, content=f"Інструмент не відповів: {type(e).__name__}: {str(e)[:300]}")
+        return answer(json.dumps({"ERROR": "TOOL_FAILED", "detail": f"Інструмент не відповів: {type(e).__name__}: {str(e)[:300]}"}, ensure_ascii=False))
 
 
 # ----- the prompt ---------------------------------------------------------------------------------------------------------------
@@ -381,7 +424,7 @@ def system():
     prompt that changed (a new day, edited facts, a deploy) would make every later question of an old chat fail. Date and time go with each
     question instead."""
     return [dict(type="text", text=PROMPT + "\n\n" + _facts()),
-            dict(type="text", text="Дата й час за Києвом — у кінці кожного запитання, у дужках «(Надіслано …)».")]
+            dict(type="text", text="Дата й час за Києвом — у кінці кожного запитання, у дужках «(Надіслано …)»; у відповіді цей рядок не повторюй.")]
 
 
 # ----- the chats -----------------------------------------------------------------------------------------------------------------
@@ -463,12 +506,12 @@ def restore_chat(i):
 _live = {}                         # chat id → the open stream, so «Зупинити» can cut it
 
 
-def _cut(st):
-    """Closes the stream's socket from another thread: the SDK hides keepalive pings, so a model thinking in silence would not see the stop
-    flag until it writes again. (st.close() from another thread can hang the reader.)"""
+def _cut(r):
+    """Closes the stream's socket from another thread: a model thinking in silence would not see the stop flag until it writes again.
+    (r.close() from another thread can hang the reader.)"""
     try:
         import socket
-        st.response.extensions["network_stream"].get_extra_info("socket").shutdown(socket.SHUT_RDWR)
+        r.extensions["network_stream"].get_extra_info("socket").shutdown(socket.SHUT_RDWR)
     except Exception: pass
 
 
@@ -493,26 +536,6 @@ def _add_usage(us):
         for k, v in us.items(): u[k] = u.get(k, 0) + v
         u["answers"] = u.get("answers", 0) + 1
         _write(USAGE, all_)
-
-
-def _echo(content):
-    """The assistant turn as it goes back to the API. After a mid-output fallback the declined model's thinking, tool calls and unpaired
-    server-tool calls before the last `fallback` block are left out; the block itself stays where it was (the API's rule)."""
-    idx = [i for i, b in enumerate(content) if b.get("type") == "fallback"]
-    if not idx: return content
-    cut = idx[-1]; paired = {b.get("tool_use_id") for b in content if b.get("type", "").endswith("_tool_result")}
-    out = []
-    for i, b in enumerate(content):
-        t = b.get("type")
-        if i < cut and (t in ("thinking", "redacted_thinking", "tool_use") or (t == "server_tool_use" and b.get("id") not in paired)): continue
-        out.append(b)
-    return out
-
-
-def _dump(b):
-    d = b.model_dump(mode="json", exclude_none=True) if hasattr(b, "model_dump") else dict(b)
-    if d.get("type") == "text" and not d.get("citations"): d.pop("citations", None)
-    return d
 
 
 SRC = {"sales_report": "keycrm", "orders_list": "keycrm", "year_summary": "keycrm", "stock": "stock", "reorder": ("keycrm", "stock"), "catalog": "catalog", "marketing_budget": "budget",
@@ -543,158 +566,207 @@ def _params(a):
 
 
 def _heal(msgs):
-    """Every tool call in the history gets an answer: an assistant turn that ends in tool calls with no results (an answer that broke off
+    """Every tool call in the history gets an answer: an assistant turn whose tool calls have no `tool` messages (an answer that broke off
     while running them) would make the API refuse every next question of this chat."""
-    if not msgs: return
-    last = msgs[-1]
-    if last["role"] == "assistant":
-        ids = [b["id"] for b in last["content"] if b.get("type") == "tool_use"]
-        if ids: msgs.append(dict(role="user", content=[dict(type="tool_result", tool_use_id=i, is_error=True, content="Не виконано: відповідь обірвалася.") for i in ids]))
-    elif len(msgs) > 1 and msgs[-2]["role"] == "assistant":
-        ids = [b["id"] for b in msgs[-2]["content"] if b.get("type") == "tool_use"]
-        have = {b.get("tool_use_id") for b in last["content"] if b.get("type") == "tool_result"}
-        miss = [i for i in ids if i not in have]
-        if miss:   # results go first in the user turn
-            last["content"][:0] = [dict(type="tool_result", tool_use_id=i, is_error=True, content="Не виконано: відповідь обірвалася.") for i in miss]
+    for i in range(len(msgs) - 1, -1, -1):
+        m = msgs[i]
+        if m["role"] == "tool": continue
+        if m["role"] == "assistant" and m.get("tool_calls"):
+            k = i + 1; have = set()
+            while k < len(msgs) and msgs[k]["role"] == "tool": have.add(msgs[k].get("tool_call_id")); k += 1
+            msgs[k:k] = [dict(role="tool", tool_call_id=t["id"], content="Не виконано: відповідь обірвалася.") for t in m["tool_calls"] if t["id"] not in have]
+        return
 
 
-_updates = {"on": (os.environ.get("AI_THINKING_UPDATES") or "1") != "0"}   # the model's notes between tool calls (beta); off by itself if refused
+def _wire(sysp, msgs):
+    """The request's messages: the chat's system prompt first; cache breakpoints on it and on the last message, so the next step reads the
+    conversation so far from the cache (Claude at Venice caches only where cache_control is set)."""
+    sm = dict(role="system", content=[dict(type="text", text=b["text"]) for b in sysp])
+    sm["content"][-1]["cache_control"] = {"type": "ephemeral"}
+    out = [sm] + [dict(m) for m in msgs]
+    last = out[-1]
+    if last["role"] == "tool": last["cache_control"] = {"type": "ephemeral"}
+    elif isinstance(last.get("content"), list) and last["content"]:
+        last["content"] = [dict(x) for x in last["content"]]; last["content"][-1]["cache_control"] = {"type": "ephemeral"}
+    return out
+
+
+def _merge_rd(rd):
+    """Venice streams Claude's thinking as many reasoning.text pieces plus one that carries the signature; it goes back as one entry per
+    block, signature included, or the model would lose its thinking between tool calls."""
+    out = {}
+    for x in rd:
+        o = out.setdefault((x.get("index", 0), x.get("type")), dict(type=x.get("type"), format=x.get("format"), index=x.get("index", 0)))
+        for k in ("text", "data"):
+            if x.get(k): o[k] = o.get(k, "") + x[k]
+        for k in ("signature", "id"):
+            if x.get(k): o[k] = x[k]
+    return [{k: v for k, v in o.items() if v is not None} for o in out.values()]
+
+
+class VeniceError(Exception):
+    def __init__(self, status, message):
+        super().__init__(message); self.status = status
+
+
+def _err_text(raw):
+    try:
+        j = json.loads(raw); e = j.get("error", j)
+        if isinstance(e, dict): e = e.get("message") or e.get("code") or json.dumps(e, ensure_ascii=False)
+        det = j.get("details")
+        return str(e) + (f" ({json.dumps(det, ensure_ascii=False)[:200]})" if det else "")
+    except (ValueError, AttributeError): return (raw or "")[:300]
+
+
+def _venice_msg(e):
+    st = e.status if isinstance(e.status, int) else 0
+    if st == 401: return "Ключ Venice не підходить — перевірте VENICE_API_KEY на Railway."
+    if st == 402: return "На рахунку Venice закінчилися кошти — поповніть баланс у кабінеті venice.ai (API → Billing)."
+    if st == 403: return "Ключ Venice не має доступу до цієї моделі (або обмежений за IP)."
+    if st == 404: return f"Модель {MODEL} не знайдена у Venice — змініть AI_MODEL на Railway."
+    if st == 429: return "Venice зараз обмежує кількість запитів — спробуйте за хвилину."
+    if st >= 500: return "Venice тимчасово недоступний — спробуйте ще раз за хвилину."
+    return f"Помилка Venice ({st or e.status}): {str(e)[:300]}"
+
+
+RETRY = (429, 500, 502, 503, 504)
+NET = ("RemoteProtocolError", "ReadError", "ReadTimeout", "ConnectError", "WriteError", "ConnectTimeout", "PoolTimeout")
 
 
 def ask(body, emit):
     """One answer: the user's text → the tool loop → the answer, streamed through emit(event, data). Returns nothing; errors go to emit.
-    Events: meta, step (a model call starts), note (the model's progress note between tools: a status line), interim (the text of this step
-    was a note before tools), reset (a step was asked again: drop what it streamed), tool, text, done | error."""
-    import anthropic
+    Events: meta, step (a model call starts), interim (the text of this step was a note before tools), tool, text, done | error."""
+    import httpx
     text = (body.get("text") or "").strip()
     if not text: return emit("error", dict(message="Порожнє запитання."))
     if len(text) > 20000: return emit("error", dict(message="Запитання задовге (понад 20 000 символів)."))
-    if not configured(): return emit("error", dict(message="ІІ-маркетолог ще не підключений: потрібен ключ Anthropic API у змінних Railway сервісу deck-editor (ANTHROPIC_API_KEY)."))
+    if not configured(): return emit("error", dict(message="ІІ-маркетолог ще не підключений: потрібен ключ Venice у змінних Railway сервісу deck-editor (VENICE_API_KEY)."))
     if month_usage()["usd"] >= LIMIT_USD: return emit("error", dict(message=f"Ліміт витрат на ІІ цього місяця (${LIMIT_USD:.0f}) вичерпано. Його змінює змінна AI_MONTHLY_LIMIT_USD на Railway."))
     cid = body.get("id")
-    if cid and not load_chat(cid): return emit("error", dict(message="Розмову не знайдено — почніть нову."))
-    if not cid: cid = secrets.token_hex(6)
+    if cid:
+        old = load_chat(cid)
+        if not old: return emit("error", dict(message="Розмову не знайдено — почніть нову."))
+        if old.get("messages") and old.get("fmt") != "openai": return emit("error", dict(message="Цю розмову почато в попередній версії ІІ-маркетолога — почніть нову."))
+    else: cid = secrets.token_hex(6)
     lock = _locks.setdefault(cid, threading.Lock())
     if not lock.acquire(blocking=False): return emit("error", dict(message="Ця розмова ще відповідає на попереднє запитання.", busy=True))
     c = load_chat(cid)   # read under the lock: an answer that just finished is in it
     if not c:
         t = now().strftime("%Y-%m-%d %H:%M")
-        c = dict(id=cid, title=re.sub(r"\s+", " ", text)[:70], created=t, updated=t, messages=[], view=[])
+        c = dict(id=cid, title=re.sub(r"\s+", " ", text)[:70], created=t, updated=t, messages=[], view=[], fmt="openai")
         sp = system()
         if "<site_facts>" in sp[0]["text"] and "<solo_release>" in sp[0]["text"]: c["system"] = sp   # without the brand facts (a broken build) the prompt is not frozen into the chat
     if c.get("pending"): c["view"].append(_stale(c.pop("pending")))   # the server restarted mid-answer
     sysp = c.get("system") or system()
     state = dict(base=0, merged=False)
     stop = _stop.setdefault(c["id"], threading.Event()); stop.clear()
-    us = dict(inp=0, out=0, cr=0, cw=0, web=0); rec = dict(done=False)
-    cost = lambda: (us["inp"] * PRICE["in"] + us["out"] * PRICE["out"] + us["cr"] * PRICE["cr"] + us["cw"] * PRICE["cw"]) / 1e6 + us["web"] * WEB_USD
-    def acc(u):
-        if not u: return
-        us["inp"] += getattr(u, "input_tokens", 0) or 0; us["out"] += getattr(u, "output_tokens", 0) or 0
-        us["cr"] += getattr(u, "cache_read_input_tokens", 0) or 0; us["cw"] += getattr(u, "cache_creation_input_tokens", 0) or 0
-        stu = getattr(u, "server_tool_use", None); us["web"] += (getattr(stu, "web_search_requests", 0) or 0) if stu else 0
+    us = dict(inp=0, out=0, cr=0, cw=0, web=0); rec = dict(done=False); pr = price()
+    cost = lambda: (us["inp"] * pr["in"] + us["out"] * pr["out"] + us["cr"] * pr["cr"] + us["cw"] * pr["cw"]) / 1e6 + us["web"] * WEB_USD
+    def acc(u):   # prompt_tokens counts the cached and the cache-written tokens too
+        det = u.get("prompt_tokens_details") or {}
+        cr = det.get("cached_tokens") or u.get("cache_read_input_tokens") or 0
+        cw = det.get("cache_creation_input_tokens") or u.get("cache_creation_input_tokens") or 0
+        us["inp"] += max(0, (u.get("prompt_tokens") or 0) - cr - cw); us["cr"] += cr; us["cw"] += cw; us["out"] += u.get("completion_tokens") or 0
+    cl = None
     try:
         emit("meta", dict(id=c["id"], title=c["title"], model=MODEL))
-        msgs = c["messages"]; _heal(msgs)
-        state.update(base=len(msgs), merged=bool(msgs and msgs[-1]["role"] == "user"))
+        msgs = c["messages"]; _heal(msgs); state["base"] = len(msgs)
         d = now()
-        blocks = [dict(type="text", text=text), dict(type="text", text=f"(Надіслано {d.strftime('%d.%m.%Y')}, {DAYS[d.weekday()]}, {d.strftime('%H:%M')} за Києвом.)")]
-        if state["merged"]: msgs[-1]["content"].extend(blocks)   # an earlier answer broke off after the tool results
-        else: msgs.append(dict(role="user", content=blocks))
+        msgs.append(dict(role="user", content=[dict(type="text", text=text), dict(type="text", text=f"(Надіслано {d.strftime('%d.%m.%Y')}, {DAYS[d.weekday()]}, {d.strftime('%H:%M')} за Києвом.)")]))
         c["view"].append(dict(role="user", text=text, at=d.strftime("%Y-%m-%d %H:%M")))
         out = dict(role="assistant", text="", tools=[], at=None); state["out"] = out
         c["pending"] = out; save_chat(c, undelete=True)
-        client = anthropic.Anthropic(base_url=os.environ.get("ANTHROPIC_BASE_URL") or None, max_retries=3, timeout=600)
-        served = set(); used = set(); note = ""; bad_json = 0; steps = 0; saved = time.time()
+        cl = httpx.Client(base_url=BASE_URL, headers=_auth(), timeout=httpx.Timeout(600, connect=20))
+        served = set(); used = set(); note = ""; bad_json = 0; steps = 0; webn = 0; saved = time.time()
         while True:
             if stop.is_set(): note = "Зупинено."; break
             if steps >= MAX_STEPS: note = "Забагато кроків в одній відповіді — розбийте запитання на частини або напишіть «продовжуй»."; break
             if steps and cost() >= ANSWER_LIMIT_USD: note = f"Відповідь зупинено: витрати на неї дійшли до ${ANSWER_LIMIT_USD:.0f}. Напишіть «продовжуй» або звузьте запитання."; break
             if steps and month_usage()["usd"] + cost() >= LIMIT_USD: note = f"Відповідь зупинено: вичерпано місячний ліміт ${LIMIT_USD:.0f}."; break
-            steps += 1; step_at = len(out["text"]); tools_at = len(out["tools"]); emit("step", dict(n=steps))
-            # drop_block: a thinking block bound to an older prompt or tool list (a chat from before a deploy) is dropped, not a 400
-            betas = ["server-side-fallback-2026-07-01", "thinking-binding-controls-2026-08-01"]
-            thinking = {"type": "adaptive", "block_binding": {"prefix_mismatch_behavior": "drop_block"}}
-            if _updates["on"]: betas.append("thinking-display-updates-2026-08-18"); thinking["display"] = "updates"
-            kw = dict(model=MODEL, max_tokens=MAX_TOKENS, system=sysp, messages=msgs, tools=TOOLS + [WEB], thinking=thinking,
-                      output_config={"effort": EFFORT}, cache_control={"type": "ephemeral"}, betas=betas, fallbacks="default")
-            r = None; th = None; chars = 0
-            try:
-                with client.beta.messages.stream(**kw) as st:
-                    _live[c["id"]] = st
-                    if stop.is_set(): _cut(st)
-                    try:
-                        for ev in st:
-                            if stop.is_set(): break
-                            if ev.type == "content_block_start":
-                                t = ev.content_block.type
-                                th = "" if t == "thinking" else None
-                                if t == "server_tool_use":
-                                    used.add("web"); out["tools"].append(dict(k="tool", l=LABEL["web_search"])); emit("tool", dict(label=LABEL["web_search"]))
-                                elif t == "text" and out["text"] and not out["text"].endswith("\n\n"):
-                                    out["text"] += "\n\n"; emit("text", dict(t="\n\n"))
-                            elif ev.type == "content_block_delta":
-                                dt = getattr(ev.delta, "type", "")
-                                if dt == "text_delta":
-                                    out["text"] += ev.delta.text; chars += len(ev.delta.text); emit("text", dict(t=ev.delta.text))
-                                    if time.time() - saved > 2: save_chat(c); saved = time.time()   # another tab follows the text
-                                elif dt == "thinking_delta" and th is not None: th += ev.delta.thinking or ""
-                            elif ev.type == "content_block_stop" and th is not None:
-                                if th.strip(): out["tools"].append(dict(k="note", l=th.strip()[:300])); emit("note", dict(t=th.strip()[:300]))
-                                th = None
-                        else:
-                            r = st.get_final_message()
-                    finally:
-                        _live.pop(c["id"], None)
-                        if r is None:   # stopped or broke off: the tokens of this step were still billed (the count may stop at 1: guess)
-                            try:
-                                u = st.current_message_snapshot.usage; acc(u)
-                                us["out"] += max(0, chars // 3 - (getattr(u, "output_tokens", 0) or 0))
-                            except Exception: us["out"] += chars // 3
-                bad_json = 0
-            except ValueError:   # a tool input the SDK could not parse at all: no tool_use id to answer, so ask again (a few times)
-                bad_json += 1
-                out["text"] = out["text"][:step_at]; del out["tools"][tools_at:]; emit("reset", dict(text_at=step_at, tools_at=tools_at))
-                if bad_json > 2: raise
-                continue
-            except anthropic.BadRequestError as e:
-                if _updates["on"] and "display" in str(e).lower() and steps == 1:   # the progress notes are not accepted here: go on without them
-                    _updates["on"] = False; steps -= 1; out["text"] = out["text"][:step_at]; del out["tools"][tools_at:]; emit("reset", dict(text_at=step_at, tools_at=tools_at))
-                    sys.stderr.write(f"ai: thinking updates refused, off: {e}\n"); continue
-                raise
-            except Exception as e:   # after the two above: a parse error or a refused option is handled there
-                if not stop.is_set() or isinstance(e, anthropic.APIStatusError): raise
-                r = None   # the cut stream: «Зупинити»
-            if r is not None and r.stop_reason is None:   # a stream that ended without its end: never keep a half turn (it was billed)
-                acc(r.usage); us["out"] += max(0, chars // 3 - (getattr(r.usage, "output_tokens", 0) or 0)); r = None
-            if r is None:   # the partial text stays on the page, the model's turn is not kept
+            steps += 1; step_at = len(out["text"]); emit("step", dict(n=steps))
+            req = dict(model=MODEL, messages=_wire(sysp, msgs), tools=OAI_TOOLS, stream=True, stream_options={"include_usage": True},
+                       max_completion_tokens=MAX_TOKENS, reasoning_effort=EFFORT, prompt_cache_key=c["id"],
+                       venice_parameters={"include_venice_system_prompt": False, "enable_web_search": "off"})
+            txt, calls, rd, fin, usage, model, cut_off = "", {}, [], None, None, None, False
+            for attempt in range(4):
+                try:
+                    with cl.stream("POST", "/chat/completions", json=req) as r:
+                        if r.status_code != 200:
+                            raw = r.read().decode("utf-8", "replace")
+                            if r.status_code in RETRY and attempt < 3 and not stop.is_set(): time.sleep(3 * (attempt + 1)); continue
+                            raise VeniceError(r.status_code, _err_text(raw))
+                        _live[c["id"]] = r
+                        if stop.is_set(): _cut(r)
+                        try:
+                            for line in r.iter_lines():
+                                if stop.is_set(): break
+                                if not line.startswith("data:"): continue   # «: processing» keepalives
+                                dd = line[5:].strip()
+                                if dd == "[DONE]": break
+                                j = json.loads(dd)
+                                if j.get("error"):
+                                    e = j["error"]; raise VeniceError((e.get("code") if isinstance(e, dict) else None) or 500, _err_text(dd))
+                                model = j.get("model") or model
+                                if j.get("usage"): usage = j["usage"]
+                                for ch in j.get("choices") or []:
+                                    de = ch.get("delta") or {}
+                                    if de.get("content"):
+                                        if not txt and out["text"] and not out["text"].endswith("\n\n"): out["text"] += "\n\n"; emit("text", dict(t="\n\n"))
+                                        txt += de["content"]; out["text"] += de["content"]; emit("text", dict(t=de["content"]))
+                                        if time.time() - saved > 2: save_chat(c); saved = time.time()   # another tab follows the text
+                                    if de.get("reasoning_details"): rd += de["reasoning_details"]
+                                    for tc in de.get("tool_calls") or []:
+                                        k = calls.setdefault(tc.get("index", len(calls)), dict(id="", name="", args=""))
+                                        f = tc.get("function") or {}
+                                        k["id"] = tc.get("id") or k["id"]; k["name"] += f.get("name") or ""; k["args"] += f.get("arguments") or ""
+                                    if ch.get("finish_reason"): fin = ch["finish_reason"]
+                        finally:
+                            _live.pop(c["id"], None)
+                    break
+                except VeniceError: raise
+                except Exception as e:
+                    if stop.is_set(): cut_off = True; break   # the cut socket: «Зупинити»
+                    if type(e).__name__ in ("ConnectError", "ConnectTimeout") and attempt < 3 and not txt and not calls: time.sleep(3 * (attempt + 1)); continue
+                    if txt or calls: cut_off = True; break   # broke off mid-answer: what came stays on the page
+                    raise
+            if usage: acc(usage)
+            if cut_off or fin is None or stop.is_set():   # stopped or broke off: the step was billed — guess it if no usage came; the turn is not kept
+                if not usage: us["out"] += len(txt) // 3 + sum(len(k["args"]) for k in calls.values()) // 3; us["cr"] += len(json.dumps(req["messages"], ensure_ascii=False)) // 4
                 note = "Зупинено." if stop.is_set() else "Відповідь обірвалася. Напишіть «продовжуй» або спробуйте ще раз."; break
-            acc(r.usage); served.add(r.model)
-            tr = getattr(r, "input_transformations", None)
-            if tr: sys.stderr.write(f"ai: chat {c['id']}: input_transformations {json.dumps([getattr(x, 'model_dump', lambda: x)() for x in tr], ensure_ascii=False, default=str)[:500]}\n")
-            content = _echo([_dump(b) for b in r.content])
-            if content: msgs.append(dict(role="assistant", content=content))
-            sr = r.stop_reason
-            if sr == "pause_turn": save_chat(c); continue
-            uses = [b for b in content if b.get("type") == "tool_use"]
-            if sr == "tool_use" and uses:
+            served.add(model or MODEL)
+            tcs = [calls[k] for k in sorted(calls)]
+            am = dict(role="assistant", content=txt or None)
+            if tcs: am["tool_calls"] = [dict(id=t["id"] or "call_" + secrets.token_hex(8), type="function", function=dict(name=t["name"], arguments=t["args"] or "{}")) for t in tcs]
+            if rd: am["reasoning_details"] = _merge_rd(rd)
+            if txt or tcs: msgs.append(am)
+            if tcs and fin in ("tool_calls", "stop", "function_call"):
                 interim = out["text"][step_at:].strip()
                 if interim:   # «Зараз подивлюся…» before the tools: a status line, not a part of the answer
                     out["text"] = out["text"][:step_at].rstrip(); out["tools"].append(dict(k="note", l=interim[:300])); emit("interim", dict(t=interim[:300]))
-                res = []
-                for b in uses:
-                    try: lb = label(b["name"], b.get("input"))
-                    except Exception: lb = LABEL.get(b["name"], b["name"])
-                    v = SRC.get(b["name"], b["name"]); used.update(v if isinstance(v, tuple) else (v,))
-                    out["tools"].append(dict(k="tool", l=lb, p=_params(b.get("input")))); emit("tool", dict(label=lb, p=_params(b.get("input"))))
-                    res.append(run_tool(b))
-                msgs.append(dict(role="user", content=res)); save_chat(c)
+                bad_any = False
+                for w in am["tool_calls"]:
+                    name, raw = w["function"]["name"], w["function"]["arguments"]
+                    try:
+                        a = json.loads(raw); bad = None if isinstance(a, dict) else "Аргументи мають бути об’єктом JSON."
+                    except ValueError as e: a, bad = None, f"INVALID_JSON: {e}. Надішли виклик ще раз з коректним JSON."
+                    bad_any = bad_any or bool(bad)
+                    if name == "web_search" and not bad:
+                        if webn >= WEB_MAX: bad = f"Ліміт пошуків в інтернеті на одну відповідь ({WEB_MAX}) вичерпано — відповідай з того, що вже знайдено."
+                        else: webn += 1; us["web"] += 1
+                    try: lb = label(name, a if isinstance(a, dict) else {})
+                    except Exception: lb = LABEL.get(name, name)
+                    v = SRC.get(name, name); used.update(v if isinstance(v, tuple) else (v,))
+                    out["tools"].append(dict(k="tool", l=lb, p=_params(a))); emit("tool", dict(label=lb, p=_params(a)))
+                    msgs.append(run_tool(dict(id=w["id"], name=name, input=a if isinstance(a, dict) else None, bad=bad, raw=raw)))
+                bad_json = bad_json + 1 if bad_any else 0
+                if bad_json > 2: raise RuntimeError("модель тричі поспіль надіслала невалідні аргументи інструмента")
+                save_chat(c)
                 continue
-            if uses:   # cut off mid-call (max_tokens, refusal): run nothing, answer each call so the history stays valid
-                msgs.append(dict(role="user", content=[dict(type="tool_result", tool_use_id=b["id"], is_error=True, content="Не виконано: відповідь обірвалася.") for b in uses]))
-            if sr == "max_tokens": note = "Відповідь обірвалася на ліміті довжини. Напишіть «продовжуй» або звузьте запитання."
-            elif sr == "refusal": note = "Модель відмовилася відповідати на це запитання."
-            elif sr not in ("end_turn", "stop_sequence", "tool_use"): note = f"Відповідь зупинилася: {sr}."
+            if tcs:   # cut off mid-call (the length limit, a refusal): run nothing, answer each call so the history stays valid
+                msgs.extend(dict(role="tool", tool_call_id=w["id"], content="Не виконано: відповідь обірвалася.") for w in am["tool_calls"])
+            if fin == "length": note = "Відповідь обірвалася на ліміті довжини. Напишіть «продовжуй» або звузьте запитання."
+            elif fin in ("content_filter", "refusal"): note = "Модель відмовилася відповідати на це запитання."
+            elif fin not in ("stop", "end_turn", "tool_calls"): note = f"Відповідь зупинилася: {fin}."
             break
         if note:
             add = ("\n\n" if out["text"] else "") + "_" + note + "_"; out["text"] += add; emit("text", dict(t=add))
@@ -702,27 +774,16 @@ def ask(body, emit):
         out.update(at=now().strftime("%Y-%m-%d %H:%M"), usd=round(usd, 3), models=sorted(served), sources=src, stopped=note == "Зупинено.")
         c.pop("pending", None); c["view"].append(out); save_chat(c)
         emit("done", dict(usd=round(usd, 3), models=sorted(served), sources=src, at=out["at"], month=month_usage()))
-    except anthropic.APIError as e:
-        sys.stderr.write(f"ai: {type(e).__name__}: {e}\n")
-        low = str(e).lower()
-        kinds = [(anthropic.AuthenticationError, "Ключ Anthropic API не підходить — перевірте ANTHROPIC_API_KEY на Railway."),
-                 (anthropic.PermissionDeniedError, "Ключ Anthropic API не має доступу до цієї моделі."),
-                 (anthropic.RateLimitError, "Anthropic API зараз перевантажений або вичерпано ліміт запитів — спробуйте за хвилину."),
-                 (anthropic.APITimeoutError, "Anthropic API не відповів вчасно — спробуйте ще раз."),
-                 (anthropic.APIConnectionError, "Не вдалося з’єднатися з Anthropic API — спробуйте ще раз.")]
-        if getattr(anthropic, "OverloadedError", None): kinds.insert(0, (anthropic.OverloadedError, "Anthropic API зараз перевантажений — спробуйте за хвилину."))
-        msg = next((m for k, m in kinds if isinstance(e, k)), None)
-        if not msg and "overloaded" in low: msg = "Anthropic API зараз перевантажений — спробуйте за хвилину."
-        if not msg and "credit balance" in low: msg = "На рахунку Anthropic API закінчилися кошти (Console → Billing)."
-        if not msg and ("retention" in low or "zero data" in low): msg = "Модель потребує 30-денного зберігання даних в організації Anthropic. Змініть налаштування в Console або задайте AI_MODEL=claude-opus-5-5 на Railway."
-        if not msg and isinstance(e, anthropic.InternalServerError): msg = "Anthropic API тимчасово недоступний — спробуйте ще раз за хвилину."
-        _fail(c, state, msg or f"Помилка Anthropic API: {str(e)[:300]}", emit)
+    except VeniceError as e:
+        sys.stderr.write(f"ai: Venice {e.status}: {e}\n")
+        _fail(c, state, _venice_msg(e), emit)
     except Exception as e:
         sys.stderr.write(f"ai: {type(e).__name__}: {e}\n")
-        net = type(e).__name__ in ("RemoteProtocolError", "ReadError", "ReadTimeout", "ConnectError", "WriteError", "ConnectTimeout")
-        _fail(c, state, "З’єднання з Anthropic API обірвалося — спробуйте ще раз." if net else f"Внутрішня помилка: {type(e).__name__}: {str(e)[:200]}", emit)
+        net = type(e).__name__ in NET
+        _fail(c, state, "З’єднання з Venice обірвалося — спробуйте ще раз." if net else f"Внутрішня помилка: {type(e).__name__}: {str(e)[:200]}", emit)
     finally:
         _record(us, cost(), rec)   # a broken-off answer is paid for too
+        if cl: cl.close()
         stop.clear(); lock.release()
 
 
@@ -881,7 +942,7 @@ function drawList(){const t=S.list.find(c=>c.id===S.id);document.getElementById(
   document.getElementById('list').innerHTML=tst+(S.list.length?S.list.map(c=>'<div class="it'+(c.id===S.id?' on':'')+'"><a href="'+Q('/ai','chat='+c.id)+'" onclick="event.preventDefault();openChat(\''+c.id+'\')"><span title="'+esc(c.title)+'">'+esc(c.title)+'</span>'+(c.busy?'<i class="b">відповідає</i>':'<i>'+esc(c.updated.slice(8,10)+'.'+c.updated.slice(5,7)+(dup[c.title]>1?' '+c.updated.slice(11,16):''))+'</i>')+'</a><button title="Прибрати зі списку" aria-label="Прибрати розмову «'+esc(c.title)+'»" onclick="del(\''+c.id+'\')">×</button></div>').join(''):'<div style="padding:8px 10px;color:var(--muted);font-size:13.5px">Розмов ще немає.</div>')}
 function hello(){const el=document.getElementById('inner');
   el.innerHTML='<div class="hello"><h1>ІІ-маркетолог</h1><p>Питайте про продажі, товари й узори, канали, партнерів, клієнтів, свята, бюджет і рекламу. Він сам дивиться цифри в KeyCRM, каталозі сайту, Google Analytics, бюджеті й B2B-звіті, порівнює з минулим роком і пропонує, що робити.</p>'
-   +(S.configured?'':'<div class="off"><b>Ще не підключений.</b> Потрібен ключ Anthropic API у змінних Railway сервісу deck-editor (ANTHROPIC_API_KEY). Після цього сторінка запрацює без перезапуску.</div>')
+   +(S.configured?'':'<div class="off"><b>Ще не підключений.</b> Потрібен ключ Venice у змінних Railway сервісу deck-editor (VENICE_API_KEY). Після цього сторінка запрацює без перезапуску.</div>')
    +'<div class="sugg">'+SUG.map((s,i)=>'<button onclick="pick('+i+')"><b>'+esc(s[0])+'</b>'+esc(s[1])+'</button>').join('')+'</div><p class="src">Він лише читає дані: ціни, бюджет і рекламу не змінює. Персональних даних покупців не бачить. Відповідь може помилятися — перевіряйте цифри перед рішенням.</p></div>'}
 function pick(i){const q=document.getElementById('q');q.value=SUG[i][1];grow();send()}
 function bubbleU(t){return '<div class="u"><div>'+esc(t)+'</div></div>'}

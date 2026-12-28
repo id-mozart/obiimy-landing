@@ -51,7 +51,7 @@ h3{font-weight:500;font-size:18px;margin:22px 0 8px}p{margin:0 0 10px}.sub{color
 table{width:100%;border-collapse:collapse}th,td{padding:7px 10px;border-top:1px solid var(--line);text-align:left;font-size:13.5px;white-space:nowrap;vertical-align:top}
 th{border-top:0;color:var(--muted);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.04em;white-space:normal;vertical-align:bottom;position:sticky;top:0;background:#fff;z-index:1}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}.mo{display:none!important}@media(max-width:700px){.mo{display:block!important}}td.name{white-space:normal;min-width:170px}td.wrap{white-space:normal;min-width:200px;color:var(--muted)}
-tr.tot td{font-weight:500;background:#fbf9f5}tr.muted td{color:var(--muted)}tr.muted .up,tr.muted .dn{color:inherit}tr.hot td{background:#fff8e1}
+th.srt{cursor:pointer;user-select:none;-webkit-user-select:none}th.srt:hover{color:var(--ink)}th.srt:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}th.srt::after{content:'';display:inline-block;width:1em;text-align:center;opacity:.45}th.srt:hover::after{content:'↕'}th[aria-sort=descending]::after,th[aria-sort=descending]:hover::after{content:'↓';opacity:1}th[aria-sort=ascending]::after,th[aria-sort=ascending]:hover::after{content:'↑';opacity:1}tr.tot td{font-weight:500;background:#fbf9f5}tr.muted td{color:var(--muted)}tr.muted .up,tr.muted .dn{color:inherit}tr.hot td{background:#fff8e1}
 tr.grp td{background:#f4efe6;font-weight:500;font-size:13px;padding-top:9px}td .nt{display:block;font-size:12.5px;color:var(--muted);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}td .nt.w{white-space:normal;overflow:visible}td .nt.dn{color:var(--bad)}th .nt{display:block;font-size:11px;font-weight:400;text-transform:none;letter-spacing:0;margin-top:1px}
 .box td:first-child{white-space:normal}
 .bar{position:relative;height:6px;border-radius:4px;background:#efe9df;min-width:90px;margin-top:7px}.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--ink)}
@@ -224,7 +224,7 @@ function render(d){
   // site
   const cc=d.cancels.cur,cpc=d.cancels.prev,dc=d.discounts.cur,dpv=d.discounts.prev,um=Math.max(1,...d.utm.map(u=>u.revenue)),ut=d.utm.reduce((s,u)=>s+u.revenue,0);
   h+='<h2 id="site">Сайт: звідки замовлення, знижки, скасування</h2><div class="two">'
-    +'<div class="box"><h3>Звідки прийшли замовлення</h3><p class="note" style="margin:0 0 6px">UTM-мітки замовлення в KeyCRM (перший візит, який записав Хорошоп), не модель атрибуції GA4.</p><table><tbody>'+d.utm.map(u=>'<tr><td class="name">'+esc(u.name)+bar(u.revenue,um)+'</td><td class="num">'+n0(u.orders)+'</td><td class="num">'+gr(u.revenue)+'</td><td class="num">'+sh(u.revenue,ut)+'</td></tr>').join('')+'</tbody></table></div>'
+    +'<div class="box"><h3>Звідки прийшли замовлення</h3><p class="note" style="margin:0 0 6px">UTM-мітки замовлення в KeyCRM (перший візит, який записав Хорошоп), не модель атрибуції GA4.</p><table><thead><tr><th>Мітка</th><th class="num">Замовл.</th><th class="num">Сума</th><th class="num">Частка</th></tr></thead><tbody>'+d.utm.map(u=>'<tr><td class="name">'+esc(u.name)+bar(u.revenue,um)+'</td><td class="num">'+n0(u.orders)+'</td><td class="num">'+gr(u.revenue)+'</td><td class="num">'+sh(u.revenue,ut)+'</td></tr>').join('')+'</tbody></table></div>'
     +'<div class="box"><h3>Скасовані замовлення сайту</h3><table><tbody>'
       +'<tr><td>Усього замовлень сайту</td><td class="num">'+n0(cc.all)+'</td><td class="num note">'+P+': '+n0(cpc.all)+'</td></tr>'
       +'<tr><td>Скасовано</td><td class="num">'+n0(cc.cancelled)+' · '+sh(cc.cancelled,cc.all)+'</td><td class="num note">'+n0(cpc.cancelled)+' · '+sh(cpc.cancelled,cpc.all)+'</td></tr>'
@@ -246,7 +246,7 @@ function render(d){
       +'</tbody></table><p class="note">Оплата при отриманні по кварталах '+Y+' — частка замовлень і скільки з них скасовано: '+pk.quarters.map(q=>RN[q.q-1]+' — '+sh(q.cod_share,1)+' і '+(q.cod_cancel==null?'—':sh(q.cod_cancel,1))).join('; ')+'. Онлайн-оплата: скасовано '+pk.quarters.map(q=>q.online_cancel==null?'—':sh(q.online_cancel,1)).join(', ')+'.</p></div>'
       +'<div class="box"><h3>Час замовлення</h3><table><thead><tr><th>Коли оформили</th><th class="num">Замовл.</th><th class="num">Скас.</th></tr></thead><tbody>'
       +hb.map(b=>{const p=hp[b.key]||{orders:0,cancelled:0};return '<tr><td class="name">'+esc(b.name)+'<span class="nt w">при отриманні — '+sh(b.cod_cancelled,b.cod)+' скасовано, онлайн — '+sh(b.online_cancelled,b.online)+'</span></td><td class="num">'+n0(b.orders)+'</td><td class="num">'+n0(b.cancelled)+'<span class="nt">'+sh(b.cancelled,b.orders)+'</span><span class="nt">'+P+': '+sh(p.cancelled,p.orders)+'</span></td></tr>'}).join('')
-      +'</tbody></table><h3>Продажі сайту за днями тижня</h3><table><tbody>'+wd.map((v,i)=>'<tr><td class="name">'+WD[i]+bar(v,wmx)+'</td><td class="num">'+gr(v)+'</td></tr>').join('')+'</tbody></table></div></div>';
+      +'</tbody></table><h3>Продажі сайту за днями тижня</h3><table><thead><tr><th>День</th><th class="num">Сума</th></tr></thead><tbody>'+wd.map((v,i)=>'<tr><td class="name">'+WD[i]+bar(v,wmx)+'</td><td class="num">'+gr(v)+'</td></tr>').join('')+'</tbody></table></div></div>';
   }else h+='<h2 id="pay">Оплата: як платять на сайті й коли скасовують</h2><p class="sub">Спосіб оплати й місто доставки ще завантажуються з KeyCRM — оновіть сторінку за кілька хвилин.</p>';
   // the basket
   if(d.basket){const bk=d.basket.cur,bp=d.basket.prev;
@@ -275,13 +275,14 @@ function render(d){
   h+='<h2 id="holidays">Свята: роздріб в Україні</h2><p class="sub">Сайт, шоурум, особисті й лендинг за ті самі вікна перед святом у '+Y+' і '+P+'. Дату Дня матері й Чорної п’ятниці рахуємо за календарем кожного року.</p><div class="card"><table><thead><tr><th>Свято</th><th class="opt">Вікно '+Y+'</th><th class="num">Сума '+Y+'</th><th class="opt">Вікно '+P+'</th><th class="num">Сума '+P+'</th><th class="num">Зміна</th></tr></thead><tbody>'
     +d.holidays.map(x=>'<tr><td class="name">'+esc(x.name)+'<span class="nt mo">'+fd(x.start).slice(0,5)+' — '+fd(x.end).slice(0,5)+'</span></td><td class="opt">'+fd(x.start).slice(0,5)+' — '+fd(x.end).slice(0,5)+'</td><td class="num">'+gr(x.revenue)+'</td><td class="opt">'+fd(x.prev_start).slice(0,5)+' — '+fd(x.prev_end).slice(0,5)+'</td><td class="num">'+gr(x.prev_revenue)+'</td><td class="num">'+pc(x.revenue,x.prev_revenue)+'</td></tr>').join('')+'</tbody></table></div>';
   // international
-  h+='<h2 id="intl">Закордон: що купують на Etsy і Shopify</h2><p class="sub">Сума рядків товарів Etsy (ETSY_NEW) і Shopify у гривнях за курсом НБУ.</p><div class="two"><div class="box"><h3>Категорії</h3><table><tbody>'+d.intl.cats.map(c=>'<tr><td>'+esc(c[0])+'</td><td class="num">'+gr(c[1])+'</td></tr>').join('')+'</tbody></table></div><div class="box"><h3>Узори</h3><table><tbody>'+d.intl.prints.map(c=>'<tr><td>'+esc(c[0])+'</td><td class="num">'+gr(c[1])+'</td></tr>').join('')+'</tbody></table><p class="note">'+gr(d.intl.no_print)+' — рядки Etsy без узору в назві (англійські заголовки).</p></div></div>';
+  h+='<h2 id="intl">Закордон: що купують на Etsy і Shopify</h2><p class="sub">Сума рядків товарів Etsy (ETSY_NEW) і Shopify у гривнях за курсом НБУ.</p><div class="two"><div class="box"><h3>Категорії</h3><table><thead><tr><th>Категорія</th><th class="num">Сума</th></tr></thead><tbody>'+d.intl.cats.map(c=>'<tr><td>'+esc(c[0])+'</td><td class="num">'+gr(c[1])+'</td></tr>').join('')+'</tbody></table></div><div class="box"><h3>Узори</h3><table><thead><tr><th>Узор</th><th class="num">Сума</th></tr></thead><tbody>'+d.intl.prints.map(c=>'<tr><td>'+esc(c[0])+'</td><td class="num">'+gr(c[1])+'</td></tr>').join('')+'</tbody></table><p class="note">'+gr(d.intl.no_print)+' — рядки Etsy без узору в назві (англійські заголовки).</p></div></div>';
   // stock
   h+='<h2 id="stock">Де лежить товар зараз</h2><p class="sub">Залишки KeyCRM за складами на зараз, у роздрібних цінах останнього продажу артикула. Партнерські склади — товар на полицях партнерів.</p><div id="stk" class="card"><div class="ld" style="padding:14px">Читаю залишки…</div></div><h3 id="stockcat">Запас за категоріями</h3><div id="stkc" class="card"><div class="ld" style="padding:14px">Рахую…</div></div>'
     +'<h3 id="reorder">Що закінчується</h3><p class="sub">Артикули, що продаються, поруч із залишком: продано за останні 90 днів (усі канали, крім корпоративних — їх шиють під замовлення), скільки той самий артикул продався торік за наступні 90 днів (сезон, що попереду), і на скільки тижнів вистачить нашого складу за нинішнім темпом. У швачок — готові вироби або заготовки: KeyCRM цього не розрізняє.</p>'
     +'<div class="seg" id="rseg"><button aria-pressed="true" data-f="risk">Закінчується</button><button aria-pressed="false" data-f="dead">Лежить без продажів</button></div><div id="rtab" class="card"><div class="ld" style="padding:14px">Рахую…</div></div>';
   // how
   h+='<h2 id="how">Як рахуємо</h2><ul class="how">'
+    +'<li><b>Сортування</b> — натисніть на заголовок стовпця: числа — від більшого, дати — від найновішої, текст — за абеткою; ще раз — навпаки. Рядки «Разом» лишаються внизу. Таблиця, показана частково, спершу розкривається повністю.</li>'
     +'<li><b>Спосіб оплати, місто, час</b> — з оплат і доставки замовлення в KeyCRM: «оплата при отриманні» — післяплата або картка на Новій пошті; місто — з адреси доставки; час — час оформлення за Києвом.</li>'
     +'<li><b>Продаж</b> — замовлення KeyCRM каналу продажу, крім групи статусів «Скасовані» (скасовані, дублі, недодзвони, повернення). Дата — дата замовлення за Києвом.</li>'
     +'<li><b>Сума</b> — сума замовлення (товари мінус знижка плюс доставка й податок Etsy). У таблицях товарів і узорів — сума рядків мінус частка знижки замовлення, без доставки.</li>'
@@ -408,6 +409,55 @@ function chart(d){
   svg.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hide()});
   if(!window._chartDoc){window._chartDoc=1;document.addEventListener('pointerdown',e=>{const c=document.getElementById('mchart');if(c&&!c.contains(e.target)){const tp=c.querySelector('#mtip'),gl=c.querySelector('#mguide');if(tp)tp.style.display='none';if(gl)gl.style.display='none'}});addEventListener('scroll',()=>{const c=document.getElementById('mchart');const tp=c&&c.querySelector('#mtip');if(tp&&matchMedia('(hover:none)').matches)tp.style.display='none'},{passive:true})}
 }
+
+
+// Sorting (28.12.2026, the owner: «во всех таблицах сделай возможность сортировки»): a click (or Enter) on a column head sorts its table —
+// numbers from the biggest, text А–Я, a second click the other way. Totals (tr.tot) stay at the bottom and muted rows (not sales) below
+// the rest; group lines (tr.grp) that carry numbers move with their rows, header-only group lines keep their place and their rows are
+// sorted inside. A table shown in part («Показати всі») is opened in full first. A table drawn again (a filter, a year) keeps its sort.
+const SORTS={};
+function cellAt(tr,col){let i=0;for(const td of tr.cells){const n=td.colSpan||1;if(col<i+n)return n>1?null:td;i+=n}return null}
+function sval(td,num){
+  if(!td)return null;const c=td.cloneNode(true);c.querySelectorAll('.rk,.nt,.chip,.u').forEach(e=>e.remove());
+  const t=c.textContent.replace(/[\u00a0\u202f]/g,' ').replace(/\s+/g,' ').trim();
+  if(!num&&(!t||/^[—–-]$/.test(t)))return null;if(!num&&/^раніше/i.test(t))return '0000';   // «раніше» in a date column: before the data starts
+  if(!num){const d=t.match(/^(\d{2})\.(\d{2})(?:\.(\d{4}))?/);return d?(d[3]||'0000')+d[2]+d[1]+t.slice(d[0].length):(t||null)}   // dates: by the date, not by the day
+  if(!t||/^[—–-]$/.test(t))return null;if(/^нов/i.test(t))return Infinity;if(/^<\s*1/.test(t))return 0.5;
+  const x=t.match(/^×\s*(\d+(?:[.,]\d+)?)/);if(x)return (parseFloat(x[1].replace(',','.'))-1)*100;
+  const m=t.match(/([−+-]?)\s*(\d[\d ]*(?:[.,]\d+)?)\s*(млн|тис)?/);if(!m)return null;
+  let v=parseFloat(m[2].replace(/ /g,'').replace(',','.'));if(m[1]==='−'||m[1]==='-')v=-v;if(m[3]==='млн')v*=1e6;else if(m[3]==='тис')v*=1e3;return v}
+function scmp(a,b,num,dir){if(a==null&&b==null)return 0;if(a==null)return 1;if(b==null)return -1;return dir*(num?(a<b?-1:a>b?1:0):a.localeCompare(b,'uk',{numeric:true,sensitivity:'base'}))}
+function sortTable(tb,col,dir){
+  const hr=tb.tHead&&tb.tHead.rows[tb.tHead.rows.length-1];if(!hr)return;const th=cellAt(hr,col);const num=!!th&&th.classList.contains('num');
+  hr.querySelectorAll('th').forEach(h=>h.removeAttribute('aria-sort'));if(th)th.setAttribute('aria-sort',dir>0?'ascending':'descending');
+  const key=r=>sval(cellAt(r,col),num);
+  const order=rs=>{const st=x=>x.map(r=>[r,key(r)]).sort((p,q)=>scmp(p[1],q[1],num,dir)).map(p=>p[0]);
+    const fix=rs.filter(r=>r.querySelector('td.note[colspan]')),mu=rs.filter(r=>r.classList.contains('muted')&&!fix.includes(r)),a=rs.filter(r=>!fix.includes(r)&&!mu.includes(r));
+    return [...st(a),...st(mu),...fix]};
+  for(const body of tb.tBodies){
+    const rows=[...body.rows];if(rows.length<2)continue;
+    const tot=rows.filter(r=>r.classList.contains('tot')),segs=[{head:null,rows:[]}];
+    for(const r of rows){if(r.classList.contains('tot'))continue;if(r.classList.contains('grp'))segs.push({head:r,rows:[]});else segs[segs.length-1].rows.push(r)}
+    const lead=segs.shift(),gs=segs;
+    if(gs.length&&gs.every(g=>cellAt(g.head,col)))gs.sort((p,q)=>scmp(key(p.head),key(q.head),num,dir));
+    const out=[...order(lead.rows)];for(const g of gs)out.push(g.head,...order(g.rows));out.push(...tot);
+    out.forEach(r=>body.appendChild(r));
+  }
+  tb.dataset.sorted=col+':'+dir}
+function tkey(tb){const box=tb.closest('[id]');return (box?box.id:'')+'#'+[...(box||document).querySelectorAll('table')].indexOf(tb)}
+function onSort(th){
+  const tb=th.closest('table'),tr=th.parentElement;let col=0;for(const h of tr.cells){if(h===th)break;col+=h.colSpan||1}
+  const date=[...tb.tBodies[0]?.rows||[]].slice(0,20).some(r=>{const td=cellAt(r,col);return !!td&&/^\d{2}\.\d{2}/.test(td.textContent.trim())});
+  const k=tkey(tb),was=SORTS[k],num=th.classList.contains('num'),dir=was&&was.col===col?-was.dir:(num||date?-1:1);SORTS[k]={col,dir};   // numbers and dates: the biggest and the newest first
+  const more=tb.nextElementSibling;
+  if(more&&more.matches('button.more')){more.click();prep()}else sortTable(tb,col,dir)}
+function prep(){document.querySelectorAll('main table').forEach(tb=>{
+  if(!tb.tHead)return;
+  if(!tb.dataset.sp){tb.dataset.sp=1;const hr=tb.tHead.rows[tb.tHead.rows.length-1];[...hr.cells].forEach(h=>{if(h.textContent.trim()){h.classList.add('srt');h.tabIndex=0}})}
+  const s=SORTS[tkey(tb)];if(s&&tb.dataset.sorted!==s.col+':'+s.dir)sortTable(tb,s.col,s.dir)})}
+document.addEventListener('click',e=>{const th=e.target.closest('main table th.srt');if(th)onSort(th)});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const th=e.target.closest&&e.target.closest('main table th.srt');if(th){e.preventDefault();onSort(th)}});
+let _sp=false;new MutationObserver(()=>{if(_sp)return;_sp=true;requestAnimationFrame(()=>{_sp=false;prep()})}).observe(document.querySelector('main'),{childList:true,subtree:true});
 
 load();
 </script></body></html>"""

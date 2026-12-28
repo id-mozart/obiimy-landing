@@ -372,10 +372,12 @@ def faux_20261222():
     right after the print collections, with the settings of Bestsellers. The menus — Catalog and Collections of the main menu,
     the footer catalog — are store data, not theme files: set through the Admin API (menuUpdate), see README.
     The client renamed the collection «Lightweight Scarves» the same evening (handle unchanged); menu items and this title
-    keep their own text, so both were renamed by hand."""
+    keep their own text, so both were renamed by hand.
+    28.12.2026 (the client: «поменяем и урл тоже на новый», the line is OBIIMY Light): the row shows obiimy-light; faux-silk-scarves
+    (the same 16 products) is off the online store and /collections/faux-silk-scarves redirects to /collections/obiimy-light."""
     p = WORK / "templates/index.json"; head, d = jload(p); S = d["sections"]
     sec = json.loads(json.dumps(S["featured_collection_QNLK4h"])); sec.pop("name", None)
-    sec["settings"].update(collection="faux-silk-scarves", title="Lightweight Scarves", products_to_show=4, show_view_all=True,
+    sec["settings"].update(collection="obiimy-light", title="Lightweight Scarves", products_to_show=4, show_view_all=True,
                           image_ratio="square")   # flat packshots on white: a 4:5 frame left an empty band above them
     S["obi_faux"] = sec
     o = [k for k in d["order"] if k != "obi_faux"]; o.insert(o.index("collection_list_prints") + 1, "obi_faux"); d["order"] = o

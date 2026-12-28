@@ -216,3 +216,25 @@
 /* text links without arrows: one unbroken line under the words */
 .collection__view-all .button::after { display: none !important; }
 .obi-cols__all > span[aria-hidden="true"], .obi-story__link > span[aria-hidden="true"] { display: none; }
+
+/* ---------- 2b. Menu legibility (28.12.2026, the client: «чуть-чуть увеличь контрастность и читабельность меню») ----------
+   Only the menu (the filters and buttons keep --obi-ui): the words a step larger, a little less spaced, in the medium face
+   (Assistant 500, added in layout/theme.liquid by menu_20261228() in shop_build.py — before, only 400 and 700 were loaded);
+   the grey second-level words darker (#121212 at 58 % on white is about 4 : 1, at 78 % about 8 : 1). */
+:root { --obi-nav: 1.2rem; --obi-nav-track: .14em; }
+@media screen and (min-width: 990px) {
+  .obi-nav .header__menu-item, .obi-nav .header__menu-item span { font-size: var(--obi-nav); letter-spacing: var(--obi-nav-track); font-weight: 500; }
+  .obi-search-label { font-size: var(--obi-nav); letter-spacing: var(--obi-nav-track); font-weight: 500; }
+}
+@media screen and (min-width: 990px) and (max-width: 1359px) {
+  .obi-nav .header__menu-item, .obi-nav .header__menu-item span { font-size: 1.15rem; letter-spacing: .12em; }
+}
+.currency-converter, .currency-converter * { font-size: var(--obi-nav) !important; letter-spacing: var(--obi-nav-track); font-weight: 500; color: rgb(var(--obi-ink)) !important; }
+.header__icon--cart .cart-count-bubble { font-size: var(--obi-nav); font-weight: 500; }
+.obi-mega__link { font-size: var(--obi-nav); letter-spacing: var(--obi-nav-track); font-weight: 500; }
+.obi-mega__all .obi-mega__link { color: rgba(var(--obi-ink), .75); }
+.obi-mega__sublink { font-size: 1.1rem; letter-spacing: .13em; color: rgba(var(--obi-ink), .78); }
+.obi-mega__sublink:hover, .obi-mega__sublink.is-active { color: rgb(var(--obi-ink)); }
+.obi-mega__cap { font-size: 1.15rem; letter-spacing: .16em; font-weight: 500; }
+.menu-drawer .menu-drawer__menu-item { font-size: 1.45rem; letter-spacing: .14em; font-weight: 500; color: rgb(var(--obi-ink)); }
+.menu-drawer .menu-drawer__submenu .menu-drawer__menu-item { font-size: 1.4rem; }

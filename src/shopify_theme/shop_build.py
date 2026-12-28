@@ -94,6 +94,7 @@ def build():
     premium_20261221()
     luxe_20261222()
     faux_20261222()
+    menu_20261228()
     return WORK
 
 def fill_reviews(sec, extra):
@@ -365,6 +366,19 @@ def luxe_20261222():
                 if cols: st["columns_desktop"] = cols
         assert n, f
         jsave(p, head, d)
+
+def menu_20261228():
+    """The menu a little darker and easier to read (28.12.2026, the client: «чуть-чуть увеличь контрастность и читабельность
+    меню»). The body font (Assistant) was loaded in 400 and 700 only, so a 500 or 600 rule fell back to one of those; the
+    medium and semi-bold faces are added here (font_modify gives nothing where the library has no such weight, and then
+    nothing is printed). The menu rules themselves are in assets/obiimy-luxe.css («2b. Menu legibility»)."""
+    p = WORK / "layout/theme.liquid"; s = rd(p)
+    s = once(s, "      {{ body_font_bold | font_face: font_display: 'swap' }}\n",
+             "      {{ body_font_bold | font_face: font_display: 'swap' }}\n"
+             "      {%- assign obi_font_500 = settings.type_body_font | font_modify: 'weight', '500' -%}{%- if obi_font_500 -%}{{ obi_font_500 | font_face: font_display: 'swap' }}{%- endif -%}\n"
+             "      {%- assign obi_font_600 = settings.type_body_font | font_modify: 'weight', '600' -%}{%- if obi_font_600 -%}{{ obi_font_600 | font_face: font_display: 'swap' }}{%- endif -%}\n",
+             "layout menu font weights")
+    wr(p, s)
 
 def faux_20261222():
     """22.12.2026 (the client: «у нас новая коллекция … её надо на шопифай везде вывести»): the collection «Faux Silk Scarves»

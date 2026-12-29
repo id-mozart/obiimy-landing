@@ -1,0 +1,78 @@
+{%- comment -%}
+  «Six ways to wear it» — a card of line drawings in the product gallery, as dar Grana shows one (29.12.2026, the client: «для наших
+  товаров надо сгенерировать вот такие же карточки и показывать в карточках товаров»). Our own drawings (ads/howto: the icons drawn
+  by an image model in one line style, the card laid out in the store's type), one card per size: the size picked on the page
+  decides it — 17″ / 22″ / 26″ / 35″ / 39″ scarves, 33″ / 39″ / 55″ twillies, 17″ pocket squares. Files obiimy-howto-<key>.jpg
+  (1600 × 2000, their alt lists the six ways; -sq.jpg 1600 × 1600 for galleries with square frames on phones). A tap opens it
+  larger over the page (obiimy-shop.js howtoZoom). The card names no material: the Obiimy Light twillies are not silk.
+  It stands in the gallery after the third photo (as dar Grana's), or last when there are fewer. Its data-media-id carries the
+  card's key, so Dawn's variant switch (product-info.js updateMedia) swaps it for the new size's card; obiimy-shop.js howtoSwap
+  does it when the new variant has no photo of its own.
+  Usage: {% render 'obiimy-howto-slide', product: product, section_id: section.id %}
+{%- endcomment -%}
+{%- liquid
+  assign v = product.selected_or_first_available_variant
+  assign sz = ''
+  for o in product.options_with_values
+    assign on = o.name | downcase | remove: ':' | strip
+    if on == 'size'
+      assign sz = v.options[forloop.index0]
+    endif
+  endfor
+  assign n = sz | split: '"' | first | split: '″' | first | split: 'x' | first | strip
+  assign key = ''
+  case product.type
+    when 'Scarf', 'Scarf 2D'
+      if n == '17' or n == '22' or n == '26' or n == '35' or n == '39'
+        assign key = 'sq' | append: n
+      endif
+    when 'Twilly'
+      if n == '33' or n == '39' or n == '55'
+        assign key = 'tw' | append: n
+      endif
+    when 'Pocket square'
+      if n == '17'
+        assign key = 'ps17'
+      endif
+  endcase
+  comment
+    the double-sided pocket squares are typed «Scarf 2D»; their handle says what they are
+  endcomment
+  if product.handle contains 'pocket-square'
+    if n == '17'
+      assign key = 'ps17'
+    endif
+  endif
+  if key != ''
+    assign file = 'obiimy-howto-' | append: key | append: '.jpg'
+    assign card = images[file]
+    comment
+      where the gallery's frames are square on a phone (its first photo is square: main-product.liquid obi-gal-sq), a square card
+      (obiimy-howto-<key>-sq.jpg) fills the frame; the 4 : 5 one would shrink and its captions with it (the UX expert, round 4)
+    endcomment
+    if product.featured_media.aspect_ratio >= 0.95
+      assign file_sq = 'obiimy-howto-' | append: key | append: '-sq.jpg'
+      assign card_sq = images[file_sq]
+    endif
+  endif
+-%}
+{%- if key != '' and card -%}
+  <li
+    id="Slide-{{ section_id }}-howto"
+    class="product__media-item grid__item slider__slide obi-tall-li obi-howto-li"
+    data-media-id="{{ section_id }}-howto-{{ key }}"
+  >
+    <div class="product-media-container media-type-image media-fit-cover obi-tall obi-howto global-media-settings gradient" style="--ratio: 0.8; --preview-ratio: 0.8;">
+      <a class="product__media media media--transparent obi-howto__zoom" href="{{ card | image_url: width: 1600 }}" aria-label="{{ card.alt | escape }} — open larger">
+        {%- if card_sq -%}
+          <picture>
+            <source media="(max-width: 749px)" srcset="{{ card_sq | image_url: width: 600 }} 600w, {{ card_sq | image_url: width: 900 }} 900w, {{ card_sq | image_url: width: 1200 }} 1200w" sizes="100vw">
+            {{ card | image_url: width: 1600 | image_tag: loading: 'lazy', widths: '400, 600, 800, 1000, 1200, 1600', sizes: '(min-width: 990px) 32vw, (min-width: 750px) calc(50vw - 4rem), 100vw' }}
+          </picture>
+        {%- else -%}
+          {{ card | image_url: width: 1600 | image_tag: loading: 'lazy', widths: '400, 600, 800, 1000, 1200, 1600', sizes: '(min-width: 990px) 32vw, (min-width: 750px) calc(50vw - 4rem), 100vw' }}
+        {%- endif -%}
+      </a>
+    </div>
+  </li>
+{%- endif -%}

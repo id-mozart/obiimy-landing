@@ -364,6 +364,48 @@
   }
   var familyRowsT; window.addEventListener('resize', function () { clearTimeout(familyRowsT); familyRowsT = setTimeout(familyRows, 150); });
 
-  function init() { sticky(); family(); hoverMenus(); gallerySizes(); galleryMats(); relatedOther(); }
+  /* «Six ways to wear it» follows the picked size (29.12.2026, snippets/obiimy-howto-slide.liquid). Dawn's own variant switch swaps
+     the card when the new variant has a photo of its own (its data-media-id carries the size); otherwise it leaves the gallery as it
+     was, and the card is swapped here from the section the switch fetched. */
+  function howtoSwap() {
+    if (typeof subscribe !== 'function' || typeof PUB_SUB_EVENTS === 'undefined') return;
+    subscribe(PUB_SUB_EVENTS.variantChange, function (e) {
+      var html = e && e.data && e.data.html; if (!html || !html.querySelector) return;
+      var list = document.querySelector('.product__media-list'); if (!list) return;
+      // when Dawn has swapped it, it moved the new card out of the fetched section: nothing is left to do
+      var nw = html.querySelector('li.obi-howto-li'), old = list.querySelector('li.obi-howto-li');
+      if (!nw) return;
+      nw = document.importNode(nw, true);
+      if (old) { if (nw.getAttribute('data-media-id') !== old.getAttribute('data-media-id')) old.replaceWith(nw); return; }
+      var items = list.querySelectorAll(':scope > li'); list.insertBefore(nw, items[3] || null);
+    });
+  }
+
+  /* a tap on the «Six ways to wear it» card opens it larger over the page, as a tap on a photo opens the zoom (the UX expert); the
+     same dialog as the review photos (.obi-lightbox, obiimy-luxe.css) */
+  function howtoZoom() {
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a.obi-howto__zoom'); if (!a || !window.HTMLDialogElement) return;
+      e.preventDefault();
+      var d = document.getElementById('obi-lightbox');
+      if (!d) {
+        d = document.createElement('dialog'); d.id = 'obi-lightbox'; d.className = 'obi-lightbox';
+        d.innerHTML = '<img alt=""><button type="button">Close</button>';
+        d.addEventListener('click', function (ev) { if (ev.target === d || ev.target.tagName === 'BUTTON' || ev.target.tagName === 'IMG') d.close(); });
+        d.addEventListener('close', function () { document.documentElement.style.overflow = ''; if (d._from) d._from.focus(); });
+        document.body.appendChild(d);
+      }
+      var img = d.querySelector('img'), pic = a.querySelector('img');
+      // the card is 4 : 5: its box is set before the file arrives, so the dialog does not grow under the finger
+      img.style.aspectRatio = '4 / 5'; img.style.width = 'min(96vw, calc(86vh * .8))';
+      d.addEventListener('close', function () { img.removeAttribute('style'); }, { once: true });
+      img.src = a.getAttribute('href'); img.alt = (pic && pic.alt) || '';
+      d.setAttribute('aria-label', img.alt || 'Six ways to wear it'); d._from = a;
+      document.documentElement.style.overflow = 'hidden';
+      d.showModal(); d.querySelector('button').focus();
+    });
+  }
+
+  function init() { sticky(); family(); hoverMenus(); gallerySizes(); galleryMats(); relatedOther(); howtoSwap(); howtoZoom(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

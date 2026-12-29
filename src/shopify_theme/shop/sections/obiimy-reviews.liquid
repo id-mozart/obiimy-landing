@@ -146,7 +146,9 @@
           d.addEventListener('close', function () { document.documentElement.style.overflow = ''; if (d._from) d._from.focus(); });
           document.body.appendChild(d);
         }
-        var img = d.querySelector('img'), src = a.getAttribute('href');
+        var img = d.querySelector('img'), src = a.getAttribute('href'), th = a.querySelector('img');
+        // the photo's proportions are known from its thumbnail: the box is set before the large file arrives (no jump of «Close»)
+        if (th && th.naturalWidth) { var q = th.naturalWidth / th.naturalHeight; img.style.aspectRatio = String(q); img.style.width = 'min(96vw, calc(86vh * ' + q.toFixed(4) + '))'; d.addEventListener('close', function () { img.removeAttribute('style'); }, { once: true }); }
         img.src = src + (src.indexOf('?') > -1 ? '&' : '?') + 'width=1400'; img.alt = (a.querySelector('img') || {}).alt || '';
         d.setAttribute('aria-label', img.alt || 'Photo from a review'); d._from = a;
         document.documentElement.style.overflow = 'hidden';

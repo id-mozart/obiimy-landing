@@ -101,6 +101,7 @@ def build():
     journal_20261229()
     slides_20261229()
     gallery_20261229()
+    howto_20261229()
     return WORK
 
 
@@ -133,7 +134,11 @@ def journal_20261229():
         # of the Courage set worn; Cloud Dancer's cover is a generated picture of a model — not on the home page
         "image_1": "shopify://shop_images/obiimy-journal-luminous-blue.jpg", "focus_1": "50% 18%",
         "focus_2": "right center", "focus_3": "72% 50%"}}  # 3: the mirror and the head both in the frame
-    o = [k for k in d["order"] if k != "obi_journal"]; o.insert(o.index("obi_story") + 1, "obi_journal"); d["order"] = o
+    # «и статьи из блога надо бы заметнее где-то выводить, на главной, может внизу товаров» (29.12.2026): right under the
+    # bestsellers, the first product row, instead of near the end after the artist story
+    o = [k for k in d["order"] if k != "obi_journal"]
+    o.insert(o.index("featured_collection_QNLK4h") + 1 if "featured_collection_QNLK4h" in o else o.index("obi_story") + 1, "obi_journal")
+    d["order"] = o
     jsave(p, head, d)
 
 def pack_20261229():
@@ -153,8 +158,8 @@ def pack_20261229():
     blocks = {f"quote_{i + 1}": {"type": "quote", "settings": {"group": g, "text": t, "name": n}} for i, (g, t, n) in enumerate(quotes)}
     d["sections"]["obi_pack"] = {"type": "obiimy-packaging", "blocks": blocks, "block_order": list(blocks),
                                  "settings": {"eyebrow": "Packaging", "title": "Packed with care", "say": "In our customers’ words",
-                                              "image": "shopify://shop_images/obiimy-packaging-box-sq2.jpg",
-                                              "caption": "Silk twillies in the OBIIMY gift box", "color_scheme": "scheme-1"}}
+                                              "image": "shopify://shop_images/obiimy-packaging-giftbox-set.jpg",
+                                              "caption": "A silk twilly and scrunchie in the OBIIMY gift box", "color_scheme": "scheme-1"}}
     first = ["main", "related-products", "obi_family", "obi_pack", "obi_reviews"]
     d["order"] = first + [k for k in d["order"] if k not in first]
     jsave(p, head, d)
@@ -234,6 +239,43 @@ def gallery_20261229():
              "{% case product.type %}{% when 'Scrunchie', 'Sleeping masks', 'Scarf rings', 'Packaging' %} obi-fill-flat{% endcase %}\""
              # where a square photo on the model is cropped: the face kept in the frame (src/shopify_focus.py, obiimy-shop.js galleryMats)
              "{% if product.metafields.obiimy.media_focus %} data-obi-focus='{{ product.metafields.obiimy.media_focus.value | json | escape }}'{% endif %}>", "gallery fill flat")
+    wr(p, s)
+
+
+def howto_20261229():
+    """«Six ways to wear it» in the product gallery, after the third photo, as dar Grana shows its card (29.12.2026, the client:
+    «для наших товаров надо сгенерировать вот такие же карточки и показывать в карточках товаров»). The card for the picked size:
+    snippets/obiimy-howto-slide.liquid; the cards: ads/howto."""
+    p = WORK / "snippets/product-media-gallery.liquid"; s = rd(p)
+    s = once(s, """          </li>
+        {%- endunless -%}
+      {%- endfor -%}
+    </ul>""", """          </li>
+          {%- if media_position == 3 and obi_howto != true -%}
+            {%- assign obi_howto = true -%}
+            {% render 'obiimy-howto-slide', product: product, section_id: section.id %}
+          {%- endif -%}
+        {%- endunless -%}
+      {%- endfor -%}
+      {%- unless obi_howto -%}{% render 'obiimy-howto-slide', product: product, section_id: section.id %}{%- endunless -%}
+    </ul>""", "gallery: the how-to card")
+    # a piece with one photo still has two slides on a phone when the card follows it: Dawn hid the counter and arrows there, so the
+    # card was found only by the strip of it at the edge (the UX expert, round 5)
+    s = once(s, """  if media_count == 0 or single_media_visible_mobile or section.settings.mobile_thumbnails == 'show' or section.settings.mobile_thumbnails == 'columns' and media_count < 3
+    assign hide_mobile_slider = true
+  endif
+""", """  if media_count == 0 or single_media_visible_mobile or section.settings.mobile_thumbnails == 'show' or section.settings.mobile_thumbnails == 'columns' and media_count < 3
+    assign hide_mobile_slider = true
+  endif
+  if media_count == 1
+    capture obi_probe
+      render 'obiimy-howto-slide', product: product, section_id: section.id
+    endcapture
+    if obi_probe != blank
+      assign hide_mobile_slider = false
+    endif
+  endif
+""", "gallery: the counter with the card")
     wr(p, s)
 
 

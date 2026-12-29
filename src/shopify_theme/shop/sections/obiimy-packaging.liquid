@@ -6,13 +6,15 @@
       in a gift box»; Gift sets — «we carefully pack every … set in an OBIIMY branded gift box»; Clothing > Pajamas — «the gift
       box in which we pack all our outfits»; everything else — «Packaging: Individual».
   The words: Etsy reviews of the shop, word for word, whole sentences (data/etsy/mapped.json; blocks below, set in
-  templates/product.json by src/shopify_theme/shop_build.py). The photos: Shopify Files — obiimy-packaging-box-sq2.jpg (the photo of
-  the gift set of three twillies, cut square, its grey sweep lifted to white: highlights only) and, on a scrunchie, obiimy-packaging-envelope2.jpg (the studio photo of the Delight scrunchie with its
+  templates/product.json by src/shopify_theme/shop_build.py). The photos: Shopify Files — obiimy-packaging-giftbox-set.jpg (the client, 29.12: «для упаковки поприятней найди
+  картинку» — the open magnetic box of the gift set «Twill and scrunchie Courage» on its lilac tissue, from that product's gallery, standing
+  free on white, square, highlights lifted to white, the tissue 10% quieter; it replaced obiimy-packaging-box-sq2.jpg, the closed box of the
+  set of three twillies. The open box of that set (…-giftbox-twillies.jpg) was tried: its tissue and lid run off the photo's own edges) and, on a scrunchie, obiimy-packaging-envelope2.jpg (the studio photo of the Delight scrunchie with its
   envelope, lifted to white the same way). The quotes are chosen by group: a box is quoted only where a box is a fact (sets, pajamas).
 {%- endcomment -%}
 {%- liquid
   assign t = product.type
-  assign pic = section.settings.image | default: images['obiimy-packaging-box-sq2.jpg']
+  assign pic = section.settings.image | default: images['obiimy-packaging-giftbox-set.jpg']
   assign cap = section.settings.caption
   assign group = 'plain'
   case t
@@ -30,15 +32,18 @@
       endif
     when 'Clothing > Pajamas'
       assign lead = 'Every outfit comes in a gift box.'
-      assign cap = 'Gift sets come in this OBIIMY box.'
       assign group = 'box'
     else
-      assign lead = 'Every piece is packaged individually.'
       comment
-        the UX expert, 29.12.2026: the photo of the twilly set must not read as «your scarf comes in this box» (not a fact)
+        the UX expert, 29.12.2026 (rounds 1 and 5): the photo of the twilly set must not read as «your scarf comes in this box» (not a
+        fact) — the lead says what a single piece comes in and what comes in the box, with a link to the sets
       endcomment
-      assign cap = 'Gift sets come in this OBIIMY box.'
+      assign lead = 'Each piece is packed individually; our gift sets come in the OBIIMY gift box shown here.'
+      assign sets_link = true
   endcase
+  if cap == blank
+    assign cap = 'A silk twilly and scrunchie in the OBIIMY gift box'
+  endif
 -%}
 {%- capture head -%}
   <p class="obi-pack__eyebrow">{{ section.settings.eyebrow | escape }}</p>
@@ -55,7 +60,7 @@
       </figure>
     {%- endif -%}
     <div class="obi-pack__text">
-      <p class="obi-pack__lead">{{ lead }}</p>
+      <p class="obi-pack__lead">{{ lead }}{% if sets_link %} <a class="obi-pack__sets" href="{{ routes.collections_url }}/gift-sets">Shop gift sets</a>{% endif %}</p>
       {%- assign n = 0 -%}
       {%- for b in section.blocks -%}{%- if b.settings.group == group -%}{%- assign n = n | plus: 1 -%}{%- endif -%}{%- endfor -%}
       {%- if n > 0 -%}
@@ -84,7 +89,7 @@
     { "type": "text", "id": "title", "label": "Heading", "default": "Packed with care" },
     { "type": "text", "id": "say", "label": "Line above the quotes", "default": "In our customers’ words" },
     { "type": "image_picker", "id": "image", "label": "Photo (not used on scrunchies)" },
-    { "type": "text", "id": "caption", "label": "Photo caption", "default": "Silk twillies in the OBIIMY gift box" },
+    { "type": "text", "id": "caption", "label": "Photo caption", "info": "Empty: «A silk twilly and scrunchie in the OBIIMY gift box»" },
     { "type": "color_scheme", "id": "color_scheme", "label": "Color scheme", "default": "scheme-1" }
   ],
   "blocks": [

@@ -637,3 +637,22 @@ product-recommendations li[hidden] { display: none !important; }
 .obi-family .obi-family__more { padding: .6rem 0 .4rem; border-bottom: 1px solid currentColor !important; align-items: baseline; }
 .obi-family .obi-family__arrow { font-size: 1.2rem; }
 .obi-family { border-image: linear-gradient(var(--obi-line), var(--obi-line)) 1 0 0 0 / 1px 0 0 0 / 0 100vw; }
+/* ---------- 2m. «Six ways to wear it» in the gallery, round 4 (29.12.2026, the art director 8.2, UX 8.4): the card opens larger
+   on a tap; it never stands as a full-width hero — left alone at the end of the gallery (a piece with one or three photos) it takes
+   half the width, centred, and a piece with a single photo shows that photo full width first, the card under it. ---------- */
+.obi-howto__zoom { display: block; cursor: zoom-in; }
+/* Dawn places only .media > img; inside <picture> (the square card for phones) the image is placed the same way here */
+.obi-howto__zoom picture { display: contents; }
+.obi-howto__zoom img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 50%; }
+@media screen and (min-width: 750px) {
+  .product--columns.product .product__media-list .product__media-item.obi-howto-li:nth-child(even):last-child { width: calc(50% - .2rem) !important; max-width: calc(50% - .2rem); margin-left: auto; margin-right: auto; }
+  .product--columns .product__media-item.obi-howto-li:nth-child(even):last-child .product-media-container .media { padding-top: 125% !important; }
+  .product--columns.product .product__media-list .product__media-item:first-child:nth-last-child(2):has(+ .obi-howto-li) { width: 100% !important; max-width: 100%; }
+  .product--columns .product__media-item:first-child:nth-last-child(2):has(+ .obi-howto-li) .product-media-container:not(.obi-tall) .media { padding-top: 100% !important; }
+  .product--columns .product__media-item:first-child:nth-last-child(2):has(+ .obi-howto-li) .product-media-container:not(.obi-tall) .media > img { object-fit: contain; object-position: 50% 50%; }
+}
+/* the packaging block, round 5 (UX): the link to the sets under the lead, tracked like the other «more» links */
+.obi-pack__sets { display: table; margin-top: 1.2rem; font-size: 1.2rem; letter-spacing: .16em; text-transform: uppercase; color: rgb(var(--obi-ink)); text-decoration: none; border-bottom: 1px solid currentColor; padding: .4rem 0 .2rem; }
+.obi-pack__sets:hover { border-bottom-color: transparent; }
+/* round 5, the art director: the page showed faintly behind the line drawing in the lightbox (.98 white) — plain white now */
+.obi-lightbox, .obi-lightbox::backdrop { background: #fff; }

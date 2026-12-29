@@ -236,6 +236,76 @@
     });
   }
 
-  function init() { sticky(); family(); hoverMenus(); }
+  /* the product gallery laid out on wide screens (29.12.2026, obiimy-luxe.css 2d): the first photo spans the gallery, the others
+     take half of it. A size switch moves that size's photo to the top; the image sizes follow, so the new first photo loads large
+     (it kept the half-size file and was soft). Two photos are one pair; a photo left alone at the end spans the gallery too. */
+  function gallerySizes() {
+    var list = document.querySelector('.product--columns .product__media-list');
+    if (!list) return;
+    var fix = function () {
+      var items = Array.prototype.filter.call(list.children, function (li) { return li.classList.contains('product__media-item'); });
+      var n = items.length;
+      items.forEach(function (li, i) {
+        var img = li.querySelector('img'); if (!img || !img.sizes) return;
+        var wide = n !== 2 && (i === 0 || (i === n - 1 && i % 2 === 1));
+        var next = img.sizes.replace(/\(min-width: 990px\) \d+vw/, '(min-width: 990px) ' + (wide ? '64vw' : '32vw'));
+        if (next !== img.sizes) img.sizes = next;
+      });
+    };
+    fix();
+    new MutationObserver(fix).observe(list, { childList: true });
+  }
+
+  /* a square photo shown whole in a taller frame (29.12.2026, the UX expert): the band above or below it takes the colour of the
+     photo's own edge, so the frame reads as the photo's background, not a box on the page; a square photo without a plain backdrop at
+     its edges is not a flat piece on a sweep, and fills the frame instead. The photos come from this shop's own /cdn path (same
+     origin), so a canvas may read them; anything else is left as it was. */
+  function galleryMats() {
+    var list = document.querySelector('.product__media-wrapper .product__media-list');
+    if (!list) return;
+    var cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+    if (!cx) return;
+    var focus = {};   // media id → horizontal crop that keeps the face in frame (metafield obiimy.media_focus, src/shopify_focus.py)
+    try { focus = JSON.parse(list.closest('.product__media-wrapper').getAttribute('data-obi-focus') || '{}') || {}; } catch (e) { focus = {}; }
+    /* a region of the photo squeezed into cols x rows samples: its average colour, and whether it is one light colour (a backdrop)
+       or not (a model, a print, a scarf's hem) */
+    var region = function (img, x, y, w, h, cols, rows, tol) {
+      cv.width = cols; cv.height = rows; cx.clearRect(0, 0, cols, rows);
+      cx.drawImage(img, x, y, w, h, 0, 0, cols, rows);
+      var d = cx.getImageData(0, 0, cols, rows).data, n = cols * rows, lo = [255, 255, 255], hi = [0, 0, 0], sum = [0, 0, 0];
+      for (var k = 0; k < n; k++) for (var c = 0; c < 3; c++) { var v = d[k * 4 + c]; sum[c] += v; if (v < lo[c]) lo[c] = v; if (v > hi[c]) hi[c] = v; }
+      var avg = sum.map(function (v) { return Math.round(v / n); });
+      return { rgb: 'rgb(' + avg.join(',') + ')', plain: [0, 1, 2].every(function (c) { return hi[c] - lo[c] <= tol && avg[c] >= 185; }) };
+    };
+    var paint = function (img) {
+      var box = img.closest('.product-media-container'), media = img.closest('.media');
+      if (!box || !media || box.classList.contains('obi-tall') || !img.naturalWidth) return;
+      try {
+        var w = img.naturalWidth, h = img.naturalHeight, ar = w / h;
+        var top = region(img, 0, 0, w, 4, 16, 1, 18), bottom = region(img, 0, h - 4, w, 4, 16, 1, 18);
+        if (ar >= 0.9 && ar <= 1.1) {
+          /* a square photo in a 4 : 5 frame: filling the frame takes a strip off each side. If those strips are plain backdrop,
+             nothing is lost — fill (no band at all). If the photo has no plain backdrop at its top and bottom, it is a model or a
+             print photographed square — fill too, weighted to the top. Otherwise (a flat piece reaching the sides) it stays whole. */
+          var cut = Math.round(w * (1 - 0.8 / ar) / 2);
+          var left = region(img, 0, 0, cut, h, 2, 16, 24), right = region(img, w - cut, 0, cut, h, 2, 16, 24);
+          if (left.plain && right.plain) { box.classList.add('obi-safe'); return; }
+          if (!top.plain || !bottom.plain) {
+            box.classList.add('obi-photo');
+            var li = img.closest('.product__media-item'), id = li ? (li.getAttribute('data-media-id') || '').split('-').pop() : '';
+            if (focus[id] != null) img.style.setProperty('object-position', focus[id] + '% 30%', 'important');
+            return;
+          }
+        }
+        // whole in its frame: the band above or below it takes the colour of the photo's own edge
+        media.style.background = 'linear-gradient(' + top.rgb + ' 0 50%, ' + bottom.rgb + ' 50% 100%)';
+      } catch (e) { /* a photo from another origin */ }
+    };
+    Array.prototype.forEach.call(list.querySelectorAll('.product-media-container:not(.obi-tall) .media > img'), function (img) {
+      if (img.complete && img.naturalWidth) paint(img); else img.addEventListener('load', function () { paint(img); }, { once: true });
+    });
+  }
+
+  function init() { sticky(); family(); hoverMenus(); gallerySizes(); galleryMats(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

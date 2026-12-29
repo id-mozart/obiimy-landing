@@ -40,7 +40,8 @@ def main(dry):
         if not f.exists(): urllib.request.urlretrieve(u + ("&" if "?" in u else "?") + "width=360", f)
     with cf.ThreadPoolExecutor(12) as ex: list(ex.map(get, jobs))
     exe = CACHE / "people"
-    if not exe.exists(): subprocess.run(["swiftc", "-O", str(ROOT / "src/vision/people.swift"), "-o", str(exe)], check=True)
+    src = ROOT / "src/vision/people.swift"
+    if not exe.exists() or exe.stat().st_mtime < src.stat().st_mtime: subprocess.run(["swiftc", "-O", str(src), "-o", str(exe)], check=True)
     V = {}
     for l in subprocess.run([str(exe), str(CACHE / "img")], capture_output=True, text=True, check=True).stdout.splitlines():
         r = json.loads(l)

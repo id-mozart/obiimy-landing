@@ -312,3 +312,78 @@
 .obi-family__img--hover { position: relative; }
 .obi-family__img .obi-family__hover { position: absolute; inset: 0; opacity: 0; transition: opacity .35s ease; mix-blend-mode: normal; }
 @media (hover: hover) { .obi-family__link:hover .obi-family__img .obi-family__hover { opacity: 1; } .obi-family__link:hover .obi-family__img--hover img { transform: none; } }
+
+/* ---------- 2d. The product gallery after dar Grana (29.12.2026) ---------- */
+/* wide screens: the photos laid out, not a slider: the first large across the gallery, then two in a row; the gallery from the
+   left edge of the screen, the text in a column on the right that stays while the photos scroll (shop_build.py, gallery_20261229) */
+@media screen and (min-width: 990px) {
+  [class*="__main-padding"]:has(.product--columns) { padding-top: 0; }
+  .page-width:has(> .product.product--columns) { max-width: none; padding-left: 0; padding-right: var(--obi-edge); }
+  .product--columns.product--large:not(.product--no-media) .product__media-wrapper { width: calc(64% - var(--grid-desktop-horizontal-spacing) / 2); max-width: calc(64% - var(--grid-desktop-horizontal-spacing) / 2); }
+  .product--columns.product--large:not(.product--no-media) .product__info-wrapper { width: calc(36% - var(--grid-desktop-horizontal-spacing) / 2); max-width: calc(36% - var(--grid-desktop-horizontal-spacing) / 2); padding: 4rem 0 0 4rem; }
+  .product--columns .product__info-container { max-width: 46rem; }
+}
+/* tablets the same in the narrower gallery column (Dawn's own two in a row there is «!important») */
+@media screen and (min-width: 750px) {
+  .product--columns .product__media-list .product__media-item,
+  .product--columns .product__media-list .product__media-item:not(.product__media-item--single):not(:only-child) { width: calc(50% - .2rem); max-width: calc(50% - .2rem); padding: 0; margin: 0; }
+  .product--columns .product__media-list { gap: .4rem !important; margin: 0 !important; padding: 0 !important; }
+  .product--columns.product .product__media-list .product__media-item:first-child:not(.obi-x),
+  .product--columns.product .product__media-list .product__media-item:nth-child(even):last-child { width: 100% !important; max-width: 100%; }   /* outranks the pair rule */
+  .product--columns .product__media-item:nth-child(even):last-child .product-media-container:not(.obi-tall) .media { padding-top: 100% !important; }
+}
+/* the frames: 4 : 5 like the photos on the model, which fill it; a flat piece on white is shown whole in it; a square first photo
+   takes a square frame */
+@media screen and (min-width: 750px) {
+  .product--columns .product-media-container { width: 100% !important; max-width: none; border-radius: 0; }
+  .product--columns .product-media-container .media { padding-top: 125% !important; border-radius: 0; }
+  .product--columns .product-media-container .media > img { object-fit: contain; border-radius: 0; }
+  .product--columns .product-media-container.obi-tall .media > img { object-fit: cover; object-position: 50% 30%; }
+  .product--columns .product__media-item:first-child .product-media-container:not(.obi-tall) .media { padding-top: 100% !important; }
+}
+/* phones keep the slider; a photo on the model fills the 4 : 5 frame edge to edge, as in the reference (a square frame, for a
+   square first photo, still shows every photo whole); the next photo shows at the edge, so there is more than one */
+@media screen and (max-width: 749px) {
+  .product__media-wrapper:not(.obi-gal-sq) .product-media-container.obi-tall .media > img { object-fit: cover; object-position: 50% 30%; }
+  .product--columns .product__media-wrapper .product__media-list { column-gap: .4rem; }
+  .product--columns .product__media-wrapper .product__media-list .product__media-item:not(:only-child) { flex: 0 0 88%; max-width: 88%; }
+  .product--columns .product__media-wrapper .product__media-icon { display: none; }   /* a tap on the photo opens it large; the sign of the next photo showed at the edge */
+}
+/* after the art director (29.12.2026, gallery 8.3) */
+@media screen and (min-width: 750px) {
+  /* exactly two photos: one pair, no hero (two full-width photos were never seen together) */
+  .product--columns.product .product__media-list .product__media-item:first-child:nth-last-child(2),
+  .product--columns.product .product__media-list .product__media-item:nth-child(2):last-child { width: calc(50% - .2rem) !important; max-width: calc(50% - .2rem); }
+  .product--columns .product__media-item:first-child:nth-last-child(2) .product-media-container:not(.obi-x) .media,
+  .product--columns .product__media-item:nth-child(2):last-child .product-media-container:not(.obi-x) .media { padding-top: 125% !important; }
+  /* a flat photo left alone at the end: a 3 : 2 detail strip, not a second square hero */
+  .product--columns .product__media-item:nth-child(even):last-child:not(:nth-child(2)) .product-media-container:not(.obi-tall) .media { padding-top: 66.67% !important; }
+  .product--columns .product__media-item:nth-child(even):last-child:not(:nth-child(2)) .product-media-container:not(.obi-tall) .media > img { object-fit: cover; object-position: 50% 50%; }
+}
+/* a row's photos decide its frame: two flat photos (square, shown whole) make a square row instead of two 4 : 5 frames with white
+   bands. A flat photo beside one on the model stays whole in its 4 : 5 frame: filling the frame cut a scarf's hem (tried, 29.12) */
+@media screen and (min-width: 750px) {
+  .product--columns .product__media-item:nth-child(even):not(.obi-tall-li):has(+ .product__media-item:not(.obi-tall-li)) .product-media-container .media,
+  .product--columns .product__media-item:nth-child(even):not(.obi-tall-li) + .product__media-item:not(.obi-tall-li) .product-media-container .media,
+  .product--columns .product__media-item:first-child:nth-last-child(2):not(.obi-tall-li):has(+ .product__media-item:not(.obi-tall-li)) .product-media-container .media,
+  .product--columns .product__media-item:first-child:nth-last-child(2):not(.obi-tall-li) + .product__media-item:not(.obi-tall-li) .product-media-container .media { padding-top: 100% !important; }
+}
+/* round 2 (art director 8.5): a flat photo beside one on the model sits at the top of its frame, level with its neighbour, the
+   white below it; a flat photo of a piece that is not a scarf (scrunchie, mask, ring, box) fills the frame */
+@media screen and (min-width: 750px) {
+  .product--columns :is(.product__media-item:nth-child(even):not(.obi-tall-li):has(+ .obi-tall-li), .product__media-item.obi-tall-li:nth-child(even) + .product__media-item:not(.obi-tall-li), .product__media-item:first-child:nth-last-child(2):not(.obi-tall-li):has(+ .obi-tall-li), .product__media-item.obi-tall-li:first-child:nth-last-child(2) + .product__media-item:not(.obi-tall-li)) .media > img { object-position: 50% 0; }
+  .product--columns .obi-fill-flat :is(.product__media-item:nth-child(even):not(.obi-tall-li):has(+ .obi-tall-li), .product__media-item.obi-tall-li:nth-child(even) + .product__media-item:not(.obi-tall-li), .product__media-item:first-child:nth-last-child(2):not(.obi-tall-li):has(+ .obi-tall-li), .product__media-item.obi-tall-li:first-child:nth-last-child(2) + .product__media-item:not(.obi-tall-li)) .media > img { object-fit: cover; object-position: 50% 50%; }
+}
+@media screen and (max-width: 749px) {
+  .product__media-wrapper.obi-fill-flat:not(.obi-gal-sq) .product-media-container:not(.obi-tall) .media > img { object-fit: cover; }
+}
+/* tablets: the zoom sign only on hover, as on desktop (it sat on every tile) */
+@media screen and (min-width: 750px) and (max-width: 989px) {
+  .product--columns .product__media-icon { opacity: 0; }
+  .product--columns .product__modal-opener:hover .product__media-icon { opacity: 1; }
+}
+/* a square photo whose edges are not a plain backdrop — a model photographed square, a print running to the edge — fills its frame
+   like a photo on the model, no band (obiimy-shop.js, galleryMats; round 3, the UX expert) */
+.product__media-wrapper .product-media-container.obi-photo .media > img { object-fit: cover !important; object-position: 50% 30% !important; }
+/* a square photo whose side strips (what filling a 4 : 5 frame takes off) are plain backdrop fills the frame: nothing is lost */
+.product__media-wrapper .product-media-container.obi-safe .media > img { object-fit: cover !important; object-position: 50% 50% !important; }

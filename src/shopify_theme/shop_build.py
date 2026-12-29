@@ -97,6 +97,7 @@ def build():
     menu_20261228()
     etsy_20261229()
     slides_20261229()
+    gallery_20261229()
     return WORK
 
 
@@ -135,6 +136,47 @@ def etsy_20261229():
     m = d["sections"]["main"]; m["blocks"]["obi_rating"] = {"type": "custom_liquid", "settings": {"custom_liquid": "{% render 'obiimy-rating', product: product %}"}}
     o = m["block_order"]; o.insert(o.index("title") + 1, "obi_rating")
     jsave(p, head, d)
+
+
+def gallery_20261229():
+    """The product page after dar Grana (29.12.2026, the client: «давай сделаем карточку товара больше похоже как здесь
+    (dargrana.com/products/heritage-silk-scarf-21x21), чтобы сразу несколько фоток можно было показывать»). Wide screens:
+    the photos laid out, not a slider with thumbnails: the first one large across the gallery, then two in a row, the gallery
+    from the left edge of the screen, the text in a column on the right that stays while the photos scroll. Phones keep
+    the slider. Styles: obiimy-luxe.css, section 2d."""
+    p = WORK / "templates/product.json"; head, d = jload(p)
+    m = d["sections"]["main"]; m["settings"].update(gallery_layout="columns", constrain_to_viewport=False)
+    # the section's own custom CSS rounded every photo 6 px with «!important»; the laid-out photos meet at square corners
+    css = [x for x in m.get("custom_css", []) if "border-radius: 0.6rem" not in x]
+    if len(css) != len(m.get("custom_css", [])) - 1: raise SystemExit("gallery: the rounded-corner rule in custom_css not found")
+    m["custom_css"] = css
+    jsave(p, head, d)
+    p = WORK / "snippets/product-thumbnail.liquid"; s = rd(p)
+    # a photo on the model (2:3) fills its frame; a flat piece on white (square) is shown whole
+    s = once(s, "media-fit-{{ media_fit }} global-media-settings", "media-fit-{{ media_fit }}{% if media.aspect_ratio < 0.9 %} obi-tall{% endif %} global-media-settings", "thumbnail tall class")
+    # the image sizes for a gallery wider than the page: the first photo (and a last one left alone in its row) about 64 % of the
+    # screen, the others half of it
+    i = s.index("{%- capture sizes -%}\n") + len("{%- capture sizes -%}\n"); j = s.index("{%- endcapture -%}", i)
+    s = (s[:i] + "  {%- if desktop_layout == 'columns' -%}(min-width: 990px) {% assign obi_odd = media_count | modulo: 2 %}{% if position == 1 or position == media_count and obi_odd == 0 %}64vw{% else %}32vw{% endif %}, (min-width: 750px) calc(50vw - 4rem), 100vw{%- else -%}\n"
+         + s[i:j] + "  {%- endif -%}\n" + s[j:])
+    wr(p, s)
+    # the experts: the photos of a row decide its frame — two flat photos make a square row; a flat one beside a photo on the model
+    # fills the 4 : 5 frame. The class on the list item lets the CSS see the neighbour (obiimy-luxe.css, 2d)
+    p = WORK / "snippets/product-media-gallery.liquid"; s = rd(p)
+    s = once(s, "{% if featured_media.media_type != 'image' %} product__media-item--full{% endif %}",
+             "{% if featured_media.media_type != 'image' %} product__media-item--full{% endif %}{% if featured_media.aspect_ratio < 0.9 %} obi-tall-li{% endif %}", "gallery featured tall")
+    s = once(s, "{% if media.media_type != 'image' %} product__media-item--full{% endif %}",
+             "{% if media.media_type != 'image' %} product__media-item--full{% endif %}{% if media.aspect_ratio < 0.9 %} obi-tall-li{% endif %}", "gallery item tall")
+    wr(p, s)
+    # round 2: a flat photo of a piece that is not a scarf (scrunchie, sleep mask, ring, packaging) may fill its frame — the
+    # «never cut» rule protects a scarf's hem; scarves, sets and clothes stay whole
+    p = WORK / "sections/main-product.liquid"; s = rd(p)
+    s = once(s, '<div class="grid__item product__media-wrapper{% if product.featured_media.aspect_ratio >= 0.95 %} obi-gal-sq{% endif %}">',
+             '<div class="grid__item product__media-wrapper{% if product.featured_media.aspect_ratio >= 0.95 %} obi-gal-sq{% endif %}'
+             "{% case product.type %}{% when 'Scrunchie', 'Sleeping masks', 'Scarf rings', 'Packaging' %} obi-fill-flat{% endcase %}\""
+             # where a square photo on the model is cropped: the face kept in the frame (src/shopify_focus.py, obiimy-shop.js galleryMats)
+             "{% if product.metafields.obiimy.media_focus %} data-obi-focus='{{ product.metafields.obiimy.media_focus.value | json | escape }}'{% endif %}>", "gallery fill flat")
+    wr(p, s)
 
 
 def slides_20261229():

@@ -82,6 +82,45 @@ def tall(lang="en"):
     return (f'\n<section class="ad tall" id="solo-shopify-mobile-tall"><div style="inset:0;background:{INK}"></div>'
             f'<div class="ph" style="left:0;right:0;top:{top}px;bottom:0;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 260px);mask-image:linear-gradient(180deg,transparent 0,#000 260px)"><img src="{tall_src()}" alt="" style="position:absolute;left:0;top:{-round(h * .12)}px;width:1080px;height:{h}px"></div>'
             f'<div class="lock"><p class="k">{kk}</p><p class="s">{so}</p><p class="t">{t}</p><p class="pill">{pill}</p><p class="more">{more}</p></div>\n</section>')
+# The 10 : 9 phone slide, 1080 × 972 (2160 × 1944; 29.12.2026: the client's banners that lead the Shopify slider are 1920 × 1728 on
+# phones and the slider takes its height from the first slide, so the 4 : 5 frame lost a quarter of its height). The tall layout, smaller:
+# «SOLO» 196 px (71 on a 390 px phone), the pill and the button 33 px (12).
+SQ_CSS = """<style>
+.ad.sq { width: 1080px; height: 972px; }
+.sq .lock { left: 65px; top: 60px; transform: none; }
+.sq .lock .k, .ad.sq .lock .t { font-size: 48px; } .ad.sq .lock .s { font-size: 196px; margin-top: 14px; margin-left: -10px; } .ad.sq .lock .t { margin-top: 8px; }
+.ad.sq .pill { font-size: 33px; padding: 19px 28px; margin-top: 40px; letter-spacing: 0; }
+.ad.sq .more { font-size: 33px; padding: 19px 34px 19px 36px; margin-top: 20px; gap: 18px; border-width: 2.5px; background: rgba(20,17,16,.55); } .ad.sq .more::after { font-size: 35px; }
+</style>"""
+# 29.12.2026, the experts: on the Shopify slides the tag and the button follow the store (as the New Year slide) — the tag in plain
+# tracked capitals, the button a 2 px rectangle in tracked capitals; the same words.
+# The store's own face (Assistant 600, as the New Year slide) for the tag and the button; on the computer frame a quarter larger than
+# the first try (the experts: from 750 to 1000 px the 5 : 2 art is some 300 px high and the tracked capitals came out 7–8 px high).
+STORE_CSS = """<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@600&display=swap">
+<style>
+.store .pill { background: none; padding: 0; border-radius: 0; color: #F2B705; font-family: 'Assistant', sans-serif; font-size: 26px; font-weight: 600; letter-spacing: .13em; text-transform: uppercase; line-height: 1.2; }
+.store .more { border-radius: 2px; border-width: 2px; border-color: rgba(243,236,224,.85); font-family: 'Assistant', sans-serif; font-size: 25px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; padding: 18px 28px 18px 30px; margin-top: 30px; }
+.store .more::after { font-size: 26px; letter-spacing: 0; }
+.store.sq .pill { font-size: 30px; margin-top: 38px; padding: 0; letter-spacing: .16em; }
+.store.sq .more { font-size: 29px; padding: 20px 32px 20px 34px; margin-top: 30px; border-width: 2.5px; } .store.sq .more::after { font-size: 30px; }
+</style>"""
+def sq(lang="en"):
+    """The 10 : 9 frame: the lock-up on ink on top; under it the close-up anchored on the knot (29.12.2026, the experts: the hair filled
+    the frame and the scarf showed only at the bottom), melting upwards into the ink."""
+    kk, so, t, pill, more = T[lang]; top, h, knot, at = 470, 1620, 464, 690      # the knot is 464 px down the 1080-wide picture; it sits at 690
+    return (f'\n<section class="ad sq store" id="solo-shopify-mobile-109"><div style="inset:0;background:{INK}"></div>'
+            f'<div class="ph" style="left:0;right:0;top:{top}px;bottom:0;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 220px);mask-image:linear-gradient(180deg,transparent 0,#000 220px)"><img src="{tall_src()}" alt="" style="position:absolute;left:0;top:{at - top - knot}px;width:1080px;height:{h}px"></div>'
+            f'<div class="lock"><p class="k">{kk}</p><p class="s">{so}</p><p class="t">{t}</p><p class="pill">{pill}</p><p class="more">{more}</p></div>\n</section>')
+def wide_store(lang="en"):
+    """The 5 : 2 computer slide of the Shopify store, 1920 × 768 (3840 × 1536 at DPR 2): the Mobile LINE 1 frame of Horoshop, the tag
+    and the button in the store's manner."""
+    return (f'\n<section class="ad store" id="solo-shopify-desktop-52" style="width:1920px;height:768px"><div style="inset:0;background:{INK}"></div>'
+            f'{photo(700, 500, "40% 38%")}{lock_l(lang, 1.2)}\n</section>')
+if "finish" not in sys.argv:
+    (HERE / "horoshop-109.html").write_text(HEAD.replace("SOLO home banners", "SOLO · Shopify 10:9 phone slide").replace("</head>", SQ_CSS + STORE_CSS + "</head>") + sq() + "\n</body></html>")
+    (HERE / "horoshop-52.html").write_text(HEAD.replace("SOLO home banners", "SOLO · Shopify 5:2 computer slide").replace("</head>", STORE_CSS + "</head>") + wide_store() + "\n</body></html>")
+    print("→ horoshop-52.html    (DPR=2 VW=2000 QUALITY=85 ADS=solo/horoshop-52.html OUT=solo/out-shopify-mobile-tall node render.mjs → solo-shopify-desktop-52.jpg, 3840 × 1536)")
+    print("→ horoshop-109.html   (DPR=2 VW=1200 QUALITY=80 ADS=solo/horoshop-109.html OUT=solo/out-shopify-mobile-tall node render.mjs → solo-shopify-mobile-109.jpg, 2160 × 1944)")
 if "finish" not in sys.argv:
     (HERE / "out-shopify-mobile-tall").mkdir(exist_ok=True)
     (HERE / "horoshop-tall.html").write_text(HEAD.replace("SOLO home banners", "SOLO · Shopify tall phone slide").replace("</head>", TALL_CSS + "</head>") + tall() + "\n</body></html>")

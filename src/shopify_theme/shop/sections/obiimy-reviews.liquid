@@ -1,91 +1,172 @@
 {%- comment -%}
-  OBIIMY 19.12.2026 (advertisers: «добавить отзывы, их можно подтянуть с Etsy»).
-  Each review is a block typed in by hand from a real review (the source and its date are shown). No block — no section:
-  nothing is shown until real reviews are entered. On a product page a block with a "print" word is shown only on
-  products whose title contains that word; blocks without it are shown everywhere.
+  OBIIMY 29.12.2026 (the client: «перенести все отзывы с Etsy — причём в карточки товара втч»).
+  Every review of the Etsy shop, word for word, from the shop metafield obiimy.etsy_reviews (written by src/etsy_reviews.py):
+  { count, avg, dist, url, per {handle: [reviews, average, ring design]}, items: [{ n name, d date, r stars, t text, h [product handles], b [[item, url]], ds 1 = tied to a ring design (colour unknown), ph [photos], re reply, rd reply date, k Etsy reviews in this card, pick }] }.
+  Home: six picked five-star reviews. Product page: the reviews of this piece first (only when it is known which piece was
+  bought), then a few others of the shop. The reviews page (template page.reviews): all of them, a filter by stars (the bars)
+  and «Lowest rated first».
 {%- endcomment -%}
 {%- liquid
-  assign shown = 0
-  for block in section.blocks
-    assign ok = true
-    if template.name == 'product' and block.settings.match != blank
-      assign m = block.settings.match | downcase
-      assign pt = product.title | downcase
-      unless pt contains m
-        assign ok = false
-      endunless
-    endif
-    if ok and block.settings.text != blank
-      assign shown = shown | plus: 1
-    endif
-  endfor
+  assign data = shop.metafields.obiimy.etsy_reviews.value
+  assign mode = 'home'
+  if template.name == 'product'
+    assign mode = 'product'
+  elsif template.name == 'page'
+    assign mode = 'all'
+  endif
+  assign own = 0
+  assign pn = nil
+  if mode == 'product'
+    assign pn = data.per[product.handle]
+    for r in data.items
+      if r.h contains product.handle
+        assign own = own | plus: 1
+      endif
+    endfor
+  endif
+  assign more_limit = 6
+  if own > 0
+    assign more_limit = 3
+  endif
 -%}
-{%- if shown > 0 -%}
-<div class="obi-reviews color-{{ section.settings.color_scheme }} gradient">
+{%- if data.count > 0 -%}
+<div id="obi-reviews" class="obi-reviews obi-reviews--{{ mode }} color-{{ section.settings.color_scheme }} gradient">
   <div class="page-width">
     <div class="obi-reviews__head">
-      <h2 class="obi-reviews__title h2">{{ section.settings.title | escape }}</h2>
-      {%- if section.settings.subtitle != blank -%}<p class="obi-reviews__sub">{{ section.settings.subtitle }}</p>{%- endif -%}
-    </div>
-    <ul class="obi-reviews__list" role="list">
-      {%- for block in section.blocks -%}
-        {%- liquid
-          assign ok = true
-          if template.name == 'product' and block.settings.match != blank
-            assign m = block.settings.match | downcase
-            assign pt = product.title | downcase
-            unless pt contains m
-              assign ok = false
-            endunless
-          endif
-        -%}
-        {%- if ok and block.settings.text != blank -%}
-          <li class="obi-review" {{ block.shopify_attributes }}>
-            <div class="obi-review__stars" role="img" aria-label="{{ block.settings.rating }} out of 5 stars">
-              {%- for i in (1..5) -%}<span class="{% if i <= block.settings.rating %}is-on{% endif %}">★</span>{%- endfor -%}
-            </div>
-            <blockquote class="obi-review__text">{{ block.settings.text | escape | newline_to_br }}</blockquote>
-            <p class="obi-review__who">
-              <strong>{{ block.settings.author | escape }}</strong>
-              {%- if block.settings.date != blank %} · {{ block.settings.date | escape }}{% endif -%}
-            </p>
-            {%- if block.settings.item != blank -%}<p class="obi-review__item">Bought: {{ block.settings.item | escape }}</p>{%- endif -%}
-            {%- if block.settings.source != blank -%}
-              <p class="obi-review__src">
-                {%- if block.settings.source_url != blank -%}<a href="{{ block.settings.source_url }}" target="_blank" rel="noopener nofollow">{{ block.settings.source | escape }}</a>{%- else -%}{{ block.settings.source | escape }}{%- endif -%}
-              </p>
-            {%- endif -%}
-          </li>
+      {%- if mode == 'all' -%}
+        <h1 class="obi-reviews__title h1">{{ section.settings.title | default: 'Customer reviews' | escape }}</h1>
+      {%- elsif own > 0 -%}
+        <h2 class="obi-reviews__title h2">Reviews</h2>
+      {%- else -%}
+        <h2 class="obi-reviews__title h2">{{ section.settings.title | default: 'What customers say' | escape }}</h2>
+      {%- endif -%}
+      <p class="obi-reviews__sum">
+        {%- if own > 0 -%}
+          {%- comment -%} counted as Etsy counts (per handle); the cards below may be fewer: one order's same words show once {%- endcomment -%}
+          {%- render 'obiimy-stars', rating: pn[1] -%}
+          <span class="obi-reviews__avg">{{ pn[1] }}</span>
+          {%- if pn[2] == 1 -%}
+            <span>{{ pn[0] }} {% if pn[0] == 1 %}review{% else %}reviews{% endif %} of this design in our Etsy shop, gold and silver together</span>
+          {%- else -%}
+            <span>{{ pn[0] }} {% if pn[0] == 1 %}review{% else %}reviews{% endif %} of this piece in our Etsy shop</span>
+          {%- endif -%}
+        {%- else -%}
+          {%- render 'obiimy-stars', rating: data.avg -%}
+          <span class="obi-reviews__avg">{{ data.avg }}</span>
+          <span>{{ data.count }} reviews in <a href="{{ data.url }}" target="_blank" rel="noopener nofollow">our Etsy shop</a></span>
         {%- endif -%}
-      {%- endfor -%}
-    </ul>
+      </p>
+      {%- if mode == 'all' -%}
+        <ul class="obi-reviews__dist" role="list">
+          {%- for k in (1..5) reversed -%}
+            {%- assign key = k | append: '' -%}
+            {%- assign c = data.dist[key] | default: 0 -%}
+            {%- assign w = c | times: 100.0 | divided_by: data.count -%}
+            <li><button type="button" data-obi-filter="{{ k }}" aria-pressed="false" aria-label="Show the {{ k }}-star reviews ({{ c }})"><span>{{ k }} <i aria-hidden="true">★</i></span><span class="obi-reviews__bar"><span style="width: {{ w | round: 1 }}%"></span></span><span>{{ c }}</span></button></li>
+          {%- endfor -%}
+        </ul>
+        <p class="obi-reviews__note">Every review of our Etsy shop, word for word. When one order brought several pieces, Etsy keeps the same words once for each piece; here they are shown once, with every piece listed.</p>
+        <div class="obi-reviews__tools">
+          <label>Sort <select data-obi-sort><option value="new">Newest first</option><option value="low">Lowest rated first</option></select></label>
+          <button type="button" class="obi-reviews__reset link underlined-link" data-obi-reset hidden>Show all ratings</button>
+        </div>
+        <p class="visually-hidden" aria-live="polite" data-obi-status></p>
+      {%- endif -%}
+    </div>
+
+    {%- if own > 0 -%}
+      <ul class="obi-reviews__list" role="list" data-obi-more-list>
+        {%- assign i = 0 -%}
+        {%- for r in data.items -%}
+          {%- if r.h contains product.handle -%}
+            {%- assign i = i | plus: 1 -%}
+            {%- assign hid = false -%}{%- if i > 3 -%}{%- assign hid = true -%}{%- endif -%}
+            {%- render 'obiimy-review-card', r: r, hidden: hid, own: true -%}
+          {%- endif -%}
+        {%- endfor -%}
+      </ul>
+      {%- if own > 3 -%}<button type="button" class="obi-reviews__more button button--secondary" data-obi-more>Show more reviews</button>{%- endif -%}
+      <h3 class="obi-reviews__also">More from our Etsy shop <span>{% render 'obiimy-stars', rating: data.avg %} {{ data.avg }} · {{ data.count }} reviews</span></h3>
+    {%- endif -%}
+
+    {%- if mode == 'all' -%}
+      <ul class="obi-reviews__list" role="list" data-obi-more-list data-obi-all>
+        {%- for r in data.items -%}
+          {%- assign hid = false -%}{%- if forloop.index > 24 -%}{%- assign hid = true -%}{%- endif -%}
+          {%- render 'obiimy-review-card', r: r, hidden: hid -%}
+        {%- endfor -%}
+      </ul>
+      {%- if data.items.size > 24 -%}<button type="button" class="obi-reviews__more button button--secondary" data-obi-more>Show more reviews</button>{%- endif -%}
+    {%- else -%}
+      <ul class="obi-reviews__list obi-reviews__list--picks" role="list">
+        {%- assign shown = 0 -%}
+        {%- for r in data.items -%}
+          {%- if shown < more_limit and r.pick == 1 -%}
+            {%- unless mode == 'product' and r.h contains product.handle -%}
+              {%- assign shown = shown | plus: 1 -%}
+              {%- render 'obiimy-review-card', r: r, hidden: false, compact: true -%}
+            {%- endunless -%}
+          {%- endif -%}
+        {%- endfor -%}
+      </ul>
+      <p class="obi-reviews__all"><a class="link underlined-link" href="/pages/reviews">Read all {{ data.count }} reviews</a></p>
+    {%- endif -%}
   </div>
+  <script>
+    (function () {
+      var root = document.currentScript && document.currentScript.parentNode; if (!root) return;
+      var STEP = 24;
+      function page(list, n) {                    // the first n cards in the current order, the rest hidden
+        var i = 0; list.querySelectorAll('.obi-review').forEach(function (li) { li.hidden = i++ >= n; });
+      }
+      root.querySelectorAll('[data-obi-more]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var list = b.previousElementSibling, n = 0;
+          list.querySelectorAll('.obi-review[hidden]').forEach(function (li) { if (n < STEP) { li.hidden = false; n++; } });
+          if (!list.querySelector('.obi-review[hidden]')) b.hidden = true;
+        });
+      });
+      var all = root.querySelector('[data-obi-all]'); if (!all) return;
+      var more = all.nextElementSibling && all.nextElementSibling.matches('[data-obi-more]') ? all.nextElementSibling : null;
+      var reset = root.querySelector('[data-obi-reset]'), sort = root.querySelector('[data-obi-sort]');
+      var bars = root.querySelectorAll('[data-obi-filter]');
+      var status = root.querySelector('[data-obi-status]');
+      function filter(k) {
+        bars.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-obi-filter') === k)); });
+        if (status) { var n = k ? all.querySelectorAll('.obi-review[data-r="' + k + '"]').length : 0; status.textContent = k ? n + (n === 1 ? ' review' : ' reviews') + ' with ' + k + (k === '1' ? ' star' : ' stars') : 'All ratings'; }
+        if (k) {
+          all.querySelectorAll('.obi-review').forEach(function (li) { li.hidden = li.getAttribute('data-r') !== k; });
+          if (more) more.hidden = true; reset.hidden = false;
+        } else {
+          page(all, STEP); if (more) more.hidden = all.querySelectorAll('.obi-review').length <= STEP; reset.hidden = true;
+        }
+      }
+      bars.forEach(function (b) { b.addEventListener('click', function () { filter(b.getAttribute('aria-pressed') === 'true' ? '' : b.getAttribute('data-obi-filter')); }); });
+      reset.addEventListener('click', function () { filter(''); });
+      sort.addEventListener('change', function () {
+        var items = Array.prototype.slice.call(all.querySelectorAll('.obi-review'));
+        items.sort(function (a, b) {
+          var d = b.getAttribute('data-d') < a.getAttribute('data-d') ? -1 : (b.getAttribute('data-d') > a.getAttribute('data-d') ? 1 : 0);
+          return sort.value === 'low' ? (+a.getAttribute('data-r') - +b.getAttribute('data-r')) || d : d;
+        });
+        items.forEach(function (li) { all.appendChild(li); });
+        var on = root.querySelector('[data-obi-filter][aria-pressed="true"]'); filter(on ? on.getAttribute('data-obi-filter') : '');
+      });
+    })();
+  </script>
 </div>
 {%- endif -%}
 {% schema %}
 {
   "name": "OBIIMY: reviews",
   "settings": [
+    { "type": "paragraph", "content": "The reviews of the Etsy shop, word for word (shop metafield obiimy.etsy_reviews, written by src/etsy_reviews.py)." },
     { "type": "text", "id": "title", "label": "Heading", "default": "What customers say" },
-    { "type": "inline_richtext", "id": "subtitle", "label": "Line under the heading" },
+    { "type": "inline_richtext", "id": "subtitle", "label": "Line under the heading (not used)" },
     { "type": "color_scheme", "id": "color_scheme", "label": "Color scheme", "default": "scheme-2" }
   ],
   "blocks": [
-    {
-      "type": "review",
-      "name": "Review",
-      "settings": [
-        { "type": "paragraph", "content": "Only real reviews, word for word, with their source." },
-        { "type": "textarea", "id": "text", "label": "Review text" },
-        { "type": "text", "id": "author", "label": "Author" },
-        { "type": "text", "id": "date", "label": "Date" },
-        { "type": "range", "id": "rating", "min": 1, "max": 5, "step": 1, "default": 5, "label": "Stars" },
-        { "type": "text", "id": "item", "label": "Item bought" },
-        { "type": "text", "id": "source", "label": "Source", "default": "Review on Etsy" },
-        { "type": "url", "id": "source_url", "label": "Link to the source" },
-        { "type": "text", "id": "match", "label": "Print word", "info": "On product pages: show only on products whose title contains this word. Empty: show everywhere." }
-      ]
-    }
+    { "type": "review", "name": "Review (not used)", "settings": [ { "type": "textarea", "id": "text", "label": "Review text" } ] }
   ],
   "presets": [{ "name": "OBIIMY: reviews" }]
 }

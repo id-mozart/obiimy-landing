@@ -1,0 +1,23 @@
+{%- comment -%}
+  One Etsy review, word for word (see sections/obiimy-reviews.liquid for the data). `hidden`: shown by «Show more»; `own`: on the
+  page of the piece itself (no «Purchased:» line); `compact`: the picked rows (no reply, no photos: the cards of a row stay alike).
+  Order (29.12.2026, the experts): stars, who and when, the words, the photos, what was bought, the shop's reply.
+{%- endcomment -%}
+<li class="obi-review"{% if hidden %} hidden{% endif %} data-r="{{ r.r }}" data-d="{{ r.d }}">
+  {%- render 'obiimy-stars', rating: r.r -%}
+  <p class="obi-review__who"><strong>{{ r.n | escape }}</strong><span>Reviewed on Etsy · {{ r.d | date: '%b %-d, %Y' }}</span></p>
+  <blockquote class="obi-review__text">{{ r.t | escape | newline_to_br }}</blockquote>
+  {%- if r.ph.size > 0 and compact != true -%}
+    <div class="obi-review__photos">
+      {%- for u in r.ph -%}
+        <a href="{{ u }}" target="_blank" rel="noopener"><img src="{{ u | append: '&width=240' }}" alt="Photo from {{ r.n | escape }}’s review" width="120" height="120" loading="lazy"></a>
+      {%- endfor -%}
+    </div>
+  {%- endif -%}
+  {%- if r.b.size > 0 and own != true -%}
+    <p class="obi-review__item">Purchased: {% for x in r.b %}{% if x[1] != blank %}<a href="{{ x[1] }}">{{ x[0] | escape }}</a>{% else %}{{ x[0] | escape }}{% endif %}{% unless forloop.last %}, {% endunless %}{% endfor %}</p>
+  {%- endif -%}
+  {%- if r.re != blank and compact != true -%}
+    <p class="obi-review__reply"><span>OBIIMY replied</span> {{ r.re | escape | newline_to_br }}</p>
+  {%- endif -%}
+</li>

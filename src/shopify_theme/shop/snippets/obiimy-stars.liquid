@@ -1,0 +1,6 @@
+{%- comment -%}
+  Five stars for a rating 1–5; a fractional rating fills a part of a star (4.5 → four and a half). Drawn as an SVG pattern
+  (obiimy-luxe.css, .obi-stars): the ★ glyph fell back to different fonts in the two layers and the stars overlapped (29.12.2026).
+{%- endcomment -%}
+{%- assign obi_w = rating | times: 20.0 | round: 1 -%}
+<span class="obi-stars" role="img" aria-label="{{ rating }} out of 5 stars"><span class="obi-stars__on" style="width: {{ obi_w }}%"></span></span>

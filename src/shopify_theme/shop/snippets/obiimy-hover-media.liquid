@@ -1,0 +1,24 @@
+{%- comment -%}
+  OBIIMY 29.12.2026: the card pictures of the print-results feed (sections/obiimy-print-results.liquid), as JSON strings of
+  480 px urls ("" when there is none), chosen as snippets/card-product.liquid chooses them: `which: 'main'` — the metafield
+  obiimy.card_media (a flat photo where the main one is worn), else the main photo; otherwise the hover — obiimy.hover_media
+  (a worn photo), else the second photo. Both metafields: src/shopify_hover.py.
+{%- endcomment -%}
+{%- liquid
+  if which == 'main'
+    assign h = product.featured_image
+    assign want = product.metafields.obiimy.card_media.value
+  else
+    assign h = product.media[1]
+    assign want = product.metafields.obiimy.hover_media.value
+  endif
+  if want != blank
+    for m in product.media
+      if m.id == want
+        assign h = m
+        break
+      endif
+    endfor
+  endif
+-%}
+{%- if h -%}{{ h | image_url: width: 480 | json }}{%- else -%}""{%- endif -%}

@@ -1,0 +1,9 @@
+{%- comment -%}
+  OBIIMY 29.12.2026: the stars under the product title — only when the Etsy shop has reviews of this very piece
+  (shop metafield obiimy.etsy_reviews, per[handle] = [reviews, average, 1 = a ring design, colour unknown]; see
+  sections/obiimy-reviews.liquid). Links to the reviews below.
+{%- endcomment -%}
+{%- assign pn = shop.metafields.obiimy.etsy_reviews.value.per[product.handle] -%}
+{%- if pn and pn[0] > 0 -%}
+  <a href="#obi-reviews" class="obi-rating">{% render 'obiimy-stars', rating: pn[1] %}<span class="obi-rating__avg">{{ pn[1] }}</span><span class="obi-rating__n">{{ pn[0] }} {% if pn[0] == 1 %}review{% else %}reviews{% endif %}{% if pn[2] == 1 %} of this design{% endif %}</span></a>
+{%- endif -%}

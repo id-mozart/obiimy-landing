@@ -198,3 +198,47 @@ tall = f"""
 (HERE / "out-shopify-mobile-tall").mkdir(exist_ok=True)
 (HERE / "home-tall.html").write_text(HEAD.replace("EDEM home banners", "EDEM · Shopify tall phone slide").replace("</head>", TALL_CSS + "</head>") + tall + "\n</body></html>")
 print("→ home-tall.html")
+
+# The 10 : 9 phone slide, 1080 × 972 (2160 × 1944; 29.12.2026: the client's banners that lead the Shopify slider are 1920 × 1728 on
+# phones and the slider takes its height from the first slide, so the 4 : 5 frame lost a quarter of its height). The lock-up on the left,
+# the medallion to the right of it, cut by the right edge — the words never over the print.
+#   cd ads && DPR=2 VW=1200 QUALITY=85 ADS=edem/home-109.html OUT=edem/out-shopify-mobile-tall node render.mjs   → edem-shopify-mobile-109.jpg (2160 × 1944)
+SQ_CSS = """<style>
+.ad.sq { width: 1080px; height: 972px; }
+.sq .lock { left: 65px; top: 70px; transform: none; }
+.sq .lock .k { font-size: 34px; letter-spacing: .16em; } .sq .lock .k i { font-size: 38px; margin: 0 12px; }
+.sq .lock .s { font-size: 184px; margin-top: 10px; margin-left: -8px; } .sq .lock .t { font-size: 68px; margin-top: 14px; }
+.ad.sq .pill { font-size: 33px; padding: 19px 30px; margin-top: 32px; }
+.ad.sq .more { font-size: 33px; padding: 18px 34px 18px 36px; margin-top: 20px; gap: 18px; border-width: 2.5px; } .ad.sq .more::after { font-size: 33px; }
+</style>"""
+# 29.12.2026, the experts: on the Shopify slides the tag and the button follow the store (as the New Year slide) — the tag in plain
+# tracked capitals, the button a 2 px rectangle in tracked capitals; the size in inches, as the store gives sizes (88 cm = 34.6 in);
+# on the phone the print 40 px lower (the button sat on its border); on the computer the cream veil wider (the print's own border
+# showed as a seam).
+# The store's own face (Assistant 600, as the New Year slide; it also has the ″ sign) for the tag and the button, a quarter larger on
+# the computer frame (the experts: tablets show the 5 : 2 art some 300 px high).
+STORE_CSS = """<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@600&display=swap">
+<style>
+.store .pill { background: none; padding: 0; border-radius: 0; color: #8A6628; font-family: 'Assistant', sans-serif; font-size: 26px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; line-height: 1.2; margin-top: 30px; }
+.store .more { border-radius: 2px; border-width: 2px; border-color: rgba(22,16,12,.8); font-family: 'Assistant', sans-serif; font-size: 25px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; padding: 18px 28px 18px 30px; margin-top: 26px; }
+.store .more::after { font-size: 26px; letter-spacing: 0; }
+.store.sq .pill { font-size: 30px; margin-top: 34px; letter-spacing: .14em; padding: 0; background: none; }
+.store.sq .more { font-size: 29px; padding: 20px 32px 20px 34px; margin-top: 30px; border-width: 2.5px; } .store.sq .more::after { font-size: 30px; }
+</style>"""
+t3s = "Silk · 35″ × 35″ · limited edition"
+sq = f"""
+<section class="ad light sq store" id="edem-shopify-mobile-109">
+  <img src="{E('art-2400.webp')}" alt="" style="left:-60px;top:600px;width:1200px;height:1200px">
+  <div style="left:0;right:0;top:0;height:740px;background:linear-gradient(180deg,{PAPER} 0,{PAPER} 86%,rgba(245,234,215,0))"></div>
+  <div class="lock"><p class="k">KRAЇNA EDEM<i>×</i>OBIIMY</p><p class="s">{t1}</p><p class="t">{t2}</p><p class="pill">{t3s}</p><p class="more">{t4}</p></div>
+</section>"""
+wide = f"""
+<section class="ad light mobile store" id="edem-shopify-desktop-52">
+  <img src="{E('art-2400.webp')}" alt="" style="left:830px;top:-330px;width:1430px;height:1430px">
+  <div style="left:830px;top:0;bottom:0;width:300px;background:linear-gradient(90deg,{PAPER} 0,{PAPER} 48%,rgba(245,234,215,0))"></div>
+  <div style="left:0;top:0;bottom:0;width:1000px;transform:scale(1.2);transform-origin:0 50%"><div class="lock" style="position:absolute"><p class="k">KRAЇNA EDEM<i>×</i>OBIIMY</p><p class="s" style="font-size:168px">{t1}</p><p class="t" style="font-size:64px;margin-top:18px">{t2}</p><p class="pill">{t3s}</p><p class="more">{t4}</p></div></div>
+</section>"""
+(HERE / "home-52.html").write_text(HEAD.replace("EDEM home banners", "EDEM · Shopify 5:2 computer slide").replace("</head>", STORE_CSS + "</head>") + wide + "\n</body></html>")
+print("→ home-52.html   (cd ads && DPR=2 VW=2000 QUALITY=85 ADS=edem/home-52.html OUT=edem/out-shopify-mobile-tall node render.mjs → edem-shopify-desktop-52.jpg, 3840 × 1536)")
+(HERE / "home-109.html").write_text(HEAD.replace("EDEM home banners", "EDEM · Shopify 10:9 phone slide").replace("</head>", SQ_CSS + STORE_CSS + "</head>") + sq + "\n</body></html>")
+print("→ home-109.html")

@@ -238,3 +238,77 @@
 .obi-mega__cap { font-size: 1.15rem; letter-spacing: .16em; font-weight: 500; }
 .menu-drawer .menu-drawer__menu-item { font-size: 1.45rem; letter-spacing: .14em; font-weight: 500; color: rgb(var(--obi-ink)); }
 .menu-drawer .menu-drawer__submenu .menu-drawer__menu-item { font-size: 1.4rem; }
+
+/* ---------- 2c. Etsy reviews and the worn photo on hover (29.12.2026, the client: «перенести все отзывы с Etsy — причём в
+   карточки товара втч; и везде в товарах при ховере — изображение товара на модели»). The reviews: sections/obiimy-reviews.liquid,
+   snippets/obiimy-review-card.liquid, snippets/obiimy-rating.liquid. ---------- */
+/* stars: one SVG star repeated (the ★ glyph fell back to different fonts in the two layers and overlapped) */
+.obi-stars { position: relative; display: inline-block; vertical-align: -.1em; width: 5.45em; height: 1em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath fill='%23D9D4CB' d='M11 0l3.1 6.9 7.4.7-5.6 5 1.7 7.4L11 16.2 4.4 20l1.7-7.4-5.6-5 7.4-.7z'/%3E%3C/svg%3E") 0 0 / 1.09em 1em repeat-x; }
+.obi-stars__on { position: absolute; inset: 0 auto 0 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath fill='%23C9A227' d='M11 0l3.1 6.9 7.4.7-5.6 5 1.7 7.4L11 16.2 4.4 20l1.7-7.4-5.6-5 7.4-.7z'/%3E%3C/svg%3E") 0 0 / 1.09em 1em repeat-x; }
+.obi-reviews .obi-reviews__head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1rem; margin-bottom: 3rem; }
+.obi-reviews__sum { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem .8rem; font-size: 1.5rem; color: rgba(var(--obi-ink), .75); }
+.obi-reviews__sum .obi-stars { font-size: 1.6rem; }
+.obi-reviews__avg { font-weight: 600; color: rgb(var(--obi-ink)); }
+.obi-reviews__sum a { color: inherit; }
+.obi-reviews__sum > span:last-child { text-wrap: balance; }
+.obi-reviews__dist { list-style: none; margin: .6rem 0 0; padding: 0; width: min(38rem, 100%); display: grid; gap: .2rem; font-size: 1.3rem; color: rgba(var(--obi-ink), .7); }
+.obi-reviews__dist button { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: 3.4rem 1fr 3.4rem; align-items: center; gap: 1rem; padding: .5rem .6rem; border-radius: 2px; }
+.obi-reviews__dist button:hover, .obi-reviews__dist button[aria-pressed="true"] { background: rgba(var(--obi-ink), .05); color: rgb(var(--obi-ink)); }
+.obi-reviews__dist button:focus-visible { outline: 1px solid rgb(var(--obi-ink)); outline-offset: 1px; }
+.obi-reviews__dist button > span:first-child { text-align: left; white-space: nowrap; }
+.obi-reviews__dist button > span:last-child { text-align: right; }
+.obi-reviews__dist i { font-style: normal; color: #C9A227; }
+.obi-reviews__bar { height: .6rem; background: rgba(var(--obi-ink), .08); border-radius: 1rem; overflow: hidden; }
+.obi-reviews__bar > span { display: block; height: 100%; background: #C9A227; }
+.obi-reviews__note { max-width: 56rem; margin: .4rem 0 0; font-size: 1.3rem; line-height: 1.55; color: rgba(var(--obi-ink), .6); }
+.obi-reviews__tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1rem 2rem; margin-top: .6rem; font-size: 1.35rem; }
+.obi-reviews__tools label { display: inline-flex; align-items: center; gap: .8rem; color: rgba(var(--obi-ink), .7); }
+.obi-reviews__tools select { -webkit-appearance: none; appearance: none; font: inherit; color: rgb(var(--obi-ink)); border: 1px solid rgba(var(--obi-ink), .25); border-radius: 2px; padding: .8rem 3.4rem .8rem 1.2rem; min-height: 4.4rem; cursor: pointer;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23121212' stroke-width='1'/%3E%3C/svg%3E") no-repeat right 1.2rem center / 1rem .6rem; }
+.obi-reviews__tools select:focus-visible { outline: 1px solid rgb(var(--obi-ink)); outline-offset: 1px; }
+.obi-reviews__reset { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: .25rem; padding: 1rem 0; }
+.obi-reviews__reset[hidden] { display: none; }
+.obi-reviews .obi-review { border-radius: 2px; background: #fff; border: 1px solid rgba(var(--obi-ink), .1); padding: 2.2rem 2.2rem 2rem; gap: .9rem; }
+.obi-reviews .obi-review[hidden] { display: none; }
+.obi-review .obi-stars { font-size: 1.4rem; }
+.obi-review__who { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .8rem; font-size: 1.35rem; }
+.obi-review__who > span { font-size: 1.25rem; color: rgba(var(--obi-ink), .55); }
+.obi-review__text { margin: .2rem 0 0; font-size: 1.5rem; line-height: 1.6; }
+.obi-review__photos { display: flex; flex-wrap: wrap; gap: .6rem; }
+.obi-review__photos a { display: block; width: 6.4rem; height: 6.4rem; border-radius: 2px; overflow: hidden; background: #f4f4f4; }
+.obi-review__photos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.obi-review__item { margin: auto 0 0; padding-top: 1rem; border-top: 1px solid rgba(var(--obi-ink), .08); font-size: 1.25rem; line-height: 1.7; color: rgba(var(--obi-ink), .6); }
+.obi-review__item a { color: rgba(var(--obi-ink), .75); text-decoration: underline; text-decoration-color: rgba(var(--obi-ink), .3); text-underline-offset: .25rem; text-decoration-thickness: 1px; }
+.obi-review__item a:hover { color: rgb(var(--obi-ink)); text-decoration-color: currentColor; }
+.obi-review__reply { margin: 0; padding: .2rem 0 .2rem 1.2rem; border-left: 2px solid rgba(var(--obi-ink), .12); font-size: 1.3rem; line-height: 1.5; color: rgba(var(--obi-ink), .62); }
+.obi-review__reply > span { display: block; font-size: 1.1rem; letter-spacing: .12em; text-transform: uppercase; color: rgba(var(--obi-ink), .5); margin-bottom: .2rem; }
+.obi-reviews__also { margin: 4rem 0 2rem; text-align: center; font-family: var(--obi-serif); font-weight: 400; font-size: 2.2rem; letter-spacing: 0; }
+.obi-reviews__also > span { display: flex; justify-content: center; align-items: center; gap: .6rem; margin-top: .6rem; font-family: var(--font-body-family); font-size: 1.35rem; color: rgba(var(--obi-ink), .7); }
+.obi-reviews__more { display: block; margin: 3rem auto 0; }
+.obi-reviews__more[hidden] { display: none; }
+.obi-reviews__all { margin: 3rem 0 0; text-align: center; font-size: 1.5rem; }
+.obi-reviews__all a { display: inline-block; padding: 1rem 0; }
+.obi-reviews--all { padding-top: 4rem; }
+.obi-reviews--all .obi-reviews__title { font-family: var(--obi-serif); font-weight: 400; letter-spacing: 0; }
+@media screen and (max-width: 749px) {
+  .obi-reviews--all .obi-reviews__list, .obi-reviews--product .obi-reviews__list[data-obi-more-list] { grid-auto-flow: row; grid-template-columns: 1fr; overflow: visible; margin: 0; padding: 0; }
+  .obi-reviews__list--picks { align-items: stretch; }
+  .obi-reviews__list--picks .obi-review__text { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+  .obi-reviews__sum a, .obi-rating { padding: .8rem 0; }
+}
+/* the worn photo fades in on hover instead of a jump */
+.card-wrapper .media.media--hover-effect > img + img { transition: opacity .3s ease, transform var(--duration-long) ease; }
+/* …in the footprint of a flat photo shown whole (92 % wide, at the bottom of the cell): no jump to a bigger frame */
+.product-card-wrapper .card__media .media > img.obi-hover-fp { top: auto; bottom: 0; left: 4%; width: 92%; height: var(--obi-fp, 100%); object-fit: cover; object-position: 50% 22%; }
+.obi-grid--square .card__media .media > img.obi-hover-fp { top: 4%; left: 4%; width: 92%; height: 92%; }
+/* the stars under the product title */
+/* (29.12.2026, the experts: close under the title, not floating between the title and the price) */
+.product__info-container > .obi-rating { margin-top: -.8rem; margin-bottom: .6rem; }
+.obi-rating { display: inline-flex; align-items: center; gap: .6rem; margin: -.4rem 0 .8rem; font-size: 1.35rem; color: rgba(var(--obi-ink), .75); text-decoration: none; }
+.obi-rating .obi-stars { font-size: 1.5rem; }
+.obi-rating__avg { font-weight: 600; color: rgb(var(--obi-ink)); }
+.obi-rating__n { text-decoration: underline; text-underline-offset: .25rem; }
+/* the «same print» cards: the worn photo on hover, as in the product grids */
+.obi-family__img--hover { position: relative; }
+.obi-family__img .obi-family__hover { position: absolute; inset: 0; opacity: 0; transition: opacity .35s ease; mix-blend-mode: normal; }
+@media (hover: hover) { .obi-family__link:hover .obi-family__img .obi-family__hover { opacity: 1; } .obi-family__link:hover .obi-family__img--hover img { transform: none; } }

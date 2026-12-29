@@ -95,7 +95,60 @@ def build():
     luxe_20261222()
     faux_20261222()
     menu_20261228()
+    etsy_20261229()
+    slides_20261229()
     return WORK
+
+
+def etsy_20261229():
+    """Etsy reviews and the worn photo on hover (29.12.2026, the client: «перенести все отзывы с Etsy — причём в карточки
+    товара втч; и везде в товарах сделать так, чтобы при ховере было изображение товара на модели»).
+    Reviews: sections/obiimy-reviews.liquid reads the shop metafield obiimy.etsy_reviews (src/etsy_reviews.py); the stars
+    under the product title (snippets/obiimy-rating.liquid) show only for a piece that has reviews of its own; all reviews
+    on /pages/reviews (templates/page.reviews.json). Hover: the product metafield obiimy.hover_media (src/shopify_hover.py)
+    names the photo; without it the card keeps the second photo, as before."""
+    p = WORK / "snippets/card-product.liquid"; s = rd(p)
+    a = "              {%- if card_product.media[1] != null and show_secondary_image -%}"
+    i = s.index(a); j = s.index("              {%- endif -%}", i)
+    if s.count(a) != 1: raise SystemExit("patch card hover: anchor")
+    block = s[i:j].replace("card_product.media[1]", "obi_h")
+    pick = ("              {%- liquid\n                assign obi_h = card_product.media[1]\n                assign obi_want = card_product.metafields.obiimy.hover_media.value\n"
+            "                if obi_want != blank\n                  for obi_m in card_product.media\n                    if obi_m.id == obi_want\n                      assign obi_h = obi_m\n                      break\n"
+            "                    endif\n                  endfor\n                endif\n              -%}\n")
+    s = s[:i] + pick + block + s[j:]
+    # where the main photo is itself worn, the grid shows a flat photo of the piece (metafield obiimy.card_media, src/shopify_hover.py)
+    a1 = '            <div class="media media--transparent media--hover-effect">\n'
+    i = s.index(a1) + len(a1); j = s.index("              {%- liquid\n                assign obi_h", i)
+    main = ("              {%- liquid\n                assign obi_main = card_product.featured_media\n                assign obi_cm = card_product.metafields.obiimy.card_media.value\n"
+            "                if obi_cm != blank\n                  for obi_m in card_product.media\n                    if obi_m.id == obi_cm\n                      assign obi_main = obi_m\n                      break\n"
+            "                    endif\n                  endfor\n                endif\n              -%}\n")
+    s = s[:i] + main + s[i:j].replace("card_product.featured_media", "obi_main") + s[j:]
+    # the experts (29.12.2026): a flat photo shown whole (obi-contain: 92 % wide, at the bottom of the cell) and the worn one filling the
+    # cell made the picture jump on hover; the worn photo now takes the flat photo's footprint (obiimy-luxe.css, .obi-hover-fp)
+    a2 = '                  class="motion-reduce"\n                  loading="lazy"\n                  width="{{ obi_h.width }}"'
+    if s.count(a2) != 1: raise SystemExit("patch card hover: footprint anchor")
+    s = s.replace(a2, '                  class="motion-reduce{% if obi_main.aspect_ratio > 0.9 and obi_main.aspect_ratio > ratio %} obi-hover-fp{% endif %}"\n'
+                      '                  {% if obi_main.aspect_ratio > 0.9 and obi_main.aspect_ratio > ratio %}style="--obi-fp: {{ ratio | times: 92.0 | divided_by: obi_main.aspect_ratio | round: 2 }}%"{% endif %}\n'
+                      '                  loading="lazy"\n                  width="{{ obi_h.width }}"')
+    wr(p, s)
+    p = WORK / "templates/product.json"; head, d = jload(p)
+    m = d["sections"]["main"]; m["blocks"]["obi_rating"] = {"type": "custom_liquid", "settings": {"custom_liquid": "{% render 'obiimy-rating', product: product %}"}}
+    o = m["block_order"]; o.insert(o.index("title") + 1, "obi_rating")
+    jsave(p, head, d)
+
+
+def slides_20261229():
+    """The three slides of ours in the proportions of the client's banners that now lead the slider (29.12.2026, «часть баннеров
+    обрезается на части экранов»): 5 : 2 on computers, 10 : 9 on phones (ads/ny/build_home_shopify_premium.py, ads/solo/build_horoshop.py,
+    ads/edem/build_home.py). The live templates/index.json also carries the client's own two slides (added in the theme editor), so it
+    is patched in place, not pushed from here; this keeps the build in step."""
+    new = {"slide_newyear": ("home-slide-newyear-2027-p52.jpg", "home-slide-newyear-2027-p109.jpg"),
+           "slide_1": ("home-slide-solo-store3-52.jpg", "home-slide-solo-store2-109.jpg"),       # the tag and the button in the store's manner
+           "slide_0": ("home-slide-edem-store2-52.jpg", "home-slide-edem-store2-109.jpg")}       # (the experts, 29.12.2026)
+    p = WORK / "templates/index.json"; head, d = jload(p); B = d["sections"]["slideshow_home"]["blocks"]
+    for k, (dsk, mob) in new.items():
+        B[k]["settings"]["image"] = "shopify://shop_images/" + dsk; B[k]["settings"]["image_mobile"] = "shopify://shop_images/" + mob
+    jsave(p, head, d)
 
 def fill_reviews(sec, extra):
     for n, r in enumerate(extra.get("reviews", [])):

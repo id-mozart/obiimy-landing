@@ -7,7 +7,12 @@ sans, a button with 2 px corners in small capitals, the discounts as small ivory
 figures, gold sparkles only (no snow), no grain over the photographs' colours changed.
   cd ads/ny && python3 build_home_shopify_premium.py      → home-shopify-premium.html
   cd ads && DPR=2 VW=2000 QUALITY=88 ADS=ny/home-shopify-premium.html OUT=ny/out-shopify-premium node render.mjs
-     → ny-shopify-desktop-p.jpg (3840 × 1152), ny-shopify-mobile-tall-p.jpg (2160 × 2700)"""
+     → ny-shopify-desktop-p.jpg (3840 × 1152), ny-shopify-mobile-tall-p.jpg (2160 × 2700)
+29.12.2026 (the client: «часть баннеров обрезается на части экранов»): the slider takes its height from the first slide, and the
+client's own banners that now lead it are 3840 × 1536 (5 : 2) and 1920 × 1728 (10 : 9) on phones, so the 10 : 3 and 4 : 5 frames lost
+a quarter of their width or height. The same slide in those proportions, its own file so that the frames above stay as they are:
+  cd ads && DPR=2 VW=2000 QUALITY=88 ADS=ny/home-shopify-premium-52.html OUT=ny/out-shopify-premium node render.mjs
+     → ny-shopify-desktop-p52.jpg (3840 × 1536), ny-shopify-mobile-p109.jpg (2160 × 1944)"""
 import importlib.util, pathlib
 HERE = pathlib.Path(__file__).parent
 spec = importlib.util.spec_from_file_location("ny_shop", HERE / "build_home_shopify.py"); S = importlib.util.module_from_spec(spec); spec.loader.exec_module(S)
@@ -41,3 +46,21 @@ tall = (f'<section class="ad" id="ny-shopify-mobile-tall-p" style="width:{WT}px;
 (HERE / "home-shopify-premium.html").write_text(f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Obiimy · New Year · Shopify home slide · premium</title>
 {FONTS}<style>{CSS}</style></head><body>{desk}{tall}</body></html>""", encoding="utf-8")
 print("→ home-shopify-premium.html")
+
+# 5 : 2 desktop (1920 × 768) and 10 : 9 phone (1080 × 972) — see the docstring (29.12.2026)
+H5 = 768
+d52 = (f'<section class="ad" id="ny-shopify-desktop-p52" style="height:{H5}px"><div style="inset:0;background:{B.GREEN}"></div>'
+       + B.deco("shopify52", H5, [(60, 24, 880, 110), (60, 664, 880, 744), (920, 14, 1880, 84)], n=9, snow=0)
+       + B.tiles(FRAMES, 940, 1856, 104, 692, 112, False, gap=20)
+       + f'<div style="left:110px;width:780px;top:0;height:{H5}px;display:flex;flex-direction:column;justify-content:center;z-index:5">'
+       + f'<p class="big" style="font-size:104px">New Year<br><em>at{NB}OBIIMY</em></p><p class="sub" style="font-size:38px;margin-top:24px">{SMALL}</p>'
+       + f'<p style="margin-top:38px"><span class="more" style="font-size:24px;padding:20px 38px">{MORE}</span></p></div></section>')
+W9, H9 = 1080, 972
+m109 = (f'<section class="ad" id="ny-shopify-mobile-p109" style="width:{W9}px;height:{H9}px"><div style="inset:0;background:{B.GREEN}"></div>'
+        + B.deco("shopify109", H9, [(40, 18, 1040, 58), (40, 930, 1040, 962), (720, 90, 1030, 230)], n=8, snow=0, k=1.2)
+        + B.tiles(FRAMES, 65, 1015, 404, 806, 118, True, gap=20)
+        + f'<div style="left:65px;width:950px;top:66px;z-index:5"><p class="big" style="font-size:98px">New Year<br><em>at{NB}OBIIMY</em></p><p class="sub" style="font-size:40px;margin-top:16px">{SMALL}</p></div>'
+        + f'<p style="left:65px;top:842px;z-index:5"><span class="more" style="font-size:32px;padding:18px 38px;border-width:3px">{MORE}</span></p></section>')
+(HERE / "home-shopify-premium-52.html").write_text(f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Obiimy · New Year · Shopify home slide · 5:2 and 10:9</title>
+{FONTS}<style>{CSS}</style></head><body>{d52}{m109}</body></html>""", encoding="utf-8")
+print("→ home-shopify-premium-52.html")

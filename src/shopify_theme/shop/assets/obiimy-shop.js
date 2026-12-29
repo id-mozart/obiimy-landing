@@ -125,6 +125,7 @@
         var a = document.createElement('a'); a.href = p.url; a.className = 'obi-family__link';
         var w = document.createElement('span'); w.className = 'obi-family__img';
         if (p.image) { var img = document.createElement('img'); img.src = p.image; img.alt = p.alt || p.title; img.loading = 'lazy'; img.width = 480; img.height = 480; w.appendChild(img); }
+        if (p.image && p.hover) { var hv = document.createElement('img'); hv.src = p.hover; hv.alt = ''; hv.loading = 'lazy'; hv.width = 480; hv.height = 480; hv.className = 'obi-family__hover'; w.appendChild(hv); w.classList.add('obi-family__img--hover'); }
         var t = document.createElement('span'); t.className = 'obi-family__name'; var tt = splitTitle(p.title);
         var tn = document.createElement('span'); tn.className = 'obi-t__name'; tn.textContent = tt.name; t.appendChild(tn);
         if (tt.kind) { var tk = document.createElement('span'); tk.className = 'obi-t__kind'; tk.textContent = tt.kind; t.appendChild(document.createTextNode(' ')); t.appendChild(tk); }

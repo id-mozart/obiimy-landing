@@ -1,0 +1,9 @@
+{
+  "sections": {
+    "obi_reviews": {
+      "type": "obiimy-reviews",
+      "settings": { "title": "Customer reviews", "subtitle": "", "color_scheme": "scheme-1" }
+    }
+  },
+  "order": ["obi_reviews"]
+}

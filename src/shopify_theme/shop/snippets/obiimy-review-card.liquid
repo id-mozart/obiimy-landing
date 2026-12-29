@@ -1,11 +1,14 @@
 {%- comment -%}
   One Etsy review, word for word (see sections/obiimy-reviews.liquid for the data). `hidden`: shown by «Show more»; `own`: on the
-  page of the piece itself (no «Purchased:» line); `compact`: the picked rows (no reply, no photos: the cards of a row stay alike).
+  page of the piece itself (no «Purchased:» line); `compact`: the picked rows (no reply, no photos: the cards of a row stay alike);
+  `row`: a full-width row of the product page — who and when on the left, the words on the right.
   Order (29.12.2026, the experts): stars, who and when, the words, the photos, what was bought, the shop's reply.
 {%- endcomment -%}
-<li class="obi-review"{% if hidden %} hidden{% endif %} data-r="{{ r.r }}" data-d="{{ r.d }}">
+<li class="obi-review{% if row %} obi-review--row{% endif %}"{% if hidden %} hidden{% endif %} data-r="{{ r.r }}" data-d="{{ r.d }}">
+  {%- if row -%}<div class="obi-review__meta">{%- endif -%}
   {%- render 'obiimy-stars', rating: r.r -%}
   <p class="obi-review__who"><strong>{{ r.n | escape }}</strong><span>{{ r.d | date: '%b %-d, %Y' }}</span></p>
+  {%- if row -%}</div><div class="obi-review__body">{%- endif -%}
   <blockquote class="obi-review__text">{{ r.t | escape | newline_to_br }}</blockquote>
   {%- if r.ph.size > 0 and compact != true -%}
     <div class="obi-review__photos">
@@ -20,4 +23,5 @@
   {%- if r.re != blank and compact != true -%}
     <p class="obi-review__reply"><span>OBIIMY replied</span> {{ r.re | escape | newline_to_br }}</p>
   {%- endif -%}
+  {%- if row -%}</div>{%- endif -%}
 </li>

@@ -1,0 +1,112 @@
+{%- comment -%}
+  OBIIMY 29.12.2026 (the client: «статьи из блога тоже на главную давай выведем»). Home: three stories of the blog — the cover,
+  the date, the title, a few lines, and a link to the whole journal. The covers carry their own words on the left (the SOLO lock-up,
+  «Luminous Blue», «Cloud Dancer»), so they are cut from the left (object-position: left) into 2 : 1, never from the middle.
+  Three picked stories (settings article_1–3); an empty pick takes the newest story not shown yet. Round 2 of the experts
+  (29.12.2026): the covers are cut on their photo side (object-position: right — the words of the cover repeat the title under it,
+  and the two SOLO lock-ups would stand side by side), 3 : 2; a card may carry its own photo (image_1–3, focus_1–3): Luminous
+  Blue's cover and pictures are WGSN × Coloro's and the runway's, so its card shows the Courage set worn (OBIIMY's own photo);
+  Cloud Dancer is not on the home page (its cover is a generated picture of a model).
+{%- endcomment -%}
+{%- assign b = section.settings.blog | default: blogs['blog'] -%}
+{%- capture handles -%}{% for k in (1..3) %}{% assign key = 'article_' | append: k %}{% if section.settings[key] != blank %}|{{ section.settings[key].handle }}|{% endif %}{% endfor %}{%- endcapture -%}
+{%- if b != blank and b.articles_count > 0 -%}
+<section class="obi-journal color-{{ section.settings.color_scheme }} gradient" aria-labelledby="obi-journal-title-{{ section.id }}">
+  <div class="page-width">
+    <div class="obi-journal__head">
+      <div>
+        {%- if section.settings.eyebrow != blank -%}<p class="obi-journal__eyebrow">{{ section.settings.eyebrow | escape }}</p>{%- endif -%}
+        <h2 class="obi-journal__title" id="obi-journal-title-{{ section.id }}">{{ section.settings.title | escape }}</h2>
+      </div>
+      <a class="obi-journal__all" href="{{ b.url }}">{{ section.settings.all_label | escape }}<span aria-hidden="true"> →</span></a>
+    </div>
+    <ul class="obi-journal__list" role="list">
+      {%- assign shown = 0 -%}
+      {%- for k in (1..3) -%}
+        {%- assign key = 'article_' | append: k -%}
+        {%- assign a = section.settings[key] -%}
+        {%- if a == blank -%}
+          {%- for x in b.articles -%}
+            {%- assign mark = '|' | append: x.handle | append: '|' -%}
+            {%- unless handles contains mark -%}
+              {%- assign a = x -%}
+              {%- assign handles = handles | append: mark -%}
+              {%- break -%}
+            {%- endunless -%}
+          {%- endfor -%}
+        {%- endif -%}
+        {%- if a != blank -%}
+          {%- assign shown = shown | plus: 1 -%}
+          <li class="obi-journal__item">
+            <a class="obi-journal__link" href="{{ a.url }}" aria-labelledby="obi-j-{{ section.id }}-{{ k }}">
+              {%- liquid
+                assign ikey = 'image_' | append: k
+                assign fkey = 'focus_' | append: k
+                assign pic = section.settings[ikey] | default: a.image
+                assign focus = section.settings[fkey] | default: 'right center'
+                assign st = 'object-position: ' | append: focus
+                comment
+                  A wide cover (the SOLO lock-ups are 3 : 1) shows only its photo half in a 3 : 2 frame — the browser is asked for twice
+                  the width, or it is soft on a retina screen.
+                endcomment
+                assign sz = '(min-width: 750px) 30vw, 84vw'
+                if pic.aspect_ratio > 1.7
+                  assign sz = '(min-width: 750px) 60vw, 168vw'
+                endif
+              -%}
+              <span class="obi-journal__img">
+                {%- if pic -%}
+                  {{ pic | image_url: width: 2400 | image_tag: widths: '400, 600, 800, 1000, 1200, 1600, 2000, 2400', sizes: sz, loading: 'lazy', alt: '', style: st }}
+                {%- endif -%}
+              </span>
+              <span class="obi-journal__date">{{ a.published_at | date: '%b %-d, %Y' }}</span>
+              <span class="obi-journal__name" id="obi-j-{{ section.id }}-{{ k }}">{{ a.title | escape }}</span>
+              {%- liquid
+                assign ex = a.excerpt | strip_html | strip
+                if ex == blank
+                  comment
+                    no summary: the text itself, without a short opening line (Cloud Dancer opens with an italic «…and how
+                    Obiimy integrates it into the modern wardrobe…» set to the right)
+                  endcomment
+                  assign parts = a.content | split: '</p>'
+                  assign first = parts[0] | strip_html | strip
+                  if first.size < 90 and parts.size > 1
+                    assign ex = parts[1] | strip_html | strip
+                  else
+                    assign ex = a.content | strip_html | strip
+                  endif
+                endif
+              -%}
+              <span class="obi-journal__ex">{{ ex | truncatewords: 40, '' }}</span>
+              <span class="obi-journal__more">Read the story <span aria-hidden="true">→</span></span>
+            </a>
+          </li>
+        {%- endif -%}
+      {%- endfor -%}
+    </ul>
+  </div>
+</section>
+{%- endif -%}
+{% schema %}
+{
+  "name": "OBIIMY: journal",
+  "settings": [
+    { "type": "blog", "id": "blog", "label": "Blog" },
+    { "type": "text", "id": "eyebrow", "label": "Small line above the heading", "default": "Journal" },
+    { "type": "text", "id": "title", "label": "Heading", "default": "From the journal" },
+    { "type": "text", "id": "all_label", "label": "Link to the blog", "default": "All stories" },
+    { "type": "article", "id": "article_1", "label": "Story 1 (empty: the newest)" },
+    { "type": "article", "id": "article_2", "label": "Story 2 (empty: the next newest)" },
+    { "type": "article", "id": "article_3", "label": "Story 3 (empty: the next newest)" },
+    { "type": "header", "content": "Card photos (empty: the story's cover)" },
+    { "type": "image_picker", "id": "image_1", "label": "Photo, story 1" },
+    { "type": "text", "id": "focus_1", "label": "Photo focus, story 1 (CSS object-position)", "default": "right center" },
+    { "type": "image_picker", "id": "image_2", "label": "Photo, story 2" },
+    { "type": "text", "id": "focus_2", "label": "Photo focus, story 2", "default": "right center" },
+    { "type": "image_picker", "id": "image_3", "label": "Photo, story 3" },
+    { "type": "text", "id": "focus_3", "label": "Photo focus, story 3", "default": "right center" },
+    { "type": "color_scheme", "id": "color_scheme", "label": "Color scheme", "default": "scheme-1" }
+  ],
+  "presets": [{ "name": "OBIIMY: journal" }]
+}
+{% endschema %}

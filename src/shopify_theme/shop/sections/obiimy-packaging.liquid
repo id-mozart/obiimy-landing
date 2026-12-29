@@ -1,0 +1,102 @@
+{%- comment -%}
+  OBIIMY 29.12.2026 (the client: «давай также добавим про красивую упаковку где-то»). The product page, between the same-print
+  block and the reviews: a real photo of the packaging, one line of what the piece comes in, and what buyers wrote about it.
+  The facts — only what the product descriptions on Shopify say (no box promised for a scarf: review/SITE-FACTS.md):
+    Scrunchie — «we carefully place each scrunchie in a branded envelope, and when ordering 3 or more pieces, we package them
+      in a gift box»; Gift sets — «we carefully pack every … set in an OBIIMY branded gift box»; Clothing > Pajamas — «the gift
+      box in which we pack all our outfits»; everything else — «Packaging: Individual».
+  The words: Etsy reviews of the shop, word for word, whole sentences (data/etsy/mapped.json; blocks below, set in
+  templates/product.json by src/shopify_theme/shop_build.py). The photos: Shopify Files — obiimy-packaging-box-sq2.jpg (the photo of
+  the gift set of three twillies, cut square, its grey sweep lifted to white: highlights only) and, on a scrunchie, obiimy-packaging-envelope2.jpg (the studio photo of the Delight scrunchie with its
+  envelope, lifted to white the same way). The quotes are chosen by group: a box is quoted only where a box is a fact (sets, pajamas).
+{%- endcomment -%}
+{%- liquid
+  assign t = product.type
+  assign pic = section.settings.image | default: images['obiimy-packaging-box-sq2.jpg']
+  assign cap = section.settings.caption
+  assign group = 'plain'
+  case t
+    when 'Scrunchie'
+      assign lead = 'Each scrunchie goes into a branded OBIIMY envelope; an order of three or more comes in a gift box.'
+      assign pic = images['obiimy-packaging-envelope2.jpg']
+      assign cap = 'A silk scrunchie with its OBIIMY envelope'
+      assign group = 'scrunchie'
+    when 'Gift sets'
+      assign lead = 'Every set comes in an OBIIMY branded gift box.'
+      assign group = 'box'
+      if product.handle contains 'silk-scrunchies'
+        assign pic = images['obiimy-packaging-box-scrunchies.jpg']
+        assign cap = 'Silk scrunchies in the OBIIMY gift box'
+      endif
+    when 'Clothing > Pajamas'
+      assign lead = 'Every outfit comes in a gift box.'
+      assign cap = 'Gift sets come in this OBIIMY box.'
+      assign group = 'box'
+    else
+      assign lead = 'Every piece is packaged individually.'
+      comment
+        the UX expert, 29.12.2026: the photo of the twilly set must not read as «your scarf comes in this box» (not a fact)
+      endcomment
+      assign cap = 'Gift sets come in this OBIIMY box.'
+  endcase
+-%}
+{%- capture head -%}
+  <p class="obi-pack__eyebrow">{{ section.settings.eyebrow | escape }}</p>
+  <h2 class="obi-pack__title" id="obi-pack-title-{{ section.id }}">{{ section.settings.title | escape }}</h2>
+{%- endcapture -%}
+<section id="obi-pack" class="obi-pack color-{{ section.settings.color_scheme }} gradient" aria-labelledby="obi-pack-title-{{ section.id }}">
+  <div class="page-width obi-pack__grid">
+    {%- comment -%} on a phone the heading stands above the photo (the art director, 29.12.2026): one heading in the DOM, moved by CSS order {%- endcomment -%}
+    <div class="obi-pack__head">{{ head }}</div>
+    {%- if pic != blank -%}
+      <figure class="obi-pack__media">
+        {{ pic | image_url: width: 1400 | image_tag: widths: '480, 720, 960, 1200, 1400', sizes: '(min-width: 990px) 46vw, 100vw', loading: 'lazy', alt: pic.alt, class: 'obi-pack__img' }}
+        {%- if cap != blank -%}<figcaption class="obi-pack__cap">{{ cap | escape }}</figcaption>{%- endif -%}
+      </figure>
+    {%- endif -%}
+    <div class="obi-pack__text">
+      <p class="obi-pack__lead">{{ lead }}</p>
+      {%- assign n = 0 -%}
+      {%- for b in section.blocks -%}{%- if b.settings.group == group -%}{%- assign n = n | plus: 1 -%}{%- endif -%}{%- endfor -%}
+      {%- if n > 0 -%}
+        <p class="obi-pack__say">{{ section.settings.say | escape }}</p>
+        <ul class="obi-pack__quotes" role="list">
+          {%- for b in section.blocks -%}
+            {%- if b.settings.group == group -%}
+              <li class="obi-pack__quote" {{ b.shopify_attributes }}>
+                <blockquote>“{{ b.settings.text | escape }}”</blockquote>
+                <p>{{ b.settings.name | escape }}</p>
+              </li>
+            {%- endif -%}
+          {%- endfor -%}
+        </ul>
+      {%- endif -%}
+      <p class="obi-pack__gift">Sending it as a gift? Write to us at <a href="mailto:sale@obiimy.world">sale@obiimy.world</a></p>
+    </div>
+  </div>
+</section>
+{% schema %}
+{
+  "name": "OBIIMY: packaging",
+  "settings": [
+    { "type": "paragraph", "content": "The line of what the piece comes in is chosen by the product type (Scrunchie, Gift sets, Clothing > Pajamas, everything else), from the product descriptions. Quotes: buyers' reviews, word for word." },
+    { "type": "text", "id": "eyebrow", "label": "Small line above the heading", "default": "Packaging" },
+    { "type": "text", "id": "title", "label": "Heading", "default": "Packed with care" },
+    { "type": "text", "id": "say", "label": "Line above the quotes", "default": "In our customers’ words" },
+    { "type": "image_picker", "id": "image", "label": "Photo (not used on scrunchies)" },
+    { "type": "text", "id": "caption", "label": "Photo caption", "default": "Silk twillies in the OBIIMY gift box" },
+    { "type": "color_scheme", "id": "color_scheme", "label": "Color scheme", "default": "scheme-1" }
+  ],
+  "blocks": [
+    { "type": "quote", "name": "Quote", "limit": 12, "settings": [
+      { "type": "select", "id": "group", "label": "Shown on", "default": "plain", "options": [
+        { "value": "plain", "label": "Pieces packaged individually (no box promised)" },
+        { "value": "box", "label": "Gift sets and pajamas (gift box)" },
+        { "value": "scrunchie", "label": "Scrunchies (envelope)" } ] },
+      { "type": "textarea", "id": "text", "label": "Words of the review, as written" },
+      { "type": "text", "id": "name", "label": "Name" }
+    ] }
+  ],
+  "presets": [{ "name": "OBIIMY: packaging" }]
+}
+{% endschema %}

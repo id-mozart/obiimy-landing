@@ -97,6 +97,8 @@ def build():
     menu_20261228()
     etsy_20261229()
     pdp_20261229()
+    pack_20261229()
+    journal_20261229()
     slides_20261229()
     gallery_20261229()
     return WORK
@@ -115,6 +117,46 @@ def pdp_20261229():
     # «You may also like» asks for 8: obiimy-shop.js (relatedOther) shows the first 4 of another print
     p = WORK / "templates/product.json"; head, d = jload(p)
     d["sections"]["related-products"]["settings"]["products_to_show"] = 8
+    jsave(p, head, d)
+
+def journal_20261229():
+    """Home: three stories of the blog after the story of the artist (29.12.2026, the client: «статьи из блога тоже на главную
+    давай выведем»), sections/obiimy-journal.liquid. Picked: Luminous Blue (with OBIIMY's own photo), the two SOLO stories
+    (their covers cut on the photo side)."""
+    p = WORK / "templates/index.json"; head, d = jload(p)
+    d["sections"]["obi_journal"] = {"type": "obiimy-journal", "settings": {
+        "blog": "blog", "eyebrow": "", "title": "From the journal", "all_label": "All stories",
+        "article_1": "blog/luminous-blue-the-color-of-2027",
+        "article_2": "blog/see-yourself-in-the-patterns-the-meaning-behind-solo",
+        "article_3": "blog/solo-a-journey-to-yourself-beauty-in-wartime", "color_scheme": "scheme-1",
+        # round 2 (the art director): Luminous Blue's own cover is WGSN × Coloro's press picture — the card shows OBIIMY's photo
+        # of the Courage set worn; Cloud Dancer's cover is a generated picture of a model — not on the home page
+        "image_1": "shopify://shop_images/obiimy-journal-luminous-blue.jpg", "focus_1": "50% 18%",
+        "focus_2": "right center", "focus_3": "72% 50%"}}  # 3: the mirror and the head both in the frame
+    o = [k for k in d["order"] if k != "obi_journal"]; o.insert(o.index("obi_story") + 1, "obi_journal"); d["order"] = o
+    jsave(p, head, d)
+
+def pack_20261229():
+    """The product page, 29.12.2026 (the client: «You may also like — повыше, перед секцией "где этот узор ещё"»; «давай также
+    добавим про красивую упаковку где-то»): the order main → «You may also like» → the same print in other pieces → the
+    packaging (sections/obiimy-packaging.liquid) → the reviews. The quotes: Etsy reviews, word for word, whole sentences
+    (data/etsy/mapped.json: Nataliia 4491763276, Odette 5033251724, Wen 4610252767)."""
+    p = WORK / "templates/product.json"; head, d = jload(p)
+    # a box is quoted only where a box is a fact — sets and pajamas (the art director, 29.12.2026: the box quotes under «packaged
+    # individually» still read as a promise); Ann 4508786495, Nery 4619524128, Kajsa 4281441312
+    odette = "Beautifully crafted and tastefully packaged with a heartwarming note."
+    ann = "Beautiful and packaged so nicely."
+    quotes = [("box", "The packaging is nice, I got my purchase in a ready-to-gift thick box, it was a pleasure to open it.", "Nataliia"),
+              ("box", odette, "Odette"), ("box", "They all came with beautiful boxes and cards.", "Wen"),
+              ("plain", odette, "Odette"), ("plain", ann, "Ann"), ("plain", "Super fast shipping and very delicate packaging.", "Nery"),
+              ("scrunchie", "Cute packaging too.", "Kajsa"), ("scrunchie", odette, "Odette"), ("scrunchie", ann, "Ann")]
+    blocks = {f"quote_{i + 1}": {"type": "quote", "settings": {"group": g, "text": t, "name": n}} for i, (g, t, n) in enumerate(quotes)}
+    d["sections"]["obi_pack"] = {"type": "obiimy-packaging", "blocks": blocks, "block_order": list(blocks),
+                                 "settings": {"eyebrow": "Packaging", "title": "Packed with care", "say": "In our customers’ words",
+                                              "image": "shopify://shop_images/obiimy-packaging-box-sq2.jpg",
+                                              "caption": "Silk twillies in the OBIIMY gift box", "color_scheme": "scheme-1"}}
+    first = ["main", "related-products", "obi_family", "obi_pack", "obi_reviews"]
+    d["order"] = first + [k for k in d["order"] if k not in first]
     jsave(p, head, d)
 
 def etsy_20261229():

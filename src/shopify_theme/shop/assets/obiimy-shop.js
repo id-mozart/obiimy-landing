@@ -311,7 +311,8 @@
     });
   }
 
-  /* «You may also like» without the pieces of this print — the block above already shows them (29.12.2026, the art director).
+  /* «You may also like» without the pieces of this print — the block after it shows them (29.12.2026, the art director; since the
+     client moved «You may also like» up, it stands right under the product).
      The section asks for 8 and shows the first 4 of another print. */
   function relatedOther() {
     var box = document.querySelector('product-recommendations'); var fam = document.querySelector('[data-obi-family]');

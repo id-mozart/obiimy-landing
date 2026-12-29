@@ -3,7 +3,8 @@
   Every review of the Etsy shop, word for word, from the shop metafield obiimy.etsy_reviews (written by src/etsy_reviews.py):
   { count, avg, dist, url, per {handle: [reviews, average, ring design]}, items: [{ n name, d date, r stars, t text, h [product handles], b [[item, url]], ds 1 = tied to a ring design (colour unknown), ph [photos], re reply, rd reply date, k Etsy reviews in this card, pick }] }.
   Home: six picked five-star reviews. Product page: the reviews of this piece first (only when it is known which piece was
-  bought), then a few others of the shop. The reviews page (template page.reviews): all of them, a filter by stars (the bars)
+  bought) as full-width rows, like dar Grana (29.12.2026, the client: «отзывы про товар лучше горизонтально … а то очень часто будет
+  висеть одинокий прямоугольник» — 24 of the 46 pieces with reviews have one), five at first; then a few others of the shop. The reviews page (template page.reviews): all of them, a filter by stars (the bars)
   and «Lowest rated first».
 {%- endcomment -%}
 {%- liquid
@@ -44,15 +45,16 @@
         {%- if own > 0 -%}
           {%- comment -%} counted as Etsy counts (per handle); the cards below may be fewer: one order's same words show once {%- endcomment -%}
           {%- render 'obiimy-stars', rating: pn[1] -%}
-          <span class="obi-reviews__avg">{{ pn[1] }}</span>
+          <span class="obi-reviews__avg" aria-hidden="true">{{ pn[1] }}</span>
           {%- if pn[2] == 1 -%}
             <span>{{ pn[0] }} {% if pn[0] == 1 %}review{% else %}reviews{% endif %} of this design, gold and silver together</span>
           {%- else -%}
             <span>{{ pn[0] }} {% if pn[0] == 1 %}review{% else %}reviews{% endif %} of this piece</span>
           {%- endif -%}
+          {%- if own < pn[0] -%}<span class="obi-reviews__count-note">{{ own }} shown · repeats from one order merged</span>{%- endif -%}
         {%- else -%}
           {%- render 'obiimy-stars', rating: data.avg -%}
-          <span class="obi-reviews__avg">{{ data.avg }}</span>
+          <span class="obi-reviews__avg" aria-hidden="true">{{ data.avg }}</span>
           <span>{% if mode == 'all' %}{{ data.count }} reviews{% else %}<a href="/pages/reviews">{{ data.count }} reviews</a>{% endif %}</span>
         {%- endif -%}
       </p>
@@ -75,17 +77,20 @@
     </div>
 
     {%- if own > 0 -%}
-      <ul class="obi-reviews__list" role="list" data-obi-more-list>
+      <ul class="obi-reviews__list obi-reviews__list--rows" id="obi-own-reviews" role="list" data-obi-more-list>
         {%- assign i = 0 -%}
         {%- for r in data.items -%}
           {%- if r.h contains product.handle -%}
             {%- assign i = i | plus: 1 -%}
-            {%- assign hid = false -%}{%- if i > 3 -%}{%- assign hid = true -%}{%- endif -%}
-            {%- render 'obiimy-review-card', r: r, hidden: hid, own: true -%}
+            {%- assign hid = false -%}{%- if i > 5 -%}{%- assign hid = true -%}{%- endif -%}
+            {%- render 'obiimy-review-card', r: r, hidden: hid, own: true, row: true -%}
           {%- endif -%}
         {%- endfor -%}
       </ul>
-      {%- if own > 3 -%}<button type="button" class="obi-reviews__more button button--secondary" data-obi-more>Show more reviews</button>{%- endif -%}
+      {%- if own > 5 -%}
+        {%- assign left = own | minus: 5 -%}{%- if left > 10 -%}{%- assign next = 10 -%}{%- else -%}{%- assign next = left -%}{%- endif -%}
+        <button type="button" class="obi-reviews__more button button--secondary" data-obi-more data-step="10" data-obi-count aria-controls="obi-own-reviews">Show {{ next }} more · {{ left }} left</button>
+      {%- endif -%}
       <h3 class="obi-reviews__also"><a href="/pages/reviews">All reviews</a> <span>{% render 'obiimy-stars', rating: data.avg %} {{ data.avg }} · {{ data.count }} reviews</span></h3>
     {%- endif -%}
 
@@ -121,10 +126,31 @@
       }
       root.querySelectorAll('[data-obi-more]').forEach(function (b) {
         b.addEventListener('click', function () {
-          var list = b.previousElementSibling, n = 0;
-          list.querySelectorAll('.obi-review[hidden]').forEach(function (li) { if (n < STEP) { li.hidden = false; n++; } });
-          if (!list.querySelector('.obi-review[hidden]')) b.hidden = true;
+          var list = b.previousElementSibling, n = 0, step = +b.getAttribute('data-step') || STEP, first = null;
+          list.querySelectorAll('.obi-review[hidden]').forEach(function (li) { if (n < step) { li.hidden = false; n++; if (!first) first = li; } });
+          var left = list.querySelectorAll('.obi-review[hidden]').length;
+          if (!left) b.hidden = true;
+          else if (b.hasAttribute('data-obi-count')) b.textContent = 'Show ' + Math.min(step, left) + ' more · ' + left + ' left';
+          // keyboard focus goes to the first review just shown (the button may be gone)
+          if (first) { first.setAttribute('tabindex', '-1'); first.focus({ preventScroll: true }); }
         });
+      });
+      root.addEventListener('click', function (e) {
+        var a = e.target.closest && e.target.closest('.obi-review__photos a'); if (!a || !window.HTMLDialogElement) return;
+        e.preventDefault();
+        var d = document.getElementById('obi-lightbox');
+        if (!d) {
+          d = document.createElement('dialog'); d.id = 'obi-lightbox'; d.className = 'obi-lightbox';
+          d.innerHTML = '<img alt=""><button type="button">Close</button>';
+          d.addEventListener('click', function (ev) { if (ev.target === d || ev.target.tagName === 'BUTTON' || ev.target.tagName === 'IMG') d.close(); });
+          d.addEventListener('close', function () { document.documentElement.style.overflow = ''; if (d._from) d._from.focus(); });
+          document.body.appendChild(d);
+        }
+        var img = d.querySelector('img'), src = a.getAttribute('href');
+        img.src = src + (src.indexOf('?') > -1 ? '&' : '?') + 'width=1400'; img.alt = (a.querySelector('img') || {}).alt || '';
+        d.setAttribute('aria-label', img.alt || 'Photo from a review'); d._from = a;
+        document.documentElement.style.overflow = 'hidden';
+        d.showModal(); d.querySelector('button').focus();
       });
       var all = root.querySelector('[data-obi-all]'); if (!all) return;
       var more = all.nextElementSibling && all.nextElementSibling.matches('[data-obi-more]') ? all.nextElementSibling : null;

@@ -389,3 +389,79 @@
 .product__media-wrapper .product-media-container.obi-photo .media > img { object-fit: cover !important; object-position: 50% 30% !important; }
 /* a square photo whose side strips (what filling a 4 : 5 frame takes off) are plain backdrop fills the frame: nothing is lost */
 .product__media-wrapper .product-media-container.obi-safe .media > img { object-fit: cover !important; object-position: 50% 50% !important; }
+
+/* ---------- 2e. The product page, quieter and finer (29.12.2026, the client: «и улучши дизайн карточки товара ещё») ----------
+   no cream boxes or grey bands (the client 21.12: white, not beige-grey), hairlines instead; the price larger; quantity and
+   «Add to cart» on one row, the express button full width under them; the reviews on white */
+:root { --obi-qty: 12.4rem; --obi-qty-gap: 1rem; --obi-buy-h: 5.4rem; }
+.product .product__info-container .price-item { font-size: 2.2rem; letter-spacing: .01em; font-weight: 400; }
+.product .product__info-container .obi-value { border: 0; padding: 0; margin: .6rem 0 2.8rem; font-size: 1.15rem; letter-spacing: .16em; color: rgba(var(--obi-ink), .62); }
+.product .product__info-container .obi-rating { margin-top: .4rem; }
+/* quantity beside «Add to cart» */
+.product .product__info-container:has(> .product-form__quantity + div product-form) { display: grid; grid-template-columns: var(--obi-qty) minmax(0, 1fr); column-gap: var(--obi-qty-gap); align-items: start; }
+.product .product__info-container:has(> .product-form__quantity + div product-form) > * { grid-column: 1 / -1; min-width: 0; }
+/* in a grid the blocks' margins add up instead of collapsing (Dawn: 1.5rem above and below each): one margin, below, set here */
+.product .product__info-container:has(> .product-form__quantity + div product-form) > * { margin-top: 0; margin-bottom: 1.5rem; }
+.product .product__info-container:has(> .product-form__quantity + div product-form) > div:not([class]):not([id]):not(:has(product-form)), .product .product__info-container:has(> .product-form__quantity + div product-form) > .product__tax { margin: 0 !important; }
+.product .product__info-container:has(> .product-form__quantity + div product-form) > .product__title { margin-bottom: .8rem; }
+.product .product__info-container:has(> .product-form__quantity + div product-form) > .obi-rating { margin: 0 0 1.8rem; }
+.product .product__info-container:has(> .product-form__quantity + div product-form) > [id^="price-"] { margin-bottom: .6rem; }
+.product .product__info-container:has(> .product-form__quantity + div product-form) > .obi-value { margin: 0 0 2.8rem; }
+.product .product__info-container:has(> .product-form__quantity + div product-form) > variant-selects { margin-bottom: 2.4rem; }
+.product .product__info-container:has(> .product-form__quantity + div product-form) > .product-form__quantity + div product-form { margin-top: 0; }
+.product .product__info-container:has(> .product-form__quantity + div product-form) > .obi-delivery { margin: 2rem 0 2.4rem; }
+.product .product__info-container:has(> .product-form__quantity + div product-form) > .product-form__quantity { grid-column: 1; margin: 0; }
+.product .product__info-container > .product-form__quantity .form__label { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.product .product__info-container > .product-form__quantity .quantity { width: 100%; min-height: var(--obi-buy-h); height: var(--obi-buy-h); }
+.product .product__info-container:has(> .product-form__quantity + div product-form) > .product-form__quantity + div { grid-column: 2; margin: 0 !important; }
+.product .product__info-container > .product-form__quantity + div .product-form__submit { min-height: var(--obi-buy-h); margin-bottom: 0; }
+.product .product__info-container:has(> .product-form__quantity + div product-form) > .product-form__quantity + div .shopify-payment-button { margin-left: calc(-1 * (var(--obi-qty) + var(--obi-qty-gap))); width: calc(100% + var(--obi-qty) + var(--obi-qty-gap)); }
+.product .product__info-container:has(> .product-form__quantity + div product-form) > .product-form__quantity + div .product-form__error-message-wrapper { margin-left: calc(-1 * (var(--obi-qty) + var(--obi-qty-gap))); }
+.product .product__info-container > variant-selects { margin-bottom: 2.4rem; }
+/* delivery: a list between hairlines, no box */
+.product .product__info-container .obi-delivery { background: none; border-radius: 0; border-top: 1px solid var(--obi-line); border-bottom: 1px solid var(--obi-line); padding: 1.8rem 0; margin: 2rem 0 2.4rem; gap: .9rem; }
+.product .product__info-container .obi-delivery li { font-size: 1.4rem; }
+.product .product__info-container .product__description { color: rgba(var(--obi-ink), .86); }
+/* «From the collection»: a white bar with a hairline */
+.obi-family .obi-family__more { background: #fff; border: 1px solid var(--obi-line); border-radius: 0; transition: border-color .2s; }
+.obi-family .obi-family__more:hover { border-color: rgb(var(--obi-ink)); }
+/* reviews on the product page: white, a hairline above, cards outlined */
+.obi-reviews.obi-reviews--product.gradient { background: #fff; border-top: 1px solid var(--obi-line); }
+.obi-reviews--product .obi-review { border-color: var(--obi-line); }
+@media screen and (max-width: 749px) {
+  :root { --obi-qty: 11rem; --obi-qty-gap: .8rem; --obi-buy-h: 5.2rem; }
+  .product .product__info-container .price-item { font-size: 2rem; }
+}
+/* round 1 of the experts (29.12.2026): one eyebrow line — the kind · the print collection; express checkout in the store's shape
+   without the «or pay right away» caption; lighter bold in the delivery list; shorter accordion rows; the same-print cards as the
+   store's grid cards (whole piece on white, the kind in tracked capitals); «Explore …» as a centred link, no box */
+.obi-h1 .obi-t__kind .obi-t__col { color: inherit; text-decoration: none; background-image: linear-gradient(currentColor, currentColor); background-size: 0 1px; background-repeat: no-repeat; background-position: 0 100%; transition: background-size .25s; }
+.obi-h1 .obi-t__kind .obi-t__col:hover { background-size: 100% 1px; color: rgb(var(--obi-ink)); }
+.product .product__info-container .product__title { margin-top: .4rem; }
+.product-form__buttons { --shopify-accelerated-checkout-button-border-radius: 2px; --shopify-accelerated-checkout-button-block-size: var(--obi-buy-h); }
+.product-form__buttons .shopify-payment-button__button { border-radius: 2px !important; }
+.product-form__buttons .shopify-payment-button { padding-top: 0; margin-top: 1rem; }
+.product-form__buttons .shopify-payment-button::before { content: none; display: none; }
+.product .product__info-container .obi-delivery li strong, .product .product__info-container .obi-delivery li b { font-weight: 600; }
+.product .obi-tabs summary, .product .obi-tabs .obi-tabs__head, .product .product__accordion summary { padding-top: 1.6rem; padding-bottom: 1.6rem; min-height: 5.6rem; }
+.obi-family .obi-family__img { background: #fff; border-radius: 0; aspect-ratio: 4 / 5; }
+/* as the store's grid cards: a portrait photo (worn, on a stem, a box) fills the 4 : 5 cell; a square (flat) photo stands whole at
+   the bottom of it (obiimy-shop.js marks it) */
+.obi-family .obi-family__img img:not(.obi-family__hover) { object-fit: cover; padding: 0; object-position: 50% 30%; }
+.obi-family .obi-family__img--flat img:not(.obi-family__hover) { object-fit: contain; object-position: 50% 100%; padding: 0 4%; mix-blend-mode: multiply; }
+.obi-family .obi-family__link:hover .obi-family__img img { transform: none; }
+.obi-family .obi-family__img .obi-family__hover { object-fit: cover; padding: 0; }
+.obi-family .obi-family__name { margin-top: 1.2rem; }
+.obi-family .obi-family__name .obi-t__name { font-family: var(--font-body-family); font-size: 1.2rem; font-weight: 400; letter-spacing: .16em; text-transform: uppercase; line-height: 1.5; }
+.obi-family .obi-family__price { margin-top: .4rem; font-size: 1.4rem; }
+.obi-family .obi-family__more { display: flex; width: fit-content; justify-content: center; gap: .8rem; margin: 3.6rem auto 0; padding: 1.2rem 0; border: 0 !important; background: none; text-transform: uppercase; letter-spacing: .16em; font-size: 1.2rem; }
+.obi-family .obi-family__more strong { font-family: var(--font-body-family); font-size: 1.2rem; font-weight: 400; letter-spacing: .16em; }
+.obi-family .obi-family__more:hover strong { text-decoration: underline; text-underline-offset: .4em; text-decoration-thickness: 1px; }
+.obi-family .obi-family__arrow { margin-left: .4rem; font-size: 1.6rem; transition: transform .2s; } .obi-family .obi-family__more:hover .obi-family__arrow { transform: translateX(.3rem); }
+product-recommendations li[hidden] { display: none !important; }
+.product .obi-tabs summary .accordion__title, .product .obi-tabs summary .summary__title { margin: 0; }
+.obi-family .obi-family__grid { row-gap: 2.4rem; }
+.obi-family .obi-family__name { min-height: 0; }
+@media (max-width: 749px) { .obi-h1 .obi-t__kind .obi-t__col { display: inline-block; padding-block: 1rem; margin-block: -1rem; background-position: 0 calc(100% - 1rem); } }
+.obi-family .obi-family__item--sq .obi-family__img { aspect-ratio: 1 / 1; }
+.obi-family .obi-family__item--sq .obi-family__img--flat img:not(.obi-family__hover) { object-position: 50% 50%; padding: 4%; }

@@ -74,7 +74,7 @@
       wasBox.textContent = was ? was.textContent.trim() : ''; wasBox.hidden = !was;
       var picked = Array.prototype.map.call(document.querySelectorAll('#MainProduct-' + sid + ' variant-selects input[type=radio]:checked'), function (i) { return i.value; });
       var sel = Array.prototype.map.call(document.querySelectorAll('#MainProduct-' + sid + ' variant-selects select'), function (s) { return s.value; });
-      var v = picked.concat(sel).join(' · ');
+      var v = picked.concat(sel).join(' · ').replace(/"\s*x\s*/g, '″ × ').replace(/"/g, '″');   // 26"x26" → 26″ × 26″, as on the size buttons
       varBox.textContent = (v && document.querySelectorAll('#MainProduct-' + sid + ' variant-selects input[type=radio], #MainProduct-' + sid + ' variant-selects option').length > 1) ? v + ' · ' : '';
     }
     btn.addEventListener('click', function () {
@@ -124,11 +124,16 @@
         var li = document.createElement('li'); li.className = 'obi-family__item';
         var a = document.createElement('a'); a.href = p.url; a.className = 'obi-family__link';
         var w = document.createElement('span'); w.className = 'obi-family__img';
-        if (p.image) { var img = document.createElement('img'); img.src = p.image; img.alt = p.alt || p.title; img.loading = 'lazy'; img.width = 480; img.height = 480; w.appendChild(img); }
+        if (p.image) {
+          var img = document.createElement('img'); img.src = p.image; img.alt = p.alt || p.title; img.loading = 'lazy'; img.width = 480; img.height = 480; w.appendChild(img);
+          (function (img, w) { var mark = function () { if (img.naturalWidth / img.naturalHeight > 0.9) w.classList.add('obi-family__img--flat'); familyRows(); };
+            if (img.complete && img.naturalWidth) mark(); else img.addEventListener('load', mark, { once: true }); })(img, w);
+        }
         if (p.image && p.hover) { var hv = document.createElement('img'); hv.src = p.hover; hv.alt = ''; hv.loading = 'lazy'; hv.width = 480; hv.height = 480; hv.className = 'obi-family__hover'; w.appendChild(hv); w.classList.add('obi-family__img--hover'); }
+        // 29.12.2026 (the experts): the heading names the print, so a card leads with the kind of piece, as the store's grid cards do
         var t = document.createElement('span'); t.className = 'obi-family__name'; var tt = splitTitle(p.title);
-        var tn = document.createElement('span'); tn.className = 'obi-t__name'; tn.textContent = tt.name; t.appendChild(tn);
-        if (tt.kind) { var tk = document.createElement('span'); tk.className = 'obi-t__kind'; tk.textContent = tt.kind; t.appendChild(document.createTextNode(' ')); t.appendChild(tk); }
+        var tn = document.createElement('span'); tn.className = 'obi-t__name'; tn.textContent = tt.kind || tt.name; t.appendChild(tn);
+        if (tt.kind) { var hid = document.createElement('span'); hid.className = 'visually-hidden'; hid.textContent = ' — ' + tt.name; t.appendChild(hid); }
         var pr = document.createElement('span'); pr.className = 'obi-family__price';
         if (p.varies) pr.appendChild(document.createTextNode('From ')); var now = document.createElement('span'); now.className = 'obi-family__now'; now.textContent = p.price_text; pr.appendChild(now);
         if (p.compare > p.price && !p.varies) { var s = document.createElement('s'); s.textContent = p.compare_text; pr.appendChild(document.createTextNode(' ')); pr.appendChild(s); }
@@ -306,6 +311,41 @@
     });
   }
 
-  function init() { sticky(); family(); hoverMenus(); gallerySizes(); galleryMats(); }
+  /* «You may also like» without the pieces of this print — the block above already shows them (29.12.2026, the art director).
+     The section asks for 8 and shows the first 4 of another print. */
+  function relatedOther() {
+    var box = document.querySelector('product-recommendations'); var fam = document.querySelector('[data-obi-family]');
+    if (!box) return;
+    var own = fam ? bare(fam.getAttribute('data-print') || '') : '';
+    var tidy = function () {
+      var items = box.querySelectorAll('ul.grid > li, .product-grid > li');
+      if (!items.length) return false;
+      var shown = 0;
+      Array.prototype.forEach.call(items, function (li) {
+        var a = li.querySelector('a[href*="/products/"]'), name = li.querySelector('.card__heading');
+        var same = own && name && printOf('"' + ((name.querySelector('.obi-t__name') || name).textContent || '').trim() + '"') === own;
+        li.hidden = !!same || shown >= 4; if (!li.hidden) shown++;
+      });
+      return true;
+    };
+    if (!tidy()) { var mo = new MutationObserver(function () { if (tidy()) mo.disconnect(); }); mo.observe(box, { childList: true, subtree: true }); }
+  }
+
+  /* A row of the same-print grid where every photo is a flat piece gets square cells, so it does not open with a band of white
+     above the pieces (29.12.2026, the UX review); rows with a portrait photo keep 4 : 5. Desktop grid only (phones scroll a row). */
+  function familyRows() {
+    var grid = document.querySelector('[data-obi-family-grid]'); if (!grid) return;
+    var items = Array.prototype.slice.call(grid.children);
+    items.forEach(function (li) { li.classList.remove('obi-family__item--sq'); });
+    var tpl = getComputedStyle(grid).gridTemplateColumns; if (!tpl || tpl === 'none') return;
+    var cols = tpl.split(' ').filter(Boolean).length;
+    for (var i = 0; i < items.length; i += cols) {
+      var row = items.slice(i, i + cols);
+      if (row.every(function (li) { return li.querySelector('.obi-family__img--flat'); })) row.forEach(function (li) { li.classList.add('obi-family__item--sq'); });
+    }
+  }
+  var familyRowsT; window.addEventListener('resize', function () { clearTimeout(familyRowsT); familyRowsT = setTimeout(familyRows, 150); });
+
+  function init() { sticky(); family(); hoverMenus(); gallerySizes(); galleryMats(); relatedOther(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

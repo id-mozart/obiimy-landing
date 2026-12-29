@@ -96,10 +96,26 @@ def build():
     faux_20261222()
     menu_20261228()
     etsy_20261229()
+    pdp_20261229()
     slides_20261229()
     gallery_20261229()
     return WORK
 
+
+def pdp_20261229():
+    """The product page after the gallery (29.12.2026, the client: «и улучши дизайн карточки товара ещё»; the experts' round 1):
+    sizes shown with inch marks (17″ × 17″, the value itself unchanged), the quantity buttons' hidden labels escaped once."""
+    p = WORK / "snippets/product-variant-options.liquid"; s = rd(p)
+    s = once(s, "    <label for=\"{{ input_id }}\">\n      {{ value -}}\n", "    <label for=\"{{ input_id }}\">\n      {{ value | replace: '\"x', '″ × ' | replace: '\"', '″' | escape -}}\n", "size pill label")
+    wr(p, s)
+    p = WORK / "sections/main-product.liquid"; s = rd(p)
+    for k in ("decrease", "increase"):
+        s = once(s, "{{- 'products.product.quantity.%s' | t: product: product.title | escape -}}" % k, "{{- 'products.product.quantity.%s' | t: product: product.title -}}" % k, "quantity label " + k)
+    wr(p, s)
+    # «You may also like» asks for 8: obiimy-shop.js (relatedOther) shows the first 4 of another print
+    p = WORK / "templates/product.json"; head, d = jload(p)
+    d["sections"]["related-products"]["settings"]["products_to_show"] = 8
+    jsave(p, head, d)
 
 def etsy_20261229():
     """Etsy reviews and the worn photo on hover (29.12.2026, the client: «перенести все отзывы с Etsy — причём в карточки
@@ -340,8 +356,11 @@ def premium_20261221():
     p = WORK / "sections/main-product.liquid"; s = rd(p)
     eyebrow = ("{%- liquid\n                    assign obi_prints = 'the-call-of-the-soul,awakening,solo-a-journey-within,wild-elements,the-singing-soul' | split: ','\n"
                "                    assign obi_pc = nil\n                    for c in product.collections\n                      if obi_prints contains c.handle\n                        assign obi_pc = c\n                        break\n                      endif\n                    endfor\n                  -%}\n"
-               "                  {%- if obi_pc -%}<a class=\"obi-pcol\" href=\"{{ obi_pc.url }}\">{{ obi_pc.title | escape }} collection</a>{%- endif -%}\n")
-    s = once(s, "                  <h1>{{ product.title | replace: ' \"', ' “' | replace: '\"', '”' | escape }}</h1>", "                  " + eyebrow + "                  <h1 class=\"obi-h1\">{%- render 'obiimy-title', t: product.title, mode: 'h1' -%}</h1>", "product h1")
+               # 29.12.2026 (the experts): the collection joins the kind in one line above the name, and a size the buyer picks
+               # below is not named in it (it read «17″ × 17″» while 26″ × 26″ was chosen)
+               "                  {%- liquid\n                    assign obi_sized = false\n                    for o in product.options_with_values\n"
+               "                      assign on = o.name | downcase\n                      if on == 'size' and o.values.size > 1\n                        assign obi_sized = true\n                      endif\n                    endfor\n                  -%}\n")
+    s = once(s, "                  <h1>{{ product.title | replace: ' \"', ' “' | replace: '\"', '”' | escape }}</h1>", "                  " + eyebrow + "                  <h1 class=\"obi-h1\">{%- render 'obiimy-title', t: product.title, mode: 'h1', pc: obi_pc, sized: obi_sized -%}</h1>", "product h1")
     s = once(s, "                    <h2 class=\"h1\">\n                      {{ product.title | escape }}\n                    </h2>", "                    <h2 class=\"h1 obi-h1\">{%- render 'obiimy-title', t: product.title, mode: 'h1' -%}</h2>", "quick-add title")
     wr(p, s)
     # one crisp corner everywhere, more air between cards

@@ -10,7 +10,8 @@
     `Silk Sleep Mask "Time for Yourself", Grey`    → name «Time for Yourself», kind «Silk Sleep Mask · Grey»
     `Silk Scarf "Bold Step" 26"x26" (Double-sided print)` → kind «Silk Scarf · 26"x26" · Double-sided print»
     `Silk hoop in assortment` (no quotes)          → name only
-  Params: t — the title; mode — 'card' (name, then kind) or 'h1' (kind as an eyebrow, then the name).
+  Params: t — the title; mode — 'card' (name, then kind) or 'h1' (kind as an eyebrow, then the name). h1 only (29.12.2026):
+  pc — the print collection, a link after the kind in the same line; sized — the size is picked on the page, so the kind leaves it out.
 {%- endcomment -%}
 {%- liquid
   assign t = t | replace: '“', '"' | replace: '”', '"' | replace: '«', '"' | replace: '»', '"'
@@ -66,7 +67,13 @@
   endif
 -%}
 {%- if mode == 'h1' -%}
-  {%- if kind != blank -%}<span class="obi-t__kind">{{ kind | escape }}</span> {% endif -%}
+  {%- if sized and kind contains '″' -%}
+    {%- assign obi_k = '' -%}
+    {%- assign obi_parts = kind | split: ' · ' -%}
+    {%- for x in obi_parts -%}{%- unless x contains '″' -%}{%- if obi_k != '' -%}{%- assign obi_k = obi_k | append: ' · ' -%}{%- endif -%}{%- assign obi_k = obi_k | append: x -%}{%- endunless -%}{%- endfor -%}
+    {%- assign kind = obi_k -%}
+  {%- endif -%}
+  {%- if kind != blank or pc -%}<span class="obi-t__kind">{{ kind | escape }}{% if pc %}{% if kind != blank %} · {% endif %}<a class="obi-t__col" href="{{ pc.url }}">{{ pc.title | escape }}</a>{% endif %}</span> {% endif -%}
   <span class="obi-t__name">{{ name | escape }}</span>
 {%- else -%}
   <span class="obi-t__name">{{ name | escape }}</span>

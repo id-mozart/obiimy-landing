@@ -46,14 +46,14 @@
           {%- render 'obiimy-stars', rating: pn[1] -%}
           <span class="obi-reviews__avg">{{ pn[1] }}</span>
           {%- if pn[2] == 1 -%}
-            <span>{{ pn[0] }} {% if pn[0] == 1 %}review{% else %}reviews{% endif %} of this design in our Etsy shop, gold and silver together</span>
+            <span>{{ pn[0] }} {% if pn[0] == 1 %}review{% else %}reviews{% endif %} of this design, gold and silver together</span>
           {%- else -%}
-            <span>{{ pn[0] }} {% if pn[0] == 1 %}review{% else %}reviews{% endif %} of this piece in our Etsy shop</span>
+            <span>{{ pn[0] }} {% if pn[0] == 1 %}review{% else %}reviews{% endif %} of this piece</span>
           {%- endif -%}
         {%- else -%}
           {%- render 'obiimy-stars', rating: data.avg -%}
           <span class="obi-reviews__avg">{{ data.avg }}</span>
-          <span>{{ data.count }} reviews in <a href="{{ data.url }}" target="_blank" rel="noopener nofollow">our Etsy shop</a></span>
+          <span>{% if mode == 'all' %}{{ data.count }} reviews{% else %}<a href="/pages/reviews">{{ data.count }} reviews</a>{% endif %}</span>
         {%- endif -%}
       </p>
       {%- if mode == 'all' -%}
@@ -65,7 +65,7 @@
             <li><button type="button" data-obi-filter="{{ k }}" aria-pressed="false" aria-label="Show the {{ k }}-star reviews ({{ c }})"><span>{{ k }} <i aria-hidden="true">★</i></span><span class="obi-reviews__bar"><span style="width: {{ w | round: 1 }}%"></span></span><span>{{ c }}</span></button></li>
           {%- endfor -%}
         </ul>
-        <p class="obi-reviews__note">Every review of our Etsy shop, word for word. When one order brought several pieces, Etsy keeps the same words once for each piece; here they are shown once, with every piece listed.</p>
+        <p class="obi-reviews__note">Every review, word for word. When one order brought several pieces, the review is shown once, with every piece listed.</p>
         <div class="obi-reviews__tools">
           <label>Sort <select data-obi-sort><option value="new">Newest first</option><option value="low">Lowest rated first</option></select></label>
           <button type="button" class="obi-reviews__reset link underlined-link" data-obi-reset hidden>Show all ratings</button>
@@ -86,7 +86,7 @@
         {%- endfor -%}
       </ul>
       {%- if own > 3 -%}<button type="button" class="obi-reviews__more button button--secondary" data-obi-more>Show more reviews</button>{%- endif -%}
-      <h3 class="obi-reviews__also">More from our Etsy shop <span>{% render 'obiimy-stars', rating: data.avg %} {{ data.avg }} · {{ data.count }} reviews</span></h3>
+      <h3 class="obi-reviews__also"><a href="/pages/reviews">All reviews</a> <span>{% render 'obiimy-stars', rating: data.avg %} {{ data.avg }} · {{ data.count }} reviews</span></h3>
     {%- endif -%}
 
     {%- if mode == 'all' -%}

@@ -37,6 +37,10 @@ def latest(pattern):
     return json.load(open(fs[-1]))
 
 
+# 29.12.2026, the client: the store does not say where the reviews come from («не надо подписывать, что ревью с Etsy»):
+# no «Etsy» in what a shopper sees — an anonymous buyer is signed «Customer».
+ANON = "Customer"
+
 def G(q, v=None):
     import shop
     r = shop.gql(q, v or {}); return r.get("data", r)
@@ -118,7 +122,7 @@ def do_map():
     print(dict(st), "| tied to a product:", sum(1 for x in out if x["handles"]), "of", len(out), "| products:", len({h for x in out for h in x["handles"]}))
 
 
-def upload(path, alt="Photo from an Etsy review"):
+def upload(path, alt="Photo from a customer review"):
     data = path.read_bytes()
     t = G("""mutation($i:[StagedUploadInput!]!){stagedUploadsCreate(input:$i){stagedTargets{url resourceUrl parameters{name value}} userErrors{message}}}""",
           {"i": [{"resource": "FILE", "filename": path.name, "mimeType": "image/jpeg", "httpMethod": "POST", "fileSize": str(len(data))}]})["stagedUploadsCreate"]["stagedTargets"][0]
@@ -173,7 +177,7 @@ def push():
             if r.get("response") and not c["re"]: c["re"], c["rd"] = reply(r["response"])
             c["k"] += 1; rows[key].append(r); continue
         re_text, re_date = reply(r["response"]) if r.get("response") else ("", ""); rows[key] = [r]
-        cards[key] = dict(n=r["author"] or "Etsy buyer", d=r["rdate"], r=r["rating"], t=r["text"], h=list(hs), b=[bought] if bought[0] else [], ds=1 if r["match"] == "ring" else 0,
+        cards[key] = dict(n=r["author"] if r["author"] and r["author"] != "Etsy buyer" else ANON, d=r["rdate"], r=r["rating"], t=r["text"], h=list(hs), b=[bought] if bought[0] else [], ds=1 if r["match"] == "ring" else 0,
                           ph=[ph[f'{r["id"]}-{i}'] for i in range(len(r["photos"])) if f'{r["id"]}-{i}' in ph], re=re_text, rd=re_date, k=1)
     items = list(cards.values())
     # the home page and the «more reviews» rows (29.12.2026, the experts): five-star reviews that say something and fit a card, of a piece
@@ -182,7 +186,7 @@ def push():
     seen, buyers, picks = set(), set(), []
     for i, x in enumerate(items):
         what = x["b"][0][0] if x["b"] else ""
-        ok = (x["r"] == 5 and 60 <= len(x["t"]) <= 200 and x["n"] != "Etsy buyer" and x["b"] and x["b"][0][1]
+        ok = (x["r"] == 5 and 60 <= len(x["t"]) <= 200 and x["n"] != ANON and x["b"] and x["b"][0][1]
               and not re.search(r"herm[eè]s|cheaper|cost far less|issue|problem|refund|customs|lost", x["t"], re.I))
         if ok and what not in seen and x["n"].lower() not in buyers:
             picks.append(i); seen.add(what); buyers.add(x["n"].lower())

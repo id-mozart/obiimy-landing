@@ -5,7 +5,7 @@
 {%- endcomment -%}
 <li class="obi-review"{% if hidden %} hidden{% endif %} data-r="{{ r.r }}" data-d="{{ r.d }}">
   {%- render 'obiimy-stars', rating: r.r -%}
-  <p class="obi-review__who"><strong>{{ r.n | escape }}</strong><span>Reviewed on Etsy · {{ r.d | date: '%b %-d, %Y' }}</span></p>
+  <p class="obi-review__who"><strong>{{ r.n | escape }}</strong><span>{{ r.d | date: '%b %-d, %Y' }}</span></p>
   <blockquote class="obi-review__text">{{ r.t | escape | newline_to_br }}</blockquote>
   {%- if r.ph.size > 0 and compact != true -%}
     <div class="obi-review__photos">

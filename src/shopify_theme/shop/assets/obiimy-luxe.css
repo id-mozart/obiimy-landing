@@ -445,8 +445,8 @@
 .product .product__info-container .obi-delivery li strong, .product .product__info-container .obi-delivery li b { font-weight: 600; }
 .product .obi-tabs summary, .product .obi-tabs .obi-tabs__head, .product .product__accordion summary { padding-top: 1.6rem; padding-bottom: 1.6rem; min-height: 5.6rem; }
 .obi-family .obi-family__img { background: #fff; border-radius: 0; aspect-ratio: 4 / 5; }
-/* as the store's grid cards: a portrait photo (worn, on a stem, a box) fills the 4 : 5 cell; a square (flat) photo stands whole at
-   the bottom of it (obiimy-shop.js marks it) */
+/* as the store's grid cards: a portrait photo of a scene (worn, on a stem, a box) fills the 4 : 5 cell; a square photo, or any photo of
+   a piece on a plain light sweep, stands whole at the bottom of it (obiimy-shop.js marks it: onSweep) */
 .obi-family .obi-family__img img:not(.obi-family__hover) { object-fit: cover; padding: 0; object-position: 50% 30%; }
 .obi-family .obi-family__img--flat img:not(.obi-family__hover) { object-fit: contain; object-position: 50% 100%; padding: 0 4%; mix-blend-mode: multiply; }
 .obi-family .obi-family__link:hover .obi-family__img img { transform: none; }

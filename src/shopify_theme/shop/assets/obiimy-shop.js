@@ -126,7 +126,7 @@
         var w = document.createElement('span'); w.className = 'obi-family__img';
         if (p.image) {
           var img = document.createElement('img'); img.src = p.image; img.alt = p.alt || p.title; img.loading = 'lazy'; img.width = 480; img.height = 480; w.appendChild(img);
-          (function (img, w) { var mark = function () { if (img.naturalWidth / img.naturalHeight > 0.9) w.classList.add('obi-family__img--flat'); familyRows(); };
+          (function (img, w) { var mark = function () { if (img.naturalWidth / img.naturalHeight > 0.9 || onSweep(img)) w.classList.add('obi-family__img--flat'); familyRows(); };
             if (img.complete && img.naturalWidth) mark(); else img.addEventListener('load', mark, { once: true }); })(img, w);
         }
         if (p.image && p.hover) { var hv = document.createElement('img'); hv.src = p.hover; hv.alt = ''; hv.loading = 'lazy'; hv.width = 480; hv.height = 480; hv.className = 'obi-family__hover'; w.appendChild(hv); w.classList.add('obi-family__img--hover'); }
@@ -333,6 +333,23 @@
 
   /* A row of the same-print grid where every photo is a flat piece gets square cells, so it does not open with a band of white
      above the pieces (29.12.2026, the UX review); rows with a portrait photo keep 4 : 5. Desktop grid only (phones scroll a row). */
+  /* A piece laid on a plain light sweep: all four edges of the photo one even light colour (a twill on white, a shirt on pale grey).
+     Such a photo stays whole whatever its shape; a portrait photo with a scene to its edges (a lily stem, a box on lilac) fills its
+     cell (29.12.2026, the art director: decide by what the photo is, not by its shape). Same-origin /cdn photos, so a canvas reads them. */
+  var sweepCv;
+  function onSweep(img) {
+    try {
+      sweepCv = sweepCv || document.createElement('canvas'); var cx = sweepCv.getContext('2d', { willReadFrequently: true }); if (!cx) return false;
+      var w = img.naturalWidth, h = img.naturalHeight;
+      return [[0, 0, w, 4], [0, h - 4, w, 4], [0, 0, 4, h], [w - 4, 0, 4, h]].every(function (r) {
+        sweepCv.width = 16; sweepCv.height = 4; cx.drawImage(img, r[0], r[1], r[2], r[3], 0, 0, 16, 4);
+        var d = cx.getImageData(0, 0, 16, 4).data, lo = 255, hi = 0, sum = 0;
+        for (var k = 0; k < 64; k++) for (var c = 0; c < 3; c++) { var v = d[k * 4 + c]; sum += v; if (v < lo) lo = v; if (v > hi) hi = v; }
+        return hi - lo <= 4 && sum / 192 >= 240;
+      });
+    } catch (e) { return false; }
+  }
+
   function familyRows() {
     var grid = document.querySelector('[data-obi-family-grid]'); if (!grid) return;
     var items = Array.prototype.slice.call(grid.children);

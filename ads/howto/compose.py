@@ -26,7 +26,8 @@ def clean(name):
     return f"icons/{name}.png"
 S17 = [("neck_side", "Neckerchief"), ("bag_knot", "Bag handle"), ("wrist", "Wrist"), ("ponytail_bow", "Ponytail"), ("bun_wrap", "Bun wrap"), ("ps_puff", "Pocket square")]
 S26 = [("bandana", "Bandana"), ("neck_knot", "Neck knot"), ("hair_wrap", "Hair wrap"), ("bun_wrap", "Bun wrap"), ("big_bow", "Side bow"), ("bag_bow", "Bag bow")]
-S35 = [("headscarf_chin", "Headscarf"), ("headscarf_nape", "Nape knot"), ("shoulders", "Shoulders"), ("cowl", "Cowl"), ("big_bow", "Side bow"), ("belt", "Belt")]
+# 35–39″: «Top» in place of «Side bow» (30.12.2026, the client: «Я б тут як топ зробила б»); ic/top.png is ic/top-6.png
+S35 = [("headscarf_chin", "Headscarf"), ("headscarf_nape", "Nape knot"), ("shoulders", "Shoulders"), ("cowl", "Cowl"), ("top", "Top"), ("belt", "Belt")]
 T33 = [("tw_bag", "Bag handle"), ("tw_ponytail", "Ponytail"), ("tw_wrist", "Bracelet"), ("tw_neck", "Neck bow"), ("tw_headband", "Headband"), ("tw_hat", "Hat band")]
 T55 = [("tw_bag", "Bag handle"), ("tw_longneck", "Long tie"), ("tw_belt", "Belt"), ("tw_braid", "Braid"), ("tw_ponytail", "Ponytail"), ("tw_hat", "Hat band")]
 P17 = [("ps_flat", "Flat fold"), ("ps_point", "One point"), ("ps_puff", "Puff"), ("ps_crown", "Three points"), ("neck_side", "Neckerchief"), ("bag_knot", "Bag handle")]

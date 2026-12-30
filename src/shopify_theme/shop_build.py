@@ -102,8 +102,32 @@ def build():
     slides_20261229()
     gallery_20261229()
     howto_20261229()
+    brand_20261230()
     return WORK
 
+
+
+def brand_20261230():
+    """The store is named «OBIIMY - online store of silk accessories in Ukraine», and Dawn appends shop.name to every tab
+    title («Gift sets – OBIIMY - online store of silk accessories in Ukraine»), og:site_name, the Organization/WebSite
+    JSON-LD and the footer ©. The theme now uses the brand alone: the part of the store name before « - », so it stays
+    right if the store is ever renamed to plain «OBIIMY» (30.12.2026, the client: «справь» the Gift sets title)."""
+    B = "{%- assign obi_brand = shop.name | split: ' - ' | first | strip -%}"
+    p = WORK / "layout/theme.liquid"; s = rd(p)
+    s = once(s, "      {%- unless page_title contains shop.name %} &ndash; {{ shop.name }}{% endunless -%}",
+             "      " + B + "\n      {%- unless page_title contains obi_brand %} &ndash; {{ obi_brand }}{% endunless -%}", "brand title")
+    wr(p, s)
+    p = WORK / "snippets/meta-tags.liquid"; s = rd(p)
+    s = once(s, '<meta property="og:site_name" content="{{ shop.name }}">', B + '\n<meta property="og:site_name" content="{{ obi_brand }}">', "brand og")
+    wr(p, s)
+    p = WORK / "sections/header.liquid"; s = rd(p)
+    s = once(s, '    "@type": "Organization",\n    "name": {{ shop.name | json }},', '    "@type": "Organization",\n    "name": {{ shop.name | split: \' - \' | first | strip | json }},', "brand org")
+    s = once(s, '      "@type": "WebSite",\n      "name": {{ shop.name | json }},', '      "@type": "WebSite",\n      "name": {{ shop.name | split: \' - \' | first | strip | json }},', "brand site")
+    s = s.replace("{%- assign logo_alt = settings.logo.alt | default: shop.name | escape -%}", "{%- assign logo_alt = settings.logo.alt | default: shop.name | split: ' - ' | first | strip | escape -%}")
+    wr(p, s)
+    p = WORK / "sections/footer.liquid"; s = rd(p)
+    s = once(s, ">&copy; {{ 'now' | date: '%Y' }}, {{ shop.name | link_to: routes.root_url -}}", ">&copy; {{ 'now' | date: '%Y' }}, {{ shop.name | split: ' - ' | first | strip | link_to: routes.root_url -}}", "brand footer")
+    wr(p, s)
 
 def pdp_20261229():
     """The product page after the gallery (29.12.2026, the client: «и улучши дизайн карточки товара ещё»; the experts' round 1):

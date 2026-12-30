@@ -311,9 +311,22 @@ def slides_20261229():
     new = {"slide_newyear": ("home-slide-newyear-2027-p52.jpg", "home-slide-newyear-2027-p109.jpg"),
            "slide_1": ("home-slide-solo-store3-52.jpg", "home-slide-solo-store2-109.jpg"),       # the tag and the button in the store's manner
            "slide_0": ("home-slide-edem-store2-52.jpg", "home-slide-edem-store2-109.jpg")}       # (the experts, 29.12.2026)
-    p = WORK / "templates/index.json"; head, d = jload(p); B = d["sections"]["slideshow_home"]["blocks"]
+    p = WORK / "templates/index.json"; head, d = jload(p); sec = d["sections"]["slideshow_home"]; B = sec["blocks"]
     for k, (dsk, mob) in new.items():
         B[k]["settings"]["image"] = "shopify://shop_images/" + dsk; B[k]["settings"]["image_mobile"] = "shopify://shop_images/" + mob
+    # The client's own two banners lead the slider (added in the theme editor before 29.12.2026, copied here as they were live).
+    # The base theme of 19.12 has no such slides, so a push of index.json from this build once dropped them (30.12.2026,
+    # «надо вернуть новые баннеры»): keep them in the build.
+    common = {"image_overlay_opacity": 0, "heading": "", "subheading": "", "button_label": "", "show_text_box": True, "box_align": "middle-center",
+              "text_alignment": "center", "text_alignment_mobile": "center", "color_scheme": "scheme-1"}
+    client = {"slide_tQBG7j": dict(common, image="shopify://shop_images/Obiimy_Website_banner_light_3840-1526.png",
+                                   image_mobile="shopify://shop_images/Obiimy_Website_banner_light_1920-1728.png", heading_size="h1",
+                                   link="shopify://collections/obiimy-light", button_style_secondary=False),
+              "slide_mBpcBP": dict(common, image="shopify://shop_images/Obiimy_Website_banner_3840-1526.png",
+                                   image_mobile="shopify://shop_images/Obiimy_Website_banner_1920-1728.png", heading_size="h2",
+                                   link="shopify://collections/jewelry", button_style_secondary=True)}
+    for k, st in client.items(): B[k] = {"type": "slide", "settings": st}
+    sec["block_order"] = list(client) + [k for k in sec["block_order"] if k not in client]
     jsave(p, head, d)
 
 def fill_reviews(sec, extra):

@@ -50,7 +50,8 @@ figure{display:flex;flex-direction:column;align-items:center}
 .ic{width:500px;height:500px;display:flex;align-items:center;justify-content:center}
 .ic img{max-width:490px;max-height:490px;object-fit:contain}
 figcaption{margin-top:12px;font:600 54px/1.1 'Assistant',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#1a1a1a;text-align:center}
-.brand{position:absolute;left:0;right:0;bottom:96px;text-align:center;font:500 24px/1 'Assistant',sans-serif;letter-spacing:.42em;color:#1a1a1a;opacity:.8}
+.logo{position:absolute;left:50%;transform:translateX(-50%);bottom:104px;width:300px;height:auto}
+.card{padding-bottom:110px}
 """
 SQ = """
 html,body{width:1600px;height:1600px}
@@ -61,12 +62,16 @@ h1{font-size:120px}
 .grid{row-gap:36px}
 .ic{height:390px}
 .ic img{max-width:400px;max-height:390px}
+.logo{bottom:58px;width:250px}
+.card{padding-bottom:96px}
 """
+# a small OBIIMY logo at the foot of every card (30.12.2026, the client: «давай везде на картинках как использовать разместим небольшое лого обиймы»): the yellow one, as in the store header
+LOGO = os.environ.get("HOWTO_LOGO", os.path.normpath(os.path.join(H, "..", "..", "brand", "logo-yellow.svg")))
 def html(key, square=False):
     extra = SQ if square else ""
     items, sub = CARDS[key]
     figs = "".join(f'<figure><div class="ic"><img src="{H}/{clean(n)}"></div><figcaption>{c}</figcaption></figure>' for n, c in items)
-    return f'<!doctype html><html><head><meta charset="utf-8"><style>{CSS}{extra}</style></head><body><div class="card"><h1>Six ways to wear it</h1><div class="sub">{sub}</div><div class="rule"></div><div class="grid">{figs}</div></div></body></html>'
+    return f'<!doctype html><html><head><meta charset="utf-8"><style>{CSS}{extra}</style></head><body><div class="card"><h1>Six ways to wear it</h1><div class="sub">{sub}</div><div class="rule"></div><div class="grid">{figs}</div></div><img class="logo" src="{LOGO}" alt=""></body></html>'
 if __name__ == "__main__":
     os.makedirs(f"{H}/cards", exist_ok=True)
     for k in CARDS:
